@@ -1,0 +1,19 @@
+node_modules
+dist
+coverage
+*.local
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# Downloaded at setup time (npm run setup:models)
+public/models/
+public/mediapipe/
+
+# Milestone payloads: reviewed, then applied by .milestones/run.sh
+.milestones/*/files/
+.milestones/.applying-*

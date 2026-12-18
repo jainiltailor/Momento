@@ -1,0 +1,8 @@
+chore(m0): project setup
+
+- Vite 8 + React 19 + TypeScript 6 app shell with the Momento home screen
+- ESLint, Prettier, Vitest + Testing Library, GitHub Actions CI
+- Cross-origin isolation headers (COOP/COEP) for dev and preview
+- HTTPS dev server for phones (npm run dev:phone)
+- Bundled Inter and Fraunces fonts (no external font requests)
+- Milestone workflow documented in README
