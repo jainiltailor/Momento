@@ -5,10 +5,44 @@
  */
 import type { Vibe } from '../context/context.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
+import type { SectionKind } from '../music/structure.ts';
 
 export type StoryVariant = 'beat' | 'cinematic' | 'montage';
-export type Transition = 'cut' | 'fade' | 'flash' | 'zoom' | 'slide';
-export type ShotLayout = 'single' | 'split2' | 'grid4';
+export type Transition =
+  | 'cut'
+  | 'fade'
+  | 'flash'
+  | 'zoom'
+  | 'slide'
+  /** A fast pan with motion blur into the next shot. */
+  | 'whip'
+  /** A zoom punch with radial blur. */
+  | 'zoomblur'
+  /** RGB-split slices that settle. */
+  | 'glitch'
+  /** Black bars open on the new shot. */
+  | 'shutter'
+  /** A warm light leak sweeps across while the shots cross-fade. */
+  | 'lightleak'
+  /** Dip to black and back. */
+  | 'dip';
+/** single, split screens, a grid, three vertical strips, or a "photo dump" stack of polaroids. */
+export type ShotLayout = 'single' | 'split2' | 'split3' | 'grid4' | 'stack';
+
+/** Seconds each transition takes. Shots shorter than about 1.4x this get a cut instead. */
+export const TRANSITION_TIME: Record<Transition, number> = {
+  cut: 0,
+  fade: 0.4,
+  flash: 0.18,
+  zoom: 0.3,
+  slide: 0.35,
+  whip: 0.3,
+  zoomblur: 0.32,
+  glitch: 0.24,
+  shutter: 0.3,
+  lightleak: 0.8,
+  dip: 0.5,
+};
 
 export interface StoryMoment {
   start: number;
@@ -26,6 +60,8 @@ export interface StoryMedia {
   duration?: number;
   /** Best moments of a video. */
   moments?: StoryMoment[];
+  /** Width / height. */
+  aspect?: number;
 }
 
 /** Music for the chosen clip, with times relative to the clip start. */
@@ -37,6 +73,10 @@ export interface MusicClip {
   energyStep: number;
   pace: 'fast' | 'medium' | 'slow';
   hasClearBeat: boolean;
+  /** Song sections inside the clip, relative to its start. */
+  sections?: Array<{ start: number; end: number; kind: SectionKind }>;
+  /** Choruses and drops starting inside the clip. */
+  hits?: number[];
 }
 
 export interface StoryOptions {
@@ -83,21 +123,43 @@ export interface Shot {
   accent: boolean;
   /** Date caption, when captions are on and a new day starts. */
   caption?: string;
+  /** 'frame': the whole photo on a blurred copy of itself (for landscape photos). */
+  fit?: 'cover' | 'frame';
+  /** Beats inside the shot, seconds from its start: a small zoom pulse on each. */
+  pulses?: number[];
+  /** A short camera shake as the shot lands (drops, big accents). */
+  shake?: boolean;
+  /** The part of the song this shot is in. */
+  section?: SectionKind;
 }
 
 export interface StoryPlan {
   duration: number;
   shots: Shot[];
-  title?: { text: string; subtitle: string; start: number; end: number; font: FontId };
+  title?: {
+    text: string;
+    subtitle: string;
+    start: number;
+    end: number;
+    font: FontId;
+    /** Beats while the title shows: its words pop in on them. */
+    beats?: number[];
+  };
   mood: LookMood;
 }
 
 export const VARIANT_INFO: Record<StoryVariant, { name: string; description: string }> = {
-  beat: { name: 'On the beat', description: 'Energetic: a cut every beat or two.' },
-  cinematic: { name: 'Cinematic', description: 'A change every few beats, slow pans and fades.' },
+  beat: {
+    name: 'On the beat',
+    description: 'Energetic: whip pans, zoom punches and glitches on the beat.',
+  },
+  cinematic: {
+    name: 'Cinematic',
+    description: 'Slow pushes, light leaks and soft dissolves; faster in the chorus.',
+  },
   montage: {
     name: 'Montage',
-    description: 'Follows the song: calm parts slow, the drop fast, with split screens.',
+    description: 'Follows the song: calm parts slow, the chorus fast, photo dumps and splits.',
   },
 };
 
@@ -117,6 +179,29 @@ function energyAt(music: MusicClip, t: number): number {
   const i = Math.min(music.energy.length - 1, Math.max(0, Math.floor(t / music.energyStep)));
   return music.energy[i] ?? 0.5;
 }
+
+export function sectionAt(music: MusicClip | null, t: number): SectionKind | undefined {
+  return music?.sections?.find((s) => t >= s.start - 0.05 && t < s.end - 0.05)?.kind;
+}
+
+type Level = 'calm' | 'mid' | 'peak';
+
+/** How intense this moment of the song is, from its section, else its loudness. */
+function levelAt(music: MusicClip | null, t: number): Level {
+  const kind = sectionAt(music, t);
+  if (kind === 'chorus' || kind === 'drop') return 'peak';
+  if (kind === 'intro' || kind === 'outro' || kind === 'bridge') return 'calm';
+  if (kind === 'build' || kind === 'verse') return 'mid';
+  const e = music ? energyAt(music, t) : 0.5;
+  return e > 0.75 ? 'peak' : e < 0.4 ? 'calm' : 'mid';
+}
+
+/** Beats per cut change with the part of the song: faster in the chorus, slower in the intro. */
+const LEVEL_PACE: Record<StoryVariant, Record<Level, number>> = {
+  beat: { calm: 1.5, mid: 1, peak: 0.5 },
+  cinematic: { calm: 1.25, mid: 1, peak: 0.5 },
+  montage: { calm: 1, mid: 1, peak: 1 },
+};
 
 /** Shot boundaries from 0 to `length`, on beats when there's a clear beat. */
 export function cutTimes(
@@ -140,7 +225,23 @@ export function cutTimes(
       } else {
         per = BEATS_PER_CUT[o.variant][music.pace] * factor;
       }
+      per *= LEVEL_PACE[o.variant][levelAt(music, t)];
+      // Cinematic never cuts on every beat.
+      if (o.variant === 'cinematic') per = Math.max(2, per);
       let next = i + Math.max(1, Math.round(per));
+      // A new part of the song always starts on a new shot.
+      const edge = music.sections?.find(
+        (s) => s.start > t + MIN_SHOT && beats[next] !== undefined && s.start < beats[next]! - 0.1,
+      );
+      if (edge) {
+        let k = i + 1;
+        while (
+          k < beats.length - 1 &&
+          Math.abs(beats[k + 1]! - edge.start) < Math.abs(beats[k]! - edge.start)
+        )
+          k += 1;
+        next = Math.max(i + 1, k);
+      }
       // Near the end, still cut if the last shot would run too long.
       if (next >= beats.length && length - times.at(-1)! > MAX_SHOT && i < beats.length - 1) {
         next = beats.length - 1;
@@ -236,34 +337,87 @@ function shortDate(t: number): string {
   return `${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })}`;
 }
 
-function motionFor(o: StoryOptions, index: number, accent: boolean, energy: number): Motion {
+function motionFor(o: StoryOptions, index: number, accent: boolean, level: Level): Motion {
   const dir = index % 2 === 0 ? 1 : -1;
-  const lively = o.variant === 'beat' || (o.variant === 'montage' && energy > 0.6);
-  if (lively) {
-    return accent
-      ? { from: { scale: 1.14, x: 0, y: 0 }, to: { scale: 1.02, x: 0, y: 0 } }
-      : { from: { scale: 1.02, x: 0, y: 0 }, to: { scale: 1.07, x: 0.01 * dir, y: 0 } };
+  const lively = o.variant === 'beat' || (o.variant !== 'cinematic' && level === 'peak');
+  if (lively && o.vibe !== 'emotional') {
+    // Punch in on accents, otherwise a quick push, pan or tilt.
+    if (accent) return { from: { scale: 1.16, x: 0, y: 0 }, to: { scale: 1.03, x: 0, y: 0 } };
+    const kind = index % 3;
+    if (kind === 0) return { from: { scale: 1.02, x: 0, y: 0 }, to: { scale: 1.1, x: 0, y: 0 } };
+    if (kind === 1)
+      return {
+        from: { scale: 1.08, x: -0.03 * dir, y: 0 },
+        to: { scale: 1.08, x: 0.03 * dir, y: 0 },
+      };
+    return { from: { scale: 1.1, x: 0, y: 0.02 }, to: { scale: 1.04, x: 0, y: -0.02 } };
   }
   const zoomIn = index % 2 === 0;
-  const amount = o.vibe === 'emotional' ? 0.1 : 0.15;
+  const amount = o.vibe === 'emotional' ? 0.1 : level === 'peak' ? 0.2 : 0.15;
   return {
     from: { scale: zoomIn ? 1 : 1 + amount, x: -0.03 * dir, y: 0.01 },
     to: { scale: zoomIn ? 1 + amount : 1, x: 0.03 * dir, y: -0.01 },
   };
 }
 
-function transitionFor(
+/** Transitions to rotate through, by style and how intense the music is. */
+const PALETTE: Record<StoryVariant, Record<Level, Transition[]>> = {
+  beat: {
+    calm: ['fade', 'whip', 'zoomblur', 'slide'],
+    mid: ['whip', 'cut', 'zoomblur', 'slide', 'cut', 'glitch', 'shutter'],
+    peak: ['cut', 'glitch', 'zoomblur', 'whip', 'cut', 'flash', 'shutter', 'zoom'],
+  },
+  cinematic: {
+    calm: ['fade', 'lightleak', 'dip', 'fade'],
+    mid: ['fade', 'whip', 'lightleak', 'zoomblur', 'fade'],
+    peak: ['zoomblur', 'whip', 'lightleak', 'cut', 'flash', 'whip'],
+  },
+  montage: {
+    calm: ['fade', 'lightleak', 'slide', 'fade'],
+    mid: ['whip', 'slide', 'zoomblur', 'cut', 'shutter', 'fade'],
+    peak: ['cut', 'zoomblur', 'glitch', 'whip', 'flash', 'cut', 'shutter'],
+  },
+};
+const SOFT: Transition[] = ['fade', 'lightleak', 'dip', 'fade', 'slide'];
+
+/**
+ * The transition into a shot: varied, never the same effect twice in a row
+ * (plain cuts aside), and never longer than the shot can hold.
+ */
+export function transitionFor(
   o: StoryOptions,
   index: number,
-  accent: boolean,
-  energy: number,
+  level: Level,
+  opts: { accent: boolean; length: number; previous?: Transition; sectionStart?: SectionKind },
 ): Transition {
-  if (index === 0) return 'fade';
-  if (o.vibe === 'emotional') return 'fade';
-  if (o.variant === 'cinematic') return 'fade';
-  if (o.variant === 'beat') return accent && o.vibe === 'energetic' ? 'flash' : 'cut';
-  if (energy > 0.75) return accent ? 'zoom' : 'cut';
-  return index % 3 === 0 ? 'slide' : 'fade';
+  let pick: Transition;
+  if (index === 0) {
+    pick = o.variant === 'cinematic' || o.vibe === 'emotional' ? 'lightleak' : 'fade';
+  } else if (opts.sectionStart === 'drop') {
+    pick = o.vibe === 'emotional' ? 'lightleak' : 'flash';
+  } else if (opts.sectionStart === 'chorus') {
+    pick = o.vibe === 'emotional' ? 'fade' : 'zoomblur';
+  } else {
+    const list = o.vibe === 'emotional' ? SOFT : PALETTE[o.variant][level];
+    const salt = o.variant === 'beat' ? 1 : o.variant === 'montage' ? 3 : 5;
+    let k = (index * 5 + salt) % list.length;
+    pick = list[k]!;
+    if (pick === opts.previous && pick !== 'cut') {
+      k = (k + 1) % list.length;
+      pick = list[k]!;
+    }
+    // Energetic edits land a downbeat with a punch rather than a plain cut.
+    if (opts.accent && o.vibe === 'energetic' && level !== 'calm' && pick === 'cut')
+      pick = 'zoomblur';
+  }
+  // A transition must finish well inside its shot.
+  // (The opening fade comes from black, so it may run into the next shot.)
+  if (index === 0 && TRANSITION_TIME[pick] > opts.length) pick = 'fade';
+  else if (index > 0 && TRANSITION_TIME[pick] * 1.4 > opts.length) {
+    const flashFits = TRANSITION_TIME.flash * 1.4 <= opts.length;
+    pick = index > 0 && flashFits && level === 'peak' && o.vibe !== 'emotional' ? 'flash' : 'cut';
+  }
+  return pick;
 }
 
 export function buildPlan(
@@ -309,29 +463,81 @@ export function buildPlan(
   };
 
   const downbeats = music?.downbeats ?? [];
+  const beats = music?.hasClearBeat ? music.beats : [];
+  const hits = music?.hits ?? [];
+  const aspectOf = new Map(media.map((m) => [m.id, m.aspect ?? 0.5625]));
+  const gentle = o.vibe === 'emotional';
   let lastDay = '';
-  let highCount = 0;
+  let peakCount = 0;
+  let midCount = 0;
+  let landscapeCount = 0;
+  let previous: Transition | undefined;
+  let prevSection: SectionKind | undefined;
   const shots: Shot[] = [];
   for (let i = 0; i < n; i += 1) {
     const start = cuts[i]!;
     const end = cuts[i + 1]!;
+    const len = end - start;
     const item = seq[i % seq.length]!;
     const accent = downbeats.some((d) => Math.abs(d - start) < 0.06);
-    const energy = music ? energyAt(music, start) : 0.5;
+    const level = levelAt(music, start);
+    const section = sectionAt(music, start);
+    const sectionStart = i > 0 && section && section !== prevSection ? section : undefined;
+    prevSection = section;
+    const isHit = hits.some((h) => Math.abs(h - start) < 0.3);
+
     let layout: ShotLayout = 'single';
     const items: ShotItem[] = [{ id: item.id, kind: item.kind, srcIn: item.srcIn }];
-    if (o.variant === 'montage' && energy > 0.8 && end - start >= 0.4 && photos.length >= 3) {
-      highCount += 1;
-      const want = highCount % 3 === 0 ? 4 : highCount % 3 === 2 ? 2 : 1;
-      if (want > 1) {
-        layout = want === 4 ? 'grid4' : 'split2';
-        for (let k = 1; k < want; k += 1) {
-          const p = nextExtra(item.id);
-          if (p) items.push({ id: p.id, kind: 'image', srcIn: 0 });
-        }
-        if (items.length < want) layout = items.length >= 2 ? 'split2' : 'single';
+    const addPhotos = (want: number) => {
+      for (let tries = 0; items.length < want && tries < photos.length; tries += 1) {
+        const p = nextExtra(item.id);
+        if (p && !items.some((x) => x.id === p.id))
+          items.push({ id: p.id, kind: 'image', srcIn: 0 });
+      }
+      return items.length >= want;
+    };
+    if (photos.length >= 3 && !sectionStart && i > 0) {
+      if (level === 'peak' && len >= 0.4 && o.variant !== 'cinematic') {
+        peakCount += 1;
+        // Montage: single, split, strips, grid. On the beat: three strips now and then.
+        const cycle: ShotLayout[] =
+          o.variant === 'montage'
+            ? ['single', 'split2', 'single', 'split3', 'grid4']
+            : ['single', 'single', 'single', 'split3'];
+        const want = cycle[peakCount % cycle.length]!;
+        const need = want === 'grid4' ? 4 : want === 'split3' ? 3 : want === 'split2' ? 2 : 1;
+        if (need > 1 && (want !== 'split3' || len >= 0.8) && addPhotos(need)) layout = want;
+      } else if (level !== 'peak' && o.variant === 'montage' && len >= 0.95) {
+        // A "photo dump": three polaroids land one after another.
+        midCount += 1;
+        if (midCount % 3 === 0 && addPhotos(3)) layout = 'stack';
       }
     }
+    if (layout === 'single') items.length = 1;
+
+    // Landscape photos: the whole photo on a blurred copy of itself, now and then.
+    let fit: Shot['fit'];
+    if (layout === 'single' && (aspectOf.get(item.id) ?? 0.5625) > 1.15) {
+      landscapeCount += 1;
+      const want =
+        o.variant === 'cinematic'
+          ? true
+          : o.variant === 'montage'
+            ? level !== 'peak'
+            : landscapeCount % 2 === 0 && level !== 'peak';
+      if (want) fit = 'frame';
+    }
+
+    const transition = transitionFor(o, i, level, { accent, length: len, previous, sectionStart });
+    previous = transition;
+    const pulseOn = !gentle && level !== 'calm' && (o.variant !== 'cinematic' || level === 'peak');
+    const pulses = pulseOn
+      ? beats.filter((b) => b > start + 0.05 && b < end - 0.05).map((b) => round(b - start))
+      : [];
+    const shake =
+      !gentle &&
+      (isHit || sectionStart === 'drop' || (accent && level === 'peak' && o.variant === 'beat'));
+
     const day = new Date(item.takenAt).toDateString();
     const caption = o.text === 'captions' && day !== lastDay ? shortDate(item.takenAt) : undefined;
     lastDay = day;
@@ -339,11 +545,15 @@ export function buildPlan(
       start,
       end,
       layout,
-      items: layout === 'split2' ? items.slice(0, 2) : items,
-      motion: motionFor(o, i, accent, energy),
-      transition: transitionFor(o, i, accent, energy),
+      items,
+      motion: motionFor(o, i, accent, level),
+      transition,
       accent,
       caption,
+      ...(fit ? { fit } : {}),
+      ...(pulses.length ? { pulses } : {}),
+      ...(shake ? { shake } : {}),
+      ...(section ? { section } : {}),
     });
   }
 
@@ -355,6 +565,7 @@ export function buildPlan(
           start: 0,
           end: round(Math.min(duration, Math.max(2.5, shots[0]!.end))),
           font: o.font,
+          ...(beats.length ? { beats: beats.filter((b) => b < Math.max(2.5, shots[0]!.end)) } : {}),
         }
       : undefined;
   return { duration, shots, title, mood: o.mood };
@@ -368,6 +579,8 @@ export function musicClip(
     energy: number[];
     pace: MusicClip['pace'];
     hasClearBeat: boolean;
+    sections?: Array<{ start: number; end: number; kind: SectionKind }>;
+    hits?: number[];
   },
   start: number,
   length: number,
@@ -383,5 +596,13 @@ export function musicClip(
     energyStep,
     pace: a.pace,
     hasClearBeat: a.hasClearBeat,
+    sections: (a.sections ?? [])
+      .filter((s) => s.end > start && s.start < start + length)
+      .map((s) => ({
+        start: round(Math.max(0, s.start - start)),
+        end: round(Math.min(length, s.end - start)),
+        kind: s.kind,
+      })),
+    hits: rel(a.hits ?? []),
   };
 }

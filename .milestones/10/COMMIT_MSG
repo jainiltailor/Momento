@@ -1,0 +1,19 @@
+feat(m10): best part of the whole song, modern animated story edits
+
+- Song structure: chroma, loudness and brightness per bar, a
+  self-similarity matrix, and novelty to find sections (intro, verse,
+  build-up, chorus, drop, bridge, outro)
+- Best 30 s scored on the whole song: loud repeated parts, a lead-in
+  into the chorus or drop, starting and ending on section edges, no
+  intro, fade-out or silence; up to three suggestions, each with a reason
+- Music step: the song's parts under the timeline (tap to jump), the
+  reason for the suggestion, and chips for other good parts
+- Cuts follow the song: a new shot where each part starts, faster in
+  the chorus, slower in the intro; cinematic never cuts every beat
+- New transitions: whip pan with motion smear, zoom punch with radial
+  blur, glitch, shutter, light leak, dip to black; varied, never the
+  same twice in a row, always short enough for their shot
+- Beat pulses, shake on drops and big accents, blurred-background
+  frames for landscape photos, photo-dump polaroid stacks, three-strip
+  splits, title words that pop in on the beat, sliding date labels
+- Emotional vibe stays soft: dissolves and light leaks only

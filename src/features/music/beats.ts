@@ -1,9 +1,10 @@
 /**
  * Music analysis on mono samples, with no DOM so it runs in a worker or in
- * tests: onset strength, tempo, beats and downbeats, an energy curve and the
- * best 30 seconds.
+ * tests: onset strength, tempo, beats and downbeats, an energy curve, the
+ * song's sections and the best 30 seconds of the whole song.
  */
 import { fft } from './fft.ts';
+import { analyseStructure, type ClipSuggestion, type Section } from './structure.ts';
 
 export const ANALYSIS_RATE = 22050;
 const FRAME = 1024;
@@ -24,6 +25,14 @@ export interface MusicAnalysis {
   energy: number[];
   /** Suggested start of the best clip, on a downbeat. */
   bestStart: number;
+  /** Why the suggested start was chosen. */
+  bestReason: string;
+  /** Intro, verse, chorus… across the whole song. */
+  sections: Section[];
+  /** Starts of choruses and drops. */
+  hits: number[];
+  /** The best few clips, best first. */
+  suggestions: ClipSuggestion[];
   pace: 'fast' | 'medium' | 'slow';
 }
 
@@ -283,9 +292,20 @@ export function analyseMusic(samples: Float32Array, clipLength = CLIP_LENGTH): M
   const beats = confidence > 0.05 ? trackBeats(env, bpm) : [];
   const downbeats = findDownbeats(beats, env);
   const energy = energyCurve(samples);
-  const bestStart = bestWindow(energy, duration, clipLength, downbeats.length ? downbeats : beats);
-  const mean = energy.reduce((a, b) => a + b, 0) / Math.max(1, energy.length);
   const hasClearBeat = confidence >= 0.25 && beats.length >= 8;
+  const structure = analyseStructure(
+    samples,
+    ANALYSIS_RATE,
+    hasClearBeat ? downbeats : [],
+    clipLength,
+  );
+  const max = Math.max(0, duration - clipLength);
+  const grid = downbeats.length ? downbeats : beats;
+  const snap = (t: number) => (grid.length ? snapToBeat(t, grid, max) : round3(Math.min(t, max)));
+  const suggestions = structure.suggestions.map((sg) => ({ ...sg, start: snap(sg.start) }));
+  const top = suggestions[0];
+  const bestStart = top ? top.start : bestWindow(energy, duration, clipLength, grid);
+  const mean = energy.reduce((a, b) => a + b, 0) / Math.max(1, energy.length);
   return {
     duration: round3(duration),
     bpm,
@@ -295,6 +315,10 @@ export function analyseMusic(samples: Float32Array, clipLength = CLIP_LENGTH): M
     downbeats,
     energy,
     bestStart,
+    bestReason: top?.reason ?? 'The liveliest part',
+    sections: structure.sections,
+    hits: structure.hits,
+    suggestions,
     pace: hasClearBeat ? paceOf(bpm, mean) : 'slow',
   };
 }

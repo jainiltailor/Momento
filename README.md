@@ -2,7 +2,8 @@
 
 Turn photos and videos into three things worth keeping, all inside the browser:
 
-- **Story video**: a 30-second 9:16 MP4 cut to the beat of your own music.
+- **Story video**: a 30-second 9:16 MP4 cut to the beat of your own music,
+  from the best part of the whole song, with modern animated edits.
 - **Insta post**: a single photo, a carousel of up to 10, or a collage.
 - **E-album**: a classic, collage or magazine-style album as a print-ready PDF.
 
@@ -120,15 +121,15 @@ on a phone over Wi-Fi; phones use their own gallery picker instead.
 All processing runs in the browser. The only server code is the optional
 Google Photos pass-through.
 
-| Part             | How                                                                                          |
-| ---------------- | -------------------------------------------------------------------------------------------- |
-| UI and state     | React 19, TypeScript, Zustand                                                                |
-| Reading media    | File API, exifr (dates), heic2any (HEIC), a small MP4 `mvhd` reader for video dates          |
-| Analysis         | Web Worker for sharpness, exposure and hashing; MediaPipe face detector; video sampling      |
-| Posts and albums | Recipes rendered on canvas: face-aware crops, looks, text; pdf-lib for PDFs; fflate ZIPs     |
-| Music            | Web Audio decode; own FFT, onset, tempo and beat tracking in a worker                        |
-| Story video      | Cut plan from beats, canvas frames, Mediabunny + WebCodecs (H.264/AAC), ffmpeg.wasm fallback |
-| Google Photos    | ASP.NET Core minimal API: OAuth with PKCE, Picker API, streamed media                        |
+| Part             | How                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| UI and state     | React 19, TypeScript, Zustand                                                                  |
+| Reading media    | File API, exifr (dates), heic2any (HEIC), a small MP4 `mvhd` reader for video dates            |
+| Analysis         | Web Worker for sharpness, exposure and hashing; MediaPipe face detector and image classifier   |
+| Posts and albums | Recipes rendered on canvas: face-aware crops, looks, text; pdf-lib for PDFs; fflate ZIPs       |
+| Music            | Web Audio decode; own FFT, beats, song sections (intro/verse/chorus/drop) in a worker          |
+| Story video      | Cut plan from beats and sections, canvas effects, Mediabunny + WebCodecs, ffmpeg.wasm fallback |
+| Google Photos    | ASP.NET Core minimal API: OAuth with PKCE, Picker API, streamed media                          |
 
 ```
 server/
@@ -145,7 +146,7 @@ src/
   features/output/    Variations, previews, undo, downloads, quality choice
   features/post/      Insta post module
   features/album/     E-album module: layouts, print and digital PDF
-  features/music/     Song decoding, BPM, beats, energy, best 30 seconds
+  features/music/     Song decoding, BPM, beats, sections, best 30 seconds
   features/story/     Story video: cut plan, live preview, audio mix, MP4 encoding
   features/google/    Google Photos picker flow (talks to the local server)
   lib/render/         Recipes, face-aware crops, looks (filters), text, page rendering
@@ -218,6 +219,7 @@ never pushes. On Windows, run it from Git Bash.
 | 7. Google Photos                         | Done   |
 | 8. Polish and hardening                  | Done   |
 | 9. Album captions and book preview       | Done   |
+| 10. Song structure and modern edits      | Done   |
 
 ## Privacy
 

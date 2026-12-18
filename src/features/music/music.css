@@ -97,3 +97,81 @@
     transform: scale(1);
   }
 }
+
+.section-strip {
+  display: flex;
+  gap: 2px;
+  margin: -0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.section-chip {
+  min-width: 0;
+  flex-basis: 0;
+}
+
+.section-chip button {
+  width: 100%;
+  min-height: 26px;
+  padding: 0 0.3rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.section-chip.kind-chorus button,
+.section-chip.kind-drop button {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  color: var(--ink);
+}
+
+.section-chip.kind-build button {
+  background: color-mix(in srgb, var(--accent-2) 20%, var(--surface));
+}
+
+.section-name {
+  pointer-events: none;
+}
+
+.clip-reason {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.clip-reason p {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.clip-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  min-height: 34px;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}

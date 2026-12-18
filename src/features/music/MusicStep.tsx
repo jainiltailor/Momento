@@ -3,6 +3,7 @@ import { formatDuration } from '../../lib/format.ts';
 import { CLIP_LENGTH, ENERGY_STEP, type MusicAnalysis } from './beats.ts';
 import { MUSIC_ACCEPT } from './decode.ts';
 import { clipBeats, useMusic } from './store.ts';
+import { sectionName } from './structure.ts';
 import './music.css';
 
 const PACE_LABEL = { fast: 'Fast pace', medium: 'Medium pace', slow: 'Slow pace' } as const;
@@ -198,6 +199,7 @@ function ClipPicker({ analysis, url, start, onStart }: ClipPickerProps) {
           onStart(((e.clientX - r.left) / r.width) * analysis.duration - length / 2);
         }}
       />
+      <SectionStrip analysis={analysis} onStart={onStart} />
       {maxStart > 0 && (
         <label className="clip-slider">
           <span className="visually-hidden">Clip start</span>
@@ -216,10 +218,7 @@ function ClipPicker({ analysis, url, start, onStart }: ClipPickerProps) {
           <strong>
             {formatDuration(start)} – {formatDuration(end)}
           </strong>{' '}
-          <span className="muted">
-            {start === analysis.bestStart ? '(suggested: the liveliest part)' : ''} · {beatCount}{' '}
-            beats
-          </span>
+          <span className="muted">· {beatCount} beats</span>
         </p>
         <div className="clip-controls">
           {start !== analysis.bestStart && (
@@ -242,7 +241,84 @@ function ClipPicker({ analysis, url, start, onStart }: ClipPickerProps) {
           <span key={pulse} className={`beat-dot${playing ? ' is-on' : ''}`} aria-hidden="true" />
         </div>
       </div>
+      <ClipReason analysis={analysis} start={start} onStart={onStart} />
       <audio ref={audioRef} src={url} preload="auto" />
+    </div>
+  );
+}
+
+/** The song's parts under the timeline; tap one to start the clip there. */
+function SectionStrip({
+  analysis,
+  onStart,
+}: {
+  analysis: MusicAnalysis;
+  onStart: (t: number) => void;
+}) {
+  if (analysis.sections.length < 2) return null;
+  return (
+    <ol className="section-strip" aria-label="Parts of the song">
+      {analysis.sections.map((s) => (
+        <li
+          key={s.start}
+          className={`section-chip kind-${s.kind}`}
+          style={{ flexGrow: Math.max(0.01, s.end - s.start) }}
+        >
+          <button
+            type="button"
+            onClick={() => onStart(s.start)}
+            title={`${sectionName(s.kind)} ${formatDuration(s.start)} – ${formatDuration(s.end)}`}
+          >
+            <span className="section-name">{sectionName(s.kind)}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Why the suggested part was chosen, plus other good parts to try. */
+function ClipReason({
+  analysis,
+  start,
+  onStart,
+}: {
+  analysis: MusicAnalysis;
+  start: number;
+  onStart: (t: number) => void;
+}) {
+  const current = analysis.suggestions.find((s) => Math.abs(s.start - start) < 0.05);
+  const isBest = Math.abs(start - analysis.bestStart) < 0.05;
+  return (
+    <div className="clip-reason">
+      <p>
+        {isBest ? (
+          <>
+            <strong>Suggested:</strong> {analysis.bestReason}.
+          </>
+        ) : current ? (
+          <>{current.reason}.</>
+        ) : (
+          <span className="muted">Your own choice.</span>
+        )}
+      </p>
+      {analysis.suggestions.length > 1 && (
+        <div className="clip-suggestions" role="group" aria-label="Good parts to try">
+          {analysis.suggestions.map((s, i) => (
+            <button
+              key={s.start}
+              type="button"
+              className={`chip${Math.abs(s.start - start) < 0.05 ? ' is-on' : ''}`}
+              aria-pressed={Math.abs(s.start - start) < 0.05}
+              onClick={() => onStart(s.start)}
+              title={s.reason}
+            >
+              {i === 0 ? '★ ' : ''}
+              {s.label} · {formatDuration(s.start)}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

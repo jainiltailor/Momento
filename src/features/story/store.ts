@@ -91,6 +91,7 @@ function storyMedia(items: readonly MediaItem[]): StoryMedia[] {
       score: r?.score ?? 50,
       duration: i.duration,
       moments: r?.kind === 'video' ? r.moments : undefined,
+      aspect: i.width && i.height ? i.width / i.height : undefined,
     };
   });
 }
