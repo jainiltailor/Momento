@@ -12,6 +12,12 @@ describe('parseEdit', () => {
     expect(parseEdit('change the title to Priya and Arjun').ops).toEqual([
       { type: 'title', value: 'Priya and Arjun' },
     ]);
+    expect(
+      parseEdit('on page 1 change the title to Highlands 2024 and handwritten font').ops,
+    ).toEqual([
+      { type: 'title', value: 'Highlands 2024', page: 1 },
+      { type: 'font', font: 'script', page: 1 },
+    ]);
   });
 
   it('reads several requests in one sentence', () => {

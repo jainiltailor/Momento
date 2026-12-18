@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import type { PhotoInfo } from '../post/layouts.ts';
+import {
+  buildAlbumRecipes,
+  moments,
+  paginate,
+  patternForPages,
+  type AlbumOptions,
+} from './layouts.ts';
+
+const H = 3600e3;
+const day = (d: number, h: number) => Date.UTC(2024, 6, d, h);
+const photos: PhotoInfo[] = [
+  ...Array.from(
+    { length: 7 },
+    (_, i) =>
+      ({
+        id: `d1-${i}`,
+        orientation: i % 2 ? 'portrait' : 'landscape',
+        takenAt: day(1, 9) + i * 0.2 * H,
+        score: 50 + i,
+      }) as PhotoInfo,
+  ),
+  ...Array.from(
+    { length: 5 },
+    (_, i) =>
+      ({
+        id: `d2-${i}`,
+        orientation: 'landscape',
+        takenAt: day(2, 15) + i * 0.1 * H,
+        score: 40 + i,
+      }) as PhotoInfo,
+  ),
+  { id: 'd3-0', orientation: 'square', takenAt: day(3, 20), score: 99 },
+];
+
+const opts = (o: Partial<AlbumOptions> = {}): AlbumOptions => ({
+  style: 'classic',
+  size: 'a4',
+  orientation: 'portrait',
+  pages: 'auto',
+  captions: 'dates',
+  theme: 'cream',
+  title: 'Goa Diaries',
+  subtitle: 'July 2024',
+  ...o,
+});
+
+const ids = (pages: { cells: { itemId: string }[] }[]) =>
+  pages.flatMap((p) => p.cells.map((c) => c.itemId));
+
+describe('album layouts', () => {
+  it('groups photos into moments by day and time gap', () => {
+    expect(moments(photos).map((g) => g.length)).toEqual([7, 5, 1]);
+  });
+
+  it('paginates without mixing days or stranding a single photo', () => {
+    const pages = paginate(photos, [2], 3);
+    expect(pages.map((p) => p.length)).toEqual([2, 2, 3, 2, 3, 1]);
+    for (const p of pages) expect(new Set(p.map((x) => x.id.slice(0, 2))).size).toBe(1);
+  });
+
+  it('scales the density to hit a page count', () => {
+    expect(patternForPages(40, 22, 3)).toEqual([2]);
+    const mixed = patternForPages(30, 22, 3);
+    expect(mixed.every((n) => n === 1 || n === 2)).toBe(true);
+  });
+
+  it('builds three variations with cover, content and end pages, using every photo', () => {
+    for (const style of ['classic', 'collage', 'magazine'] as const) {
+      const recipes = buildAlbumRecipes(photos, opts({ style }));
+      expect(recipes.map((r) => r.name)).toEqual(['Balanced', 'Airy', 'Rich']);
+      for (const r of recipes) {
+        expect(r.pages[0]!.text?.title).toBe('Goa Diaries');
+        const content = r.pages.slice(1, -1);
+        expect(new Set(ids(content))).toEqual(new Set(photos.map((p) => p.id)));
+        for (const p of r.pages)
+          for (const c of p.cells) expect(c.y + c.h).toBeLessThanOrEqual(1.2);
+      }
+      expect(recipes[1]!.pages.length).toBeGreaterThanOrEqual(recipes[2]!.pages.length);
+    }
+  });
+
+  it('adds a date line where each day starts (classic) and dates on polaroids (collage)', () => {
+    const [classic] = buildAlbumRecipes(photos, opts());
+    const captions = classic!.pages
+      .slice(1, -1)
+      .filter((p) => p.text?.subtitle)
+      .map((p) => p.text!.subtitle);
+    expect(captions).toEqual(['Monday, 1 July', 'Tuesday, 2 July', 'Wednesday, 3 July']);
+    const [collage] = buildAlbumRecipes(photos, opts({ style: 'collage' }));
+    expect(collage!.pages[1]!.cells[0]!.caption).toBe('1 Jul');
+    expect(
+      buildAlbumRecipes(photos, opts({ captions: 'none' }))[0]!
+        .pages.slice(1, -1)
+        .some((p) => p.text),
+    ).toBe(false);
+  });
+
+  it('lays out landscape pages too', () => {
+    const [r] = buildAlbumRecipes(photos, opts({ orientation: 'landscape', style: 'magazine' }));
+    expect(new Set(ids(r!.pages.slice(1, -1)))).toEqual(new Set(photos.map((p) => p.id)));
+  });
+
+  it('roughly follows a requested page count', () => {
+    const many = Array.from(
+      { length: 60 },
+      (_, i) =>
+        ({
+          id: `p${i}`,
+          orientation: 'landscape',
+          takenAt: day(1, 0) + i * 60e3,
+          score: 50,
+        }) as PhotoInfo,
+    );
+    const [balanced] = buildAlbumRecipes(many, opts({ pages: 30 }));
+    expect(balanced!.pages.length).toBeGreaterThanOrEqual(26);
+    expect(balanced!.pages.length).toBeLessThanOrEqual(34);
+  });
+});

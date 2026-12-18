@@ -23,8 +23,7 @@ const MODULES: ModuleCard[] = [
     id: 'album',
     title: 'E-album',
     text: 'A classic, collage or magazine-style album, ready to print.',
-    ready: false,
-    needs: 'Coming in the next update',
+    ready: true,
   },
   {
     id: 'story',

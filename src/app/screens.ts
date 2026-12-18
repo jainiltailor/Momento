@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /** Top-level screens of the app. New modules add their screen here. */
-export type Screen = 'home' | 'library' | 'create' | 'post';
+export type Screen = 'home' | 'library' | 'create' | 'post' | 'album';
 
 interface ScreenState {
   screen: Screen;

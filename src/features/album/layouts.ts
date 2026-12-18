@@ -1,0 +1,491 @@
+import type { AlbumStyle, ThemeColor } from '../context/context.ts';
+import type { Cell, Frame, Look, Page, TextBlock } from '../../lib/render/recipe.ts';
+import { fitToTemplate, type PhotoInfo } from '../post/layouts.ts';
+
+export type PageSize = 'a3' | 'a4' | 'a5' | 'square' | 'square30';
+export type PageOrientation = 'portrait' | 'landscape';
+
+/** Trim size in millimetres, portrait (width ≤ height). */
+export const PAGE_MM: Record<PageSize, { w: number; h: number }> = {
+  a3: { w: 297, h: 420 },
+  a4: { w: 210, h: 297 },
+  a5: { w: 148, h: 210 },
+  square: { w: 210, h: 210 },
+  square30: { w: 300, h: 300 },
+};
+
+export interface Trim {
+  /** Millimetres. */
+  w: number;
+  h: number;
+}
+
+/** Trim size for a page size and orientation. Square pages ignore orientation. */
+export function pageMm(size: PageSize, orientation: PageOrientation = 'portrait'): Trim {
+  const { w, h } = PAGE_MM[size];
+  return orientation === 'landscape' ? { w: h, h: w } : { w, h };
+}
+
+export const isSquare = (size: PageSize) => size === 'square' || size === 'square30';
+
+export interface AlbumOptions {
+  style: AlbumStyle;
+  size: PageSize;
+  orientation: PageOrientation;
+  /** Total pages wanted, including cover and end page, or 'auto'. */
+  pages: 'auto' | number;
+  captions: 'dates' | 'none';
+  theme: ThemeColor;
+  title: string;
+  subtitle: string;
+}
+
+export interface AlbumRecipe {
+  id: string;
+  name: string;
+  description: string;
+  pages: Page[];
+}
+
+type Rect = [number, number, number, number];
+/** A slot with an optional rotation (collage). */
+type Slot = Rect | [number, number, number, number, number];
+
+const THEME: Record<ThemeColor, { paper: string; ink: string }> = {
+  white: { paper: '#ffffff', ink: '#231e30' },
+  cream: { paper: '#f6efe2', ink: '#2b2418' },
+  dark: { paper: '#1b1820', ink: '#f4efe6' },
+  pastel: { paper: '#f3e9f1', ink: '#3b2f45' },
+};
+
+const LOOK: Record<AlbumStyle, Look> = {
+  classic: { mood: 'clean', strength: 0.5, brightness: 0, warmth: 0.02 },
+  collage: { mood: 'vintage', strength: 0.45, brightness: 0.02, warmth: 0 },
+  magazine: { mood: 'vibrant', strength: 0.45, brightness: 0, warmth: 0 },
+};
+
+/** Templates per style and photo count, in 0..1 of the content area. */
+const TEMPLATES: Record<AlbumStyle, Record<number, Slot[][]>> = {
+  classic: {
+    1: [[[0.12, 0.05, 0.76, 0.86]], [[0, 0.2, 1, 0.58]], [[0.06, 0.12, 0.88, 0.74]]],
+    2: [
+      [
+        [0, 0.02, 1, 0.46],
+        [0, 0.52, 1, 0.46],
+      ],
+      [
+        [0, 0.16, 0.48, 0.66],
+        [0.52, 0.16, 0.48, 0.66],
+      ],
+      [
+        [0, 0, 0.62, 0.46],
+        [0.38, 0.52, 0.62, 0.48],
+      ],
+    ],
+    3: [
+      [
+        [0, 0, 1, 0.46],
+        [0, 0.52, 0.48, 0.48],
+        [0.52, 0.52, 0.48, 0.48],
+      ],
+      [
+        [0, 0, 0.48, 0.48],
+        [0.52, 0, 0.48, 0.48],
+        [0, 0.54, 1, 0.46],
+      ],
+    ],
+  },
+  collage: {
+    1: [[[0.5, 0.5, 0.82, 0, -2]]],
+    2: [
+      [
+        [0.36, 0.3, 0.64, 0, -5],
+        [0.62, 0.72, 0.64, 0, 4],
+      ],
+      [
+        [0.32, 0.5, 0.52, 0, -4],
+        [0.7, 0.46, 0.52, 0, 5],
+      ],
+    ],
+    3: [
+      [
+        [0.3, 0.22, 0.52, 0, -6],
+        [0.7, 0.45, 0.52, 0, 5],
+        [0.38, 0.77, 0.54, 0, -2],
+      ],
+      [
+        [0.66, 0.22, 0.5, 0, 5],
+        [0.3, 0.48, 0.5, 0, -5],
+        [0.66, 0.78, 0.52, 0, 3],
+      ],
+    ],
+    4: [
+      [
+        [0.28, 0.24, 0.46, 0, -6],
+        [0.72, 0.27, 0.46, 0, 5],
+        [0.3, 0.74, 0.46, 0, 4],
+        [0.72, 0.72, 0.46, 0, -4],
+      ],
+      [
+        [0.5, 0.2, 0.5, 0, 3],
+        [0.26, 0.5, 0.44, 0, -6],
+        [0.74, 0.52, 0.44, 0, 6],
+        [0.5, 0.82, 0.48, 0, -2],
+      ],
+    ],
+    5: [
+      [
+        [0.27, 0.18, 0.42, 0, -6],
+        [0.73, 0.21, 0.42, 0, 6],
+        [0.5, 0.5, 0.44, 0, -2],
+        [0.27, 0.8, 0.42, 0, 5],
+        [0.73, 0.79, 0.42, 0, -5],
+      ],
+    ],
+  },
+  magazine: {
+    1: [[[0, 0, 1, 1]]],
+    2: [
+      [
+        [0, 0, 1, 0.6],
+        [0, 0.6, 1, 0.4],
+      ],
+      [
+        [0, 0, 0.5, 1],
+        [0.5, 0, 0.5, 1],
+      ],
+    ],
+    3: [
+      [
+        [0, 0, 1, 0.56],
+        [0, 0.56, 0.5, 0.44],
+        [0.5, 0.56, 0.5, 0.44],
+      ],
+      [
+        [0, 0, 0.6, 1],
+        [0.6, 0, 0.4, 0.5],
+        [0.6, 0.5, 0.4, 0.5],
+      ],
+    ],
+    4: [
+      [
+        [0, 0, 0.5, 0.5],
+        [0.5, 0, 0.5, 0.5],
+        [0, 0.5, 0.5, 0.5],
+        [0.5, 0.5, 0.5, 0.5],
+      ],
+      [
+        [0, 0, 1, 0.5],
+        [0, 0.5, 1 / 3, 0.5],
+        [1 / 3, 0.5, 1 / 3, 0.5],
+        [2 / 3, 0.5, 1 / 3, 0.5],
+      ],
+    ],
+  },
+};
+
+/** Photos per page, repeated through the album, per style and variation. */
+const DENSITY: Record<AlbumStyle, Record<'balanced' | 'airy' | 'rich', number[]>> = {
+  classic: { balanced: [1, 2, 2, 1, 2, 2], airy: [1, 1, 2, 1, 1], rich: [2, 3, 2, 2, 3] },
+  collage: { balanced: [3, 4, 3, 5, 4], airy: [2, 3, 2, 3], rich: [4, 5, 4, 5] },
+  magazine: { balanced: [1, 3, 2, 4, 2, 3], airy: [1, 2, 1, 2, 3], rich: [3, 4, 2, 4] },
+};
+
+const MAX_PER_PAGE: Record<AlbumStyle, number> = { classic: 3, collage: 5, magazine: 4 };
+
+/** Group photos taken close together (same day, within 3 hours). */
+export function moments(photos: readonly PhotoInfo[], gapMs = 3 * 3600e3): PhotoInfo[][] {
+  const sorted = [...photos].sort((a, b) => a.takenAt - b.takenAt);
+  const groups: PhotoInfo[][] = [];
+  for (const p of sorted) {
+    const last = groups.at(-1)?.at(-1);
+    const sameDay =
+      last && new Date(last.takenAt).toDateString() === new Date(p.takenAt).toDateString();
+    if (last && sameDay && p.takenAt - last.takenAt <= gapMs) groups.at(-1)!.push(p);
+    else groups.push([p]);
+  }
+  return groups;
+}
+
+/**
+ * Split photos into pages using a density pattern, cutting at moment
+ * boundaries where possible so a page doesn't mix two days.
+ */
+export function paginate(
+  photos: readonly PhotoInfo[],
+  pattern: readonly number[],
+  maxPerPage: number,
+): PhotoInfo[][] {
+  const groups = moments(photos);
+  const pages: PhotoInfo[][] = [];
+  let k = 0;
+  for (const group of groups) {
+    let i = 0;
+    while (i < group.length) {
+      const want = Math.min(maxPerPage, pattern[k % pattern.length]!);
+      k += 1;
+      let take = Math.min(want, group.length - i);
+      // Avoid leaving a single photo behind in this moment if the page can take it.
+      if (group.length - i - take === 1 && take < maxPerPage) take += 1;
+      pages.push(group.slice(i, i + take));
+      i += take;
+    }
+  }
+  return pages;
+}
+
+/** A density pattern scaled so the album lands near `pages` total pages. */
+export function patternForPages(photoCount: number, pages: number, maxPerPage: number): number[] {
+  const content = Math.max(1, pages - 2);
+  const per = Math.min(maxPerPage, Math.max(1, photoCount / content));
+  const lo = Math.floor(per);
+  const hi = Math.min(maxPerPage, Math.ceil(per));
+  if (lo === hi) return [lo];
+  // Mix lo and hi in the right proportion.
+  const hiShare = per - lo;
+  return Array.from({ length: 10 }, (_, i) =>
+    Math.floor((i + 1) * hiShare) > Math.floor(i * hiShare) ? hi : lo,
+  );
+}
+
+function slotRatio(slot: Slot, aspect: number, style: AlbumStyle): number {
+  if (style === 'collage') return aspect * 0.86; // polaroid photo area
+  return (slot[2] * aspect) / slot[3];
+}
+
+function matchScore(
+  photos: readonly PhotoInfo[],
+  template: readonly Slot[],
+  aspect: number,
+  style: AlbumStyle,
+) {
+  const ratios = template.map((s) => slotRatio(s, aspect, style)).sort((a, b) => b - a);
+  const orient = [...photos]
+    .map((p) => (p.orientation === 'landscape' ? 1.5 : p.orientation === 'portrait' ? 0.75 : 1))
+    .sort((a, b) => b - a);
+  return ratios.reduce((sum, r, i) => sum - Math.abs(Math.log(r / (orient[i] ?? 1))), 0);
+}
+
+function dateCaption(t: number): string {
+  const d = new Date(t);
+  const weekday = d.toLocaleDateString('en-GB', { weekday: 'long' });
+  const month = d.toLocaleDateString('en-GB', { month: 'long' });
+  return `${weekday}, ${d.getDate()} ${month}`;
+}
+
+function shortDate(t: number): string {
+  const d = new Date(t);
+  return `${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })}`;
+}
+
+interface BuildContext {
+  o: AlbumOptions;
+  aspect: number;
+  theme: { paper: string; ink: string };
+}
+
+function base(ctx: BuildContext, extra: Partial<Page> = {}): Page {
+  const { o, theme } = ctx;
+  const style = o.style;
+  return {
+    cells: [],
+    background: theme.paper,
+    margin: style === 'magazine' ? 0 : style === 'collage' ? 0.05 : 0.09,
+    gap: style === 'magazine' ? 0.012 : 0.05,
+    look: { ...LOOK[style] },
+    texture: style === 'collage' ? 'paper' : 'none',
+    ...extra,
+  };
+}
+
+function caption(
+  ctx: BuildContext,
+  value: string,
+  position: TextBlock['position'] = 'top',
+): TextBlock {
+  const { o, theme } = ctx;
+  return {
+    title: '',
+    subtitle: value,
+    position,
+    font: o.style === 'collage' ? 'script' : o.style === 'magazine' ? 'sans' : 'serif',
+    size: o.style === 'collage' ? 1.4 : 1.6,
+    align: o.style === 'magazine' ? 'left' : 'center',
+    color: o.style === 'magazine' ? 'auto' : theme.ink,
+  };
+}
+
+function cellsFor(
+  ctx: BuildContext,
+  photos: readonly PhotoInfo[],
+  template: readonly Slot[],
+  top: number,
+): Cell[] {
+  const { o, aspect } = ctx;
+  const frame: Frame =
+    o.style === 'classic' ? 'shadow' : o.style === 'collage' ? 'polaroid' : 'none';
+  if (o.style === 'collage') {
+    return template.map((slot, i) => {
+      const [cx, cy0, w, , rot] = slot as [number, number, number, number, number];
+      const p = photos[i]!;
+      const h = (w * aspect) / 0.86;
+      const cy = top + cy0 * (1 - top);
+      return {
+        itemId: p.id,
+        x: cx - w / 2,
+        y: cy - h / 2,
+        w,
+        h,
+        frame,
+        rotate: rot,
+        tape: i % 2 === 0,
+        caption: o.captions === 'dates' ? shortDate(p.takenAt) : undefined,
+      };
+    });
+  }
+  const rects = template.map((s) => s.slice(0, 4) as Rect);
+  const fitted = fitToTemplate(photos, rects, aspect / (1 - top));
+  return rects.map(([x, y, w, h], i) => ({
+    itemId: fitted[i]!.id,
+    x,
+    y: top + y * (1 - top),
+    w,
+    h: h * (1 - top),
+    frame,
+  }));
+}
+
+function coverPage(ctx: BuildContext, ranked: readonly PhotoInfo[]): Page {
+  const { o, theme } = ctx;
+  const title = o.title || 'Our Album';
+  const text: TextBlock = {
+    title,
+    subtitle: o.subtitle,
+    position: o.style === 'classic' ? 'bottom' : 'top',
+    font: o.style === 'collage' ? 'script' : o.style === 'magazine' ? 'bold' : 'serif',
+    size: o.style === 'magazine' ? 1.35 : o.style === 'collage' ? 1.4 : 1.1,
+    align: o.style === 'magazine' ? 'left' : 'center',
+    color: o.style === 'magazine' ? 'auto' : theme.ink,
+  };
+  const best = ranked[0]!;
+  if (o.style === 'magazine')
+    return base(ctx, { cells: [{ itemId: best.id, x: 0, y: 0, w: 1, h: 1, frame: 'none' }], text });
+  if (o.style === 'collage') {
+    const picks = ranked.slice(0, 3);
+    const tpl = TEMPLATES.collage[picks.length]![0]!;
+    const cells = cellsFor({ ...ctx, o: { ...o, captions: 'none' } }, picks, tpl, 0.24);
+    return base(ctx, { cells, text });
+  }
+  return base(ctx, {
+    margin: 0.11,
+    cells: [{ itemId: best.id, x: 0.04, y: 0.02, w: 0.92, h: 0.72, frame: 'shadow' }],
+    text,
+  });
+}
+
+function endPage(ctx: BuildContext, photo: PhotoInfo | undefined): Page {
+  const { o, theme } = ctx;
+  const text: TextBlock = {
+    title: o.title || 'Until next time',
+    subtitle: o.subtitle,
+    position: 'bottom',
+    font: o.style === 'collage' ? 'script' : 'serif',
+    size: 0.8,
+    align: 'center',
+    color: theme.ink,
+  };
+  const cells: Cell[] = photo
+    ? [
+        {
+          itemId: photo.id,
+          x: 0.22,
+          y: 0.12,
+          w: 0.56,
+          h: 0.46,
+          frame: o.style === 'collage' ? 'polaroid' : 'shadow',
+          rotate: o.style === 'collage' ? 3 : undefined,
+        },
+      ]
+    : [];
+  return base(ctx, { margin: 0.1, cells, text, look: { ...LOOK[o.style] } });
+}
+
+function buildOne(
+  photos: readonly PhotoInfo[],
+  o: AlbumOptions,
+  aspect: number,
+  density: 'balanced' | 'airy' | 'rich',
+  seed: number,
+): Page[] {
+  const ctx: BuildContext = { o, aspect, theme: THEME[o.theme] };
+  const ranked = [...photos].sort((a, b) => b.score - a.score);
+  const max = MAX_PER_PAGE[o.style];
+  const pattern =
+    o.pages === 'auto'
+      ? DENSITY[o.style][density]
+      : patternForPages(
+          photos.length,
+          Math.round(o.pages * (density === 'airy' ? 1.25 : density === 'rich' ? 0.8 : 1)),
+          max,
+        );
+  const groups = paginate(photos, pattern, max);
+
+  const pages: Page[] = [coverPage(ctx, ranked)];
+  let lastTemplate = '';
+  let lastDay = '';
+  groups.forEach((group, gi) => {
+    const options =
+      TEMPLATES[o.style][group.length] ?? TEMPLATES[o.style][Math.min(group.length, max)]!;
+    const scored = options
+      .map((t, i) => ({
+        t,
+        key: `${group.length}:${i}`,
+        score:
+          matchScore(group, t, aspect, o.style) +
+          ((i + seed + gi) % options.length === 0 ? 0.15 : 0),
+      }))
+      .sort((a, b) => b.score - a.score);
+    const pick = scored.find((s) => s.key !== lastTemplate) ?? scored[0]!;
+    lastTemplate = pick.key;
+
+    const day = new Date(group[0]!.takenAt).toDateString();
+    const newDay = day !== lastDay;
+    lastDay = day;
+    // Collage dates go on the polaroids; others get a date line where each day starts.
+    const wantsCaption = o.captions === 'dates' && newDay && o.style !== 'collage';
+    const top = wantsCaption && o.style === 'classic' ? 0.1 : o.style === 'collage' ? 0.02 : 0;
+    const cells = cellsFor(ctx, group.slice(0, pick.t.length), pick.t, top);
+    pages.push(
+      base(ctx, {
+        cells,
+        text: wantsCaption ? caption(ctx, dateCaption(group[0]!.takenAt)) : undefined,
+      }),
+    );
+  });
+
+  const used = new Set(pages.flatMap((p) => p.cells.map((c) => c.itemId)));
+  const endPhoto = ranked[1] ?? ranked.find((p) => !used.has(p.id)) ?? ranked[0];
+  pages.push(endPage(ctx, endPhoto));
+  return pages;
+}
+
+export function buildAlbumRecipes(photos: readonly PhotoInfo[], o: AlbumOptions): AlbumRecipe[] {
+  if (photos.length === 0) return [];
+  const { w, h } = pageMm(o.size, o.orientation);
+  const aspect = w / h;
+  const make = (
+    id: string,
+    name: string,
+    desc: string,
+    density: 'balanced' | 'airy' | 'rich',
+    seed: number,
+  ): AlbumRecipe => {
+    const pages = buildOne(photos, o, aspect, density, seed);
+    return { id, name, description: `${pages.length} pages · ${desc}`, pages };
+  };
+  return [
+    make('album-balanced', 'Balanced', 'a mix of single photos and groups', 'balanced', 0),
+    make('album-airy', 'Airy', 'fewer photos per page, more space', 'airy', 1),
+    make('album-rich', 'Rich', 'more photos per page, fewer pages', 'rich', 2),
+  ];
+}

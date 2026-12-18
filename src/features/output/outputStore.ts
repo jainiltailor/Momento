@@ -46,8 +46,8 @@ export interface OutputState {
 
 interface OutputConfig {
   module: string;
-  /** Preview size of one page. */
-  previewSize: { width: number; height: number };
+  /** Preview size of one page (a function when it depends on answers, e.g. page size). */
+  previewSize: { width: number; height: number } | (() => { width: number; height: number });
   /** Photo ids not used by a variant, best first, for "replace photo". */
   pool: (variant: Variant) => string[];
 }
@@ -72,13 +72,10 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
       set((s) => ({ rendering: { ...s.rendering, [variant.id]: true } }));
       const urls: string[] = [];
       try {
+        const size =
+          typeof config.previewSize === 'function' ? config.previewSize() : config.previewSize;
         for (const page of variant.pages) {
-          const canvas = await renderPage(
-            page,
-            config.previewSize.width,
-            config.previewSize.height,
-            lookup,
-          );
+          const canvas = await renderPage(page, size.width, size.height, lookup);
           urls.push(URL.createObjectURL(await canvasToBlob(canvas, 'image/jpeg', 0.85)));
         }
       } catch (err) {

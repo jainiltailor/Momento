@@ -86,7 +86,7 @@ async function drawCell(
   let pw = rect.w;
   let ph = rect.h;
   let offY = 0;
-  if (cell.frame !== 'none') {
+  if (cell.frame === 'border' || cell.frame === 'polaroid') {
     const border = W * (cell.frame === 'polaroid' ? 0.022 : 0.014);
     const bottomExtra = cell.frame === 'polaroid' ? W * 0.06 : 0;
     ctx.shadowColor = 'rgba(0,0,0,0.22)';
@@ -100,7 +100,7 @@ async function drawCell(
     offY = -bottomExtra / 2;
     if (cell.caption && cell.frame === 'polaroid') {
       ctx.fillStyle = '#3a3346';
-      ctx.font = fontCss('script', bottomExtra * 0.55);
+      ctx.font = fontCss('script', bottomExtra * 0.72);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(cell.caption, 0, rect.h / 2 - border / 2 - bottomExtra / 2, pw);
@@ -122,7 +122,24 @@ async function drawCell(
     t.fillStyle = '#ccc';
     t.fillRect(0, 0, dw, dh);
   }
+  if (cell.frame === 'shadow') {
+    ctx.shadowColor = 'rgba(0,0,0,0.25)';
+    ctx.shadowBlur = W * 0.014;
+    ctx.shadowOffsetY = W * 0.005;
+  }
   ctx.drawImage(tmp as CanvasImageSource, -pw / 2, -ph / 2 + offY, pw, ph);
+  ctx.shadowColor = 'transparent';
+  if (cell.tape) {
+    // Washi tape: a translucent strip across the top edge, slightly askew.
+    ctx.save();
+    ctx.translate(0, -rect.h / 2);
+    ctx.rotate(((hashSeed(cell.itemId) % 9) - 4) * (Math.PI / 180));
+    ctx.fillStyle = 'rgba(244, 222, 170, 0.78)';
+    const tw = Math.min(rect.w * 0.42, W * 0.16);
+    const th = W * 0.032;
+    ctx.fillRect(-tw / 2, -th / 2, tw, th);
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -157,13 +174,20 @@ function drawText(
   rects: Rect[],
 ) {
   if (!text.title && !text.subtitle) return;
-  const titlePx = Math.min(W, H) * 0.085 * text.size * (text.font === 'script' ? 1.25 : 1);
-  const subPx = titlePx * (text.font === 'script' ? 0.42 : 0.36);
+  const basePx = Math.min(W, H) * 0.085 * text.size * (text.font === 'script' ? 1.25 : 1);
+  const subPx = basePx * (text.font === 'script' ? 0.42 : 0.36);
   const padX = W * 0.07;
   const maxW = W - 2 * padX;
 
+  // Long titles shrink (down to 60%) until they fit on two lines.
+  let titlePx = basePx;
   ctx.font = fontCss(text.font, titlePx);
-  const lines = text.title ? wrap(ctx, text.title, maxW) : [];
+  let lines = text.title ? wrap(ctx, text.title, maxW) : [];
+  while (lines.length > 2 && titlePx > basePx * 0.6) {
+    titlePx *= 0.9;
+    ctx.font = fontCss(text.font, titlePx);
+    lines = wrap(ctx, text.title, maxW);
+  }
   const lineH = titlePx * 1.12;
   const blockH = lines.length * lineH + (text.subtitle ? subPx * 1.8 : 0);
   const edge = H * 0.07;

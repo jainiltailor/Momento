@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Header } from '../components/Header.tsx';
+import { AlbumScreen } from '../features/album/AlbumScreen.tsx';
 import { AnalysisBadges, AnalysisStatus } from '../features/analysis/AnalysisStatus.tsx';
 import { startAnalysisSync } from '../features/analysis/store.ts';
 import { ChooseScreen } from '../features/create/ChooseScreen.tsx';
@@ -64,9 +65,13 @@ export function App() {
         />
       )}
       {screen === 'create' && (
-        <ChooseScreen onBack={() => go('library')} onChoose={(id) => id === 'post' && go('post')} />
+        <ChooseScreen
+          onBack={() => go('library')}
+          onChoose={(id) => (id === 'post' ? go('post') : id === 'album' ? go('album') : undefined)}
+        />
       )}
       {screen === 'post' && <PostScreen onBack={() => go('create')} />}
+      {screen === 'album' && <AlbumScreen onBack={() => go('create')} />}
       <footer className="app-footer">
         <p>Momento runs entirely in your browser. No uploads, no storage, no tracking.</p>
       </footer>

@@ -7,7 +7,7 @@
 export type LookMood = 'clean' | 'vibrant' | 'vintage' | 'pastel' | 'mono';
 export type FontId = 'sans' | 'serif' | 'script' | 'bold';
 export type TextPosition = 'top' | 'center' | 'bottom';
-export type Frame = 'none' | 'border' | 'polaroid';
+export type Frame = 'none' | 'border' | 'polaroid' | 'shadow';
 
 export interface Look {
   mood: LookMood;
@@ -31,6 +31,8 @@ export interface Cell {
   rotate?: number;
   /** Optional caption under a polaroid. */
   caption?: string;
+  /** A strip of washi tape across the top edge (scrapbook style). */
+  tape?: boolean;
 }
 
 export interface TextBlock {

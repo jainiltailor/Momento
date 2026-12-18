@@ -1,0 +1,19 @@
+feat(m4): e-album with classic, collage and magazine styles and PDF export
+
+- Wizard: style, page size (A3, A4, A5, 21 cm or 30 cm square),
+  orientation (portrait or landscape), page count, date captions, page
+  colour, automatic or manual photo choice
+- Layout engine: photos grouped into moments (same day, within 3 hours),
+  pages cut at moment boundaries, templates chosen by photo orientation,
+  no two neighbouring pages alike, best photo in the largest spot
+- Three variations per style: Balanced, Airy, Rich
+- Cover and end page from the context title and date range
+- Classic: soft shadows; Collage: paper texture, polaroids, washi tape,
+  handwritten dates; Magazine: full-bleed photos and bold titles
+- Print PDF at 300 DPI with 3 mm bleed (trim and bleed boxes set; very
+  large pages such as A3 drop slightly below 300 DPI to stay within
+  iPhone canvas limits),
+  digital PDF at 150 DPI, and page images as a ZIP
+- Warning for photos that will print soft
+- Change requests per page ("on page 3 ..."); titles that run long shrink
+  to fit two lines; "title to X and handwritten font" now splits correctly

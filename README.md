@@ -64,6 +64,7 @@ src/
   features/edit/      Change requests in plain words, and edit controls
   features/output/    Variations, previews, undo, downloads, quality choice
   features/post/      Insta post module
+  features/album/     E-album module: layouts, print and digital PDF
   lib/render/         Recipes, face-aware crops, looks (filters), text, page rendering
   lib/              Small shared helpers (canvas, formatting, ids)
   test/             Test setup

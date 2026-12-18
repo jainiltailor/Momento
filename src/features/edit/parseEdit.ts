@@ -252,6 +252,24 @@ function parseClause(raw: string): TargetedOp[] | null {
   return ops.length ? out(...ops) : null;
 }
 
+/**
+ * A sentence that sets text ("title to Priya and Arjun, bold font") may go on
+ * with more requests. Split off trailing parts only when they read as requests
+ * themselves, so names joined by "and" stay in the title.
+ */
+function splitAfterText(sentence: string): string[] {
+  const seps = [...sentence.matchAll(/,\s*|\s+(?:and|also|then|plus)\s+/gi)];
+  for (const sep of seps) {
+    const head = sentence.slice(0, sep.index);
+    const tail = sentence.slice(sep.index! + sep[0].length);
+    if (!/\b(to|as|=|:|says?|should be)\b/i.test(head)) continue;
+    const parts = tail.split(/,|\band\b|\balso\b|\bthen\b|\bplus\b/i).filter((p) => p.trim());
+    const allRequests = parts.every((p) => (parseClause(p)?.length ?? 0) > 0);
+    if (parts.length && allRequests) return [head, ...parts];
+  }
+  return [sentence];
+}
+
 export function parseEdit(text: string): ParsedEdit {
   // Split on sentence ends, semicolons and "and"/"also"/"then", but not inside
   // the new text of a title ("title to Priya and Arjun").
@@ -259,18 +277,33 @@ export function parseEdit(text: string): ParsedEdit {
   const unknown: string[] = [];
   const normalised = text.replace(/\bblack\s*(?:and|&)\s*white\b/gi, 'monochrome');
   const sentences = normalised.split(/[\n;]+|(?<=[.!?])\s+/);
-  for (const sentence of sentences) {
-    if (!sentence.trim()) continue;
+  for (const raw of sentences) {
+    if (!raw.trim()) continue;
+    // "On page 3 ..." applies to every request in the sentence.
+    let sentence = raw;
+    let page: number | undefined;
+    const target = raw.match(/^\s*(?:on|for|in)?\s*(?:the\s+)?(?:page|slide)\s+(\d+|\w+)\b,?/i);
+    if (target && num(target[1]) !== null) {
+      page = num(target[1])!;
+      sentence = raw.slice(target[0].length);
+    }
     const direct =
       /\b(title|heading|subtitle|caption|text|rename|call it)\b.*\b(to|as|=|:|says?|should be)\b/i.test(
         sentence,
       );
-    const clauses = direct ? [sentence] : sentence.split(/,|\band\b|\balso\b|\bthen\b|\bplus\b/i);
+    const clauses = direct
+      ? splitAfterText(sentence)
+      : sentence.split(/,|\band\b|\balso\b|\bthen\b|\bplus\b/i);
     for (const clause of clauses) {
       if (!clause.trim()) continue;
       const parsed = parseClause(clause);
       if (parsed === null) unknown.push(clause.trim());
-      else ops.push(...parsed);
+      else
+        ops.push(
+          ...parsed.map((op) =>
+            page !== undefined && op.page === undefined ? { ...op, page } : op,
+          ),
+        );
     }
   }
   return { ops, unknown };
