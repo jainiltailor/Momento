@@ -1,0 +1,169 @@
+.variant-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.variant-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.variant-card.is-selected {
+  outline: 3px solid var(--accent);
+}
+
+.variant-pick {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0 0 0.9rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.variant-preview {
+  position: relative;
+  background: var(--surface-2);
+}
+
+.variant-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.variant-count {
+  right: 8px;
+  bottom: 8px;
+}
+
+.variant-name {
+  font-weight: 700;
+  padding: 0.25rem 0.9rem 0;
+}
+
+.variant-desc {
+  font-size: 0.88rem;
+  padding: 0 0.9rem;
+}
+
+.variant-choose {
+  justify-self: start;
+  margin: 0.3rem 0.9rem 0;
+}
+
+.variant-detail {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .variant-detail {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.detail-strip {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 0.5rem;
+}
+
+.detail-page {
+  position: relative;
+  flex: 0 0 min(100%, 460px);
+  margin: 0;
+  scroll-snap-align: start;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  background: var(--surface-2);
+}
+
+.detail-page img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.detail-page figcaption {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgb(0 0 0 / 55%);
+  border-radius: 6px;
+  padding: 0.05rem 0.45rem;
+}
+
+.detail-busy {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 99px;
+}
+
+.detail-side {
+  display: grid;
+  gap: 1rem;
+}
+
+.download-panel {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.download-panel h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.download-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.quality-notice {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  font-size: 0.9rem;
+}
+
+.download-progress {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.results-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.results-head p {
+  margin: 0;
+}

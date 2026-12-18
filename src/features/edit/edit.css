@@ -1,0 +1,125 @@
+.edit-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.edit-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.edit-head h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.edit-head-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.edit-row {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.edit-describe label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+}
+
+.edit-describe-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.edit-describe-row input {
+  flex: 1;
+}
+
+.edit-panel input,
+.edit-panel select {
+  min-height: 40px;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  width: 100%;
+}
+
+.edit-feedback {
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+  font-size: 0.9rem;
+}
+
+.edit-feedback p {
+  margin: 0.2rem 0;
+}
+
+.example-chip {
+  display: inline-block;
+  margin: 0.2rem 0.3rem 0 0;
+  padding: 0.15rem 0.55rem;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.edit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+}
+
+.edit-field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.edit-field > span {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.segmented {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.segmented button {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.segmented button:last-child {
+  border-right: 0;
+}
+
+.segmented button.is-on {
+  background: color-mix(in srgb, var(--accent) 15%, var(--bg));
+}
+
+.edit-privacy {
+  margin: 0;
+  font-size: 0.8rem;
+}

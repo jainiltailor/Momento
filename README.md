@@ -59,6 +59,12 @@ src/
   components/       Shared UI components
   features/media/     Picking files and folders, limits, metadata, thumbnails
   features/analysis/  Quality scores, near-duplicates, faces, video moments, device check
+  features/context/   Reads the optional "What's this for?" text
+  features/wizard/    Preference wizard shared by all modules
+  features/edit/      Change requests in plain words, and edit controls
+  features/output/    Variations, previews, undo, downloads, quality choice
+  features/post/      Insta post module
+  lib/render/         Recipes, face-aware crops, looks (filters), text, page rendering
   lib/              Small shared helpers (canvas, formatting, ids)
   test/             Test setup
   styles.css        Design tokens and base styles

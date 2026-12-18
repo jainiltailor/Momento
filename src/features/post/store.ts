@@ -1,0 +1,122 @@
+import { create } from 'zustand';
+import { onStartOver } from '../../app/session.ts';
+import type { Tier } from '../analysis/capability.ts';
+import { rankItems, useAnalysis } from '../analysis/store.ts';
+import { dateRangeLabel, type Mood } from '../context/context.ts';
+import { sortByDate, useMedia } from '../media/store.ts';
+import type { MediaItem } from '../media/types.ts';
+import { createOutputStore, type Variant } from '../output/outputStore.ts';
+import { useProject } from '../project/store.ts';
+import type { Answers } from '../wizard/types.ts';
+import { withDefaults } from '../wizard/types.ts';
+import { buildPostRecipes, type PhotoInfo } from './layouts.ts';
+import { FORMAT_LIMITS, POST_QUESTIONS, postDefaults, type PostFormat } from './questions.ts';
+
+export const POST_SIZES: Record<Tier, { width: number; height: number }> = {
+  '4k': { width: 2160, height: 2700 },
+  '2k': { width: 1440, height: 1800 },
+  '1080p': { width: 1080, height: 1350 },
+  '720p': { width: 1080, height: 1350 },
+};
+
+export const usePostOutput = createOutputStore({
+  module: 'post',
+  previewSize: { width: 480, height: 600 },
+  pool: (variant: Variant) => {
+    const used = new Set(variant.pages.flatMap((p) => p.cells.map((c) => c.itemId)));
+    return usablePhotos()
+      .filter((i) => !used.has(i.id))
+      .map((i) => i.id);
+  },
+});
+
+type Phase = 'wizard' | 'pick' | 'results';
+
+interface PostState {
+  phase: Phase;
+  answers: Answers;
+  picked: string[];
+  setPhase: (phase: Phase) => void;
+  answer: (id: string, value: string) => void;
+  togglePick: (id: string) => void;
+  reset: () => void;
+}
+
+export const usePost = create<PostState>((set, get) => ({
+  phase: 'wizard',
+  answers: {},
+  picked: [],
+  setPhase: (phase) => set({ phase }),
+  answer: (id, value) => set((s) => ({ answers: { ...s.answers, [id]: value } })),
+  togglePick: (id) => {
+    const format = currentAnswers().format as PostFormat;
+    const max = FORMAT_LIMITS[format].max;
+    const picked = get().picked;
+    if (picked.includes(id)) set({ picked: picked.filter((p) => p !== id) });
+    else if (picked.length < max) set({ picked: [...picked, id] });
+  },
+  reset: () => set({ phase: 'wizard', answers: {}, picked: [] }),
+}));
+
+onStartOver(() => usePost.getState().reset());
+
+export function currentAnswers(): Answers {
+  return withDefaults(
+    POST_QUESTIONS,
+    usePost.getState().answers,
+    postDefaults(useProject.getState().hints),
+  );
+}
+
+/** Photos ranked best first, without near-duplicates. Blurry ones go last. */
+export function usablePhotos(): MediaItem[] {
+  const { items } = useMedia.getState();
+  const { results } = useAnalysis.getState();
+  const ranked = rankItems(
+    items.filter((i) => i.kind === 'image' && i.status === 'ready'),
+    results,
+  );
+  const blurry = (i: MediaItem) => {
+    const r = results[i.id];
+    return r?.kind === 'image' && r.flags.blurry;
+  };
+  return [...ranked.filter((i) => !blurry(i)), ...ranked.filter(blurry)];
+}
+
+function info(item: MediaItem): PhotoInfo {
+  const r = useAnalysis.getState().results[item.id];
+  return {
+    id: item.id,
+    orientation: item.orientation,
+    takenAt: item.takenAt,
+    score: r?.score ?? 50,
+  };
+}
+
+/** Build the three variations from the answers and start rendering previews. */
+export async function generatePosts() {
+  const a = currentAnswers();
+  const format = a.format as PostFormat;
+  const { picked } = usePost.getState();
+  const items = useMedia.getState().items;
+  const chosen =
+    a.photos === 'manual' && picked.length
+      ? picked.map((id) => items.find((i) => i.id === id)).filter((i): i is MediaItem => !!i)
+      : usablePhotos().slice(0, FORMAT_LIMITS[format].auto);
+
+  const hints = useProject.getState().hints;
+  const dates = dateRangeLabel(sortByDate(chosen).map((i) => i.takenAt));
+  const title = hints.title || (a.text === 'title' ? dates : '');
+  const subtitle = hints.subtitle || (title === dates ? '' : dates);
+
+  const recipes = buildPostRecipes(chosen.map(info), {
+    format,
+    mood: a.mood as Mood,
+    text: a.text as 'none' | 'title' | 'titleDate',
+    strength: a.strength as 'natural' | 'light' | 'strong',
+    title,
+    subtitle,
+  });
+  usePost.getState().setPhase('results');
+  await usePostOutput.getState().setVariants(recipes);
+}

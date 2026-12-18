@@ -1,0 +1,14 @@
+feat(m3): preference wizard, context, change requests and Insta post module
+
+- Optional "What's this for?" context shared by all modules; keyword rules
+  read the occasion, names, place and year to suggest titles, subtitles and
+  wizard defaults
+- Reusable step-by-step wizard with defaults and "Skip to results"
+- Recipe-based rendering: face-aware crops, mood looks (clean, vibrant,
+  vintage, pastel, black and white), text with scrims, frames and polaroids
+- Insta post: single, carousel (up to 10) or collage, 3 variations each,
+  manual or automatic photo choice
+- Edits: direct controls plus "Describe a change" in plain words, with undo
+  and reset, kept in memory only
+- Download as JPEG or ZIP at 2K-4K (with a notice below 2K), share sheet on
+  phones, and a warning before leaving with undownloaded work
