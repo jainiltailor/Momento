@@ -1,0 +1,49 @@
+import type { ContextHints } from '../context/context.ts';
+import type { Answers, Question } from '../wizard/types.ts';
+
+export const STORY_QUESTIONS: Question[] = [
+  {
+    id: 'vibe',
+    title: 'What vibe?',
+    help: 'Together with the beat of your song, this sets how fast photos change.',
+    options: [
+      { value: 'energetic', label: 'Energetic', hint: 'Quick cuts, punchy' },
+      { value: 'cinematic', label: 'Cinematic', hint: 'Smooth pans and zooms' },
+      { value: 'emotional', label: 'Emotional', hint: 'Slow, soft fades' },
+    ],
+  },
+  {
+    id: 'clipAudio',
+    title: 'Sound from your own videos?',
+    options: [
+      { value: 'mute', label: 'Mute them', hint: 'Music only' },
+      { value: 'blend', label: 'Blend with the music', hint: 'Voices and sound, quieter' },
+    ],
+  },
+  {
+    id: 'text',
+    title: 'Text in the video?',
+    options: [
+      { value: 'title', label: 'Opening title' },
+      { value: 'captions', label: 'Title + date captions' },
+      { value: 'none', label: 'No text' },
+    ],
+  },
+  {
+    id: 'length',
+    title: 'How long?',
+    options: [
+      { value: 'full', label: '30 seconds' },
+      { value: 'fit', label: 'Shorter if I have few photos' },
+    ],
+  },
+];
+
+export function storyDefaults(hints: ContextHints): Answers {
+  return {
+    vibe: hints.vibe,
+    clipAudio: 'mute',
+    text: hints.title ? 'title' : 'none',
+    length: 'full',
+  };
+}

@@ -30,11 +30,12 @@ URL on a phone on the same Wi-Fi. The certificate is self-signed, so accept the
 browser warning once. HTTPS is needed because phones only allow video encoding,
 the share sheet and workers on secure pages.
 
-## Face detection model
+## Face detection model and video fallback
 
 `npm ci` runs `scripts/setup-models.mjs`, which copies the MediaPipe runtime
-into `public/mediapipe/` and downloads the face model (about 230 KB) into
-`public/models/`. Both folders are git-ignored. If the download fails (for
+into `public/mediapipe/` and the ffmpeg.wasm core (the video encoder for
+browsers without WebCodecs) into `public/ffmpeg/`, and downloads the face
+model (about 230 KB) into `public/models/`. Both folders are git-ignored. If the download fails (for
 example offline), the app works without face detection; retry with
 `npm run setup:models`.
 
@@ -66,7 +67,7 @@ src/
   features/post/      Insta post module
   features/album/     E-album module: layouts, print and digital PDF
   features/music/     Song decoding, BPM, beats, energy, best 30 seconds
-  features/story/     Story video module (music step so far)
+  features/story/     Story video: cut plan, live preview, audio mix, MP4 encoding
   lib/render/         Recipes, face-aware crops, looks (filters), text, page rendering
   lib/              Small shared helpers (canvas, formatting, ids)
   test/             Test setup

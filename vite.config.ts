@@ -21,6 +21,8 @@ export default defineConfig({
   server: { headers: isolationHeaders, host: phone ? true : undefined },
   preview: { headers: isolationHeaders },
   worker: { format: 'es' },
+  // ffmpeg.wasm creates its own worker; pre-bundling breaks its URL.
+  optimizeDeps: { exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'] },
   build: { target: 'es2022', sourcemap: true },
   test: {
     environment: 'jsdom',

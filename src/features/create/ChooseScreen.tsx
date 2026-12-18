@@ -30,7 +30,6 @@ const MODULES: ModuleCard[] = [
     title: 'Story video',
     text: 'A 30-second video cut to the beat of your music.',
     ready: true,
-    needs: 'Music step ready; video in the next update',
   },
 ];
 

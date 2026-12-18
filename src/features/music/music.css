@@ -97,16 +97,3 @@
     transform: scale(1);
   }
 }
-
-.story-next {
-  max-width: 44rem;
-  margin: 1rem auto 0;
-}
-
-.story-next h2 {
-  font-size: 1.1rem;
-}
-
-.story-next p {
-  margin: 0;
-}

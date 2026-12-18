@@ -1,0 +1,18 @@
+feat(m6): beat-synced story video with live preview and MP4 export
+
+- Flow: music first, then the wizard (vibe, sound from own videos, text,
+  length), then three options: On the beat, Cinematic, Montage
+- Cut plan from beats, downbeats and energy: 1-2 beats per cut for fast
+  songs, 4-8 for slow and cinematic, montage speeds up at the drop; steady
+  cuts when there is no beat; shots capped at 6 seconds
+- Best photos and video moments in capture order, best shot on the drop,
+  repeats only when needed; split screens and 2x2 grids at the drop
+- Motion (punch-in on downbeats, Ken Burns pans), transitions (cut, fade,
+  flash, zoom, slide), looks, opening title and date captions
+- Live canvas preview in sync with the music, no encoding
+- Export: WebCodecs H.264 + AAC via Mediabunny (AAC wasm fallback),
+  ffmpeg.wasm fallback at 720p for browsers without WebCodecs
+- Sound mix: song clip with fades; own video sound blended under it
+- Quality from the device encoder and the inputs (4K/2K/1080p) with a notice
+- Edits: title, subtitle, font, look, slower/faster, "use photo 3 first",
+  "remove photo 2", in plain words, with undo and reset

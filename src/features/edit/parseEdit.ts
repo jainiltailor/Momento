@@ -23,7 +23,8 @@ export type EditOp =
   | { type: 'frame'; frame: Frame }
   | { type: 'photoFirst'; index: number }
   | { type: 'replacePhoto'; index: number }
-  | { type: 'removePhoto'; index: number };
+  | { type: 'removePhoto'; index: number }
+  | { type: 'pace'; factor: number };
 
 /** An op, optionally limited to one page or slide (1-based). */
 export type TargetedOp = EditOp & { page?: number };
@@ -44,6 +45,7 @@ export const EDIT_EXAMPLES = [
   'use photo 3 first',
   'replace photo 2',
   'cream background',
+  'faster cuts',
   'on page 2 change the title to Day two',
 ];
 
@@ -171,6 +173,10 @@ function parseClause(raw: string): TargetedOp[] | null {
     return out({ type: 'removePhoto', index: num(remove[1])! });
 
   const ops: EditOp[] = [];
+  if (/\b(faster|quicker|more cuts|speed (it )?up|snappier|more energy)\b/.test(lower))
+    ops.push({ type: 'pace', factor: 1.35 });
+  if (/\b(slower|fewer cuts|less cuts|calmer|slow (it )?down|more relaxed)\b/.test(lower))
+    ops.push({ type: 'pace', factor: 0.75 });
   const textish = /\b(text|font|title|words|letters|heading|caption)\b/.test(lower);
 
   // Text size and font.

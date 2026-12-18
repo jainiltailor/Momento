@@ -1,34 +1,459 @@
+import { useRef, useState } from 'react';
+import { canShareFiles, downloadBlob, shareFiles, slugify } from '../../lib/download.ts';
+import { isTouchDevice } from '../../lib/device.ts';
+import { FONT_LABEL } from '../../lib/render/fonts.ts';
+import type { FontId, LookMood } from '../../lib/render/recipe.ts';
+import { useAnalysis } from '../analysis/store.ts';
+import { useMedia } from '../media/store.ts';
 import { MusicStep } from '../music/MusicStep.tsx';
 import { useMusic } from '../music/store.ts';
+import { useUnsaved } from '../output/unsaved.ts';
+import { useProject } from '../project/store.ts';
+import { Wizard } from '../wizard/Wizard.tsx';
+import { decodeAudio, mixAudio } from './audio.ts';
+import { canUseWebCodecs, encodeStory, type EncodeProgress } from './encode.ts';
+import { STORY_QUESTIONS } from './questions.ts';
+import { StoryPreview } from './StoryPreview.tsx';
+import {
+  currentStoryAnswers,
+  generateStories,
+  storyQuality,
+  useStory,
+  type StoryVariantState,
+} from './store.ts';
+import './story.css';
 
-/**
- * Story video. Music comes first so the video is built once, already cut to
- * the beat. Building the video arrives in the next milestone.
- */
 export function StoryScreen({ onBack }: { onBack: () => void }) {
-  const ready = useMusic((s) => s.status === 'ready');
+  const { phase, setPhase, answer, variants, selected, select } = useStory();
+  useStory((s) => s.answers);
+  useProject((s) => s.hints);
+  const musicReady = useMusic((s) => s.status === 'ready');
   const skipped = useMusic((s) => s.skipped);
+  const musicUrl = useMusic((s) => s.url);
+  const musicStart = useMusic((s) => s.start);
+  const answers = currentStoryAnswers();
+  const chosen = variants.find((v) => v.id === selected) ?? null;
 
   return (
     <main className="screen story">
       <h1 className="screen-title">Story video</h1>
-      <MusicStep />
-      {(ready || skipped) && (
-        <section className="card story-next" aria-live="polite">
-          <h2>Next: your video</h2>
-          <p className="muted">
-            {skipped
-              ? 'No music: the video will use a steady, medium pace.'
-              : 'Your clip and its beats are ready.'}{' '}
-            Building the video itself arrives in the next update.
-          </p>
-        </section>
+
+      {phase === 'music' && (
+        <>
+          <MusicStep />
+          <div className="action-bar story-actions">
+            <button type="button" className="btn btn-ghost" onClick={onBack}>
+              Back
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!musicReady && !skipped}
+              onClick={() => setPhase('wizard')}
+            >
+              Continue
+            </button>
+          </div>
+        </>
       )}
-      <div className="action-bar">
-        <button type="button" className="btn btn-ghost" onClick={onBack}>
-          Back
-        </button>
-      </div>
+
+      {phase === 'wizard' && (
+        <Wizard
+          title="Story video"
+          questions={STORY_QUESTIONS}
+          answers={answers}
+          onAnswer={answer}
+          onBack={() => setPhase('music')}
+          onDone={generateStories}
+        />
+      )}
+
+      {phase === 'results' && (
+        <>
+          <div className="results-head">
+            <p className="muted">
+              Each option is cut to {musicReady ? 'the beat of your song' : 'a steady pace'}. Press
+              Play to watch, pick one, then make the video.
+            </p>
+            <button type="button" className="btn btn-sm" onClick={() => setPhase('wizard')}>
+              Change answers
+            </button>
+          </div>
+          {variants[0]?.plan.shots.length === 0 ? (
+            <p className="muted">No photos or videos to use. Add some to the library first.</p>
+          ) : (
+            <ul className="variant-grid story-grid" aria-label="Options">
+              {variants.map((v) => (
+                <li
+                  key={v.id}
+                  className={`variant-card card${v.id === selected ? ' is-selected' : ''}`}
+                >
+                  <StoryPreview
+                    plan={v.plan}
+                    musicUrl={musicUrl}
+                    musicStart={musicStart}
+                    label={v.name}
+                  />
+                  <div className="story-card-text">
+                    <span className="variant-name">{v.name}</span>
+                    <span className="variant-desc muted">
+                      {v.description} {v.plan.shots.length} shots.
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm variant-choose"
+                      aria-pressed={v.id === selected}
+                      onClick={() => select(v.id)}
+                    >
+                      {v.id === selected ? 'Selected' : 'Choose this'}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {chosen && (
+            <section className="variant-detail" aria-label={`${chosen.name}, selected`}>
+              <StoryPreview
+                plan={chosen.plan}
+                musicUrl={musicUrl}
+                musicStart={musicStart}
+                label={chosen.name}
+                large
+              />
+              <div className="detail-side">
+                <StoryRender variant={chosen} />
+                <StoryEdit variant={chosen} />
+              </div>
+            </section>
+          )}
+        </>
+      )}
     </main>
+  );
+}
+
+function StoryRender({ variant }: { variant: StoryVariantState }) {
+  const device = useAnalysis((s) => s.tier);
+  const quality = storyQuality(variant.plan, device);
+  const [progress, setProgress] = useState<EncodeProgress | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ file: File; url: string; key: string } | null>(null);
+  const cancelled = useRef(false);
+  const title = useProject((s) => s.hints.title);
+  const key = JSON.stringify(variant.options) + quality.tier;
+  const fresh = result && result.key === key ? result : null;
+
+  const make = async () => {
+    setError(null);
+    cancelled.current = false;
+    setProgress({ stage: 'preparing', done: 0, total: 1 });
+    try {
+      const music = useMusic.getState();
+      const clipAudio = currentStoryAnswers().clipAudio === 'blend';
+      const webcodecs = await canUseWebCodecs(quality.width, quality.height);
+      const size = webcodecs ? quality : { width: 720, height: 1280 };
+      const musicBuffer = music.file ? await decodeAudio(music.file) : null;
+      const clips = new Map<string, AudioBuffer>();
+      if (clipAudio) {
+        const items = useMedia.getState().items;
+        for (const shot of variant.plan.shots) {
+          const it = shot.items[0];
+          if (it?.kind !== 'video' || clips.has(it.id)) continue;
+          const media = items.find((i) => i.id === it.id);
+          const buf = media ? await decodeAudio(media.blob) : null;
+          if (buf) clips.set(it.id, buf);
+        }
+      }
+      const audio = await mixAudio({
+        plan: variant.plan,
+        music: musicBuffer,
+        musicStart: music.start,
+        clips,
+      });
+      const blob = await encodeStory({
+        plan: variant.plan,
+        width: size.width,
+        height: size.height,
+        audio,
+        onProgress: setProgress,
+        isCancelled: () => cancelled.current,
+      });
+      if (result) URL.revokeObjectURL(result.url);
+      const file = new File([blob], `${slugify(title || 'momento-story')}.mp4`, {
+        type: 'video/mp4',
+      });
+      setResult({ file, url: URL.createObjectURL(file), key });
+    } catch (err) {
+      if ((err as DOMException).name !== 'AbortError') {
+        console.error(err);
+        setError(
+          'Making the video failed. Try a lower quality by using fewer or smaller videos, or another browser.',
+        );
+      }
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  const save = async () => {
+    if (!fresh) return;
+    if (
+      isTouchDevice() &&
+      canShareFiles([fresh.file]) &&
+      (await shareFiles([fresh.file], title || 'Momento'))
+    ) {
+      useUnsaved.getState().mark('story', false);
+      return;
+    }
+    downloadBlob(fresh.file, fresh.file.name);
+    useUnsaved.getState().mark('story', false);
+  };
+
+  const pct = progress ? Math.round((progress.done / Math.max(1, progress.total)) * 100) : 0;
+  return (
+    <section className="download-panel card">
+      <h3>Make the video</h3>
+      <p className="muted" style={{ margin: 0 }}>
+        {variant.plan.duration.toFixed(0)} s, {quality.width}×{quality.height}, MP4.
+      </p>
+      {quality.notice && <p className="quality-notice">{quality.notice}</p>}
+      {!fresh && !progress && (
+        <div className="download-actions">
+          <button type="button" className="btn btn-primary" onClick={() => void make()}>
+            Make video
+          </button>
+        </div>
+      )}
+      {progress && (
+        <div className="analysis-progress" aria-live="polite">
+          <span>
+            {progress.stage === 'preparing'
+              ? 'Getting photos and videos ready…'
+              : progress.stage === 'rendering'
+                ? `Rendering… ${pct}%`
+                : 'Finishing…'}
+          </span>
+          <div className="meter-track">
+            <div
+              className="meter-fill"
+              style={{ width: `${progress.stage === 'rendering' ? pct : 100}%` }}
+            />
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => (cancelled.current = true)}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+      {fresh && (
+        <>
+          <video className="story-result" src={fresh.url} controls playsInline />
+          <div className="download-actions">
+            <button type="button" className="btn btn-primary" onClick={() => void save()}>
+              {isTouchDevice() ? 'Save to gallery' : 'Download MP4'}
+            </button>
+          </div>
+        </>
+      )}
+      {result && !fresh && !progress && (
+        <p className="muted">You changed the video; make it again to download.</p>
+      )}
+      {error && <p className="notice is-warn">{error}</p>}
+    </section>
+  );
+}
+
+const MOODS: Array<[LookMood, string]> = [
+  ['clean', 'Clean'],
+  ['vibrant', 'Vibrant'],
+  ['vintage', 'Vintage'],
+  ['pastel', 'Pastel'],
+  ['mono', 'Black & white'],
+];
+
+function StoryEdit({ variant }: { variant: StoryVariantState }) {
+  const { edit, describeChange, undo, resetVariant, feedback } = useStory();
+  const [request, setRequest] = useState('');
+  const o = variant.options;
+  const run = (op: Parameters<typeof edit>[1][number]) => edit(variant.id, [op]);
+  const submit = () => {
+    if (!request.trim()) return;
+    if (describeChange(variant.id, request).unknown.length === 0) setRequest('');
+  };
+
+  return (
+    <section className="edit-panel card" aria-label="Edit">
+      <div className="edit-head">
+        <h3>Make changes</h3>
+        <div className="edit-head-actions">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!variant.history.length}
+            onClick={() => undo(variant.id)}
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => resetVariant(variant.id)}
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+      <div className="edit-describe">
+        <label htmlFor={`describe-${variant.id}`}>Describe a change</label>
+        <div className="edit-describe-row">
+          <input
+            id={`describe-${variant.id}`}
+            type="text"
+            value={request}
+            placeholder='e.g. "faster cuts, black and white"'
+            onChange={(e) => setRequest(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && submit()}
+          />
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={!request.trim()}
+            onClick={submit}
+          >
+            Apply
+          </button>
+        </div>
+        {feedback && (feedback.unknown.length > 0 || feedback.notes.length > 0) && (
+          <div className="edit-feedback" role="status">
+            {feedback.unknown.length > 0 && (
+              <p>
+                I didn't understand “{feedback.unknown.join('”, “')}”. Try:{' '}
+                {[
+                  'faster cuts',
+                  'use photo 3 first',
+                  'change the title to Goa 2026',
+                  'black and white',
+                ].map((e) => (
+                  <button
+                    key={e}
+                    type="button"
+                    className="example-chip"
+                    onClick={() => setRequest(e)}
+                  >
+                    {e}
+                  </button>
+                ))}
+              </p>
+            )}
+            {feedback.notes.map((n) => (
+              <p key={n}>{n}</p>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="edit-grid">
+        <TitleFields
+          key={`${variant.id}|${o.title}|${o.subtitle}`}
+          title={o.text === 'none' ? '' : o.title}
+          subtitle={o.text === 'none' ? '' : o.subtitle}
+          onCommit={(title, subtitle) => {
+            const ops = [];
+            if (title !== o.title) ops.push({ type: 'title' as const, value: title });
+            if (subtitle !== o.subtitle) ops.push({ type: 'subtitle' as const, value: subtitle });
+            if (ops.length) edit(variant.id, ops);
+          }}
+        />
+        <label className="edit-field">
+          <span>Font</span>
+          <select
+            value={o.font}
+            onChange={(e) => run({ type: 'font', font: e.target.value as FontId })}
+          >
+            {(Object.keys(FONT_LABEL) as FontId[]).map((f) => (
+              <option key={f} value={f}>
+                {FONT_LABEL[f]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="edit-field">
+          <span>Look</span>
+          <select
+            value={o.mood}
+            onChange={(e) => run({ type: 'mood', mood: e.target.value as LookMood })}
+          >
+            {MOODS.map(([m, label]) => (
+              <option key={m} value={m}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="edit-field">
+          <span>Pace</span>
+          <div className="segmented">
+            <button type="button" onClick={() => run({ type: 'pace', factor: 0.75 })}>
+              Slower
+            </button>
+            <button type="button" onClick={() => run({ type: 'pace', factor: 1.35 })}>
+              Faster
+            </button>
+          </div>
+        </div>
+        <div className="edit-field">
+          <span>Text</span>
+          <div className="segmented">
+            <button
+              type="button"
+              className={o.text === 'none' ? 'is-on' : ''}
+              onClick={() => run({ type: 'removeText' })}
+            >
+              Off
+            </button>
+          </div>
+        </div>
+      </div>
+      <p className="muted edit-privacy">Changes are kept only while this page is open.</p>
+    </section>
+  );
+}
+
+function TitleFields({
+  title: t0,
+  subtitle: s0,
+  onCommit,
+}: {
+  title: string;
+  subtitle: string;
+  onCommit: (t: string, s: string) => void;
+}) {
+  const [title, setTitle] = useState(t0);
+  const [subtitle, setSubtitle] = useState(s0);
+  const commit = () => onCommit(title, subtitle);
+  return (
+    <>
+      <label className="edit-field">
+        <span>Title</span>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === 'Enter' && commit()}
+        />
+      </label>
+      <label className="edit-field">
+        <span>Subtitle</span>
+        <input
+          value={subtitle}
+          onChange={(e) => setSubtitle(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === 'Enter' && commit()}
+        />
+      </label>
+    </>
   );
 }

@@ -1,0 +1,309 @@
+import { create } from 'zustand';
+import { onStartOver } from '../../app/session.ts';
+import type { FontId, LookMood } from '../../lib/render/recipe.ts';
+import { inputTier, lowerTier, STORY_SIZE, TIER_LABEL, type Tier } from '../analysis/capability.ts';
+import { rankItems, useAnalysis } from '../analysis/store.ts';
+import { dateRangeLabel, type Vibe } from '../context/context.ts';
+import { parseEdit, type TargetedOp } from '../edit/parseEdit.ts';
+import { sortByDate, useMedia } from '../media/store.ts';
+import type { MediaItem } from '../media/types.ts';
+import { ENERGY_STEP } from '../music/beats.ts';
+import { useMusic } from '../music/store.ts';
+import { useUnsaved } from '../output/unsaved.ts';
+import { useProject } from '../project/store.ts';
+import { withDefaults, type Answers } from '../wizard/types.ts';
+import {
+  buildPlan,
+  musicClip,
+  VARIANT_INFO,
+  type StoryMedia,
+  type StoryOptions,
+  type StoryPlan,
+  type StoryVariant,
+} from './plan.ts';
+import { STORY_QUESTIONS, storyDefaults } from './questions.ts';
+
+export const CLIP_SECONDS = 30;
+
+export interface StoryVariantState {
+  id: StoryVariant;
+  name: string;
+  description: string;
+  options: StoryOptions;
+  plan: StoryPlan;
+  /** Earlier options, for Undo. Memory only. */
+  history: StoryOptions[];
+  original: StoryOptions;
+}
+
+export interface StoryFeedback {
+  unknown: string[];
+  notes: string[];
+}
+
+type Phase = 'music' | 'wizard' | 'results';
+
+interface StoryState {
+  phase: Phase;
+  answers: Answers;
+  variants: StoryVariantState[];
+  selected: StoryVariant | null;
+  feedback: StoryFeedback | null;
+  setPhase: (phase: Phase) => void;
+  answer: (id: string, value: string) => void;
+  select: (id: StoryVariant) => void;
+  edit: (id: StoryVariant, ops: TargetedOp[]) => void;
+  describeChange: (id: StoryVariant, text: string) => StoryFeedback;
+  undo: (id: StoryVariant) => void;
+  resetVariant: (id: StoryVariant) => void;
+  reset: () => void;
+}
+
+export function currentStoryAnswers(): Answers {
+  return withDefaults(
+    STORY_QUESTIONS,
+    useStory.getState().answers,
+    storyDefaults(useProject.getState().hints),
+  );
+}
+
+/** Photos and videos for the story: no near-duplicates, no blurry photos (unless that's all there is). */
+export function storyItems(): MediaItem[] {
+  const { items } = useMedia.getState();
+  const { results } = useAnalysis.getState();
+  const ready = items.filter((i) => i.status === 'ready');
+  const ranked = rankItems(ready, results);
+  const sharp = ranked.filter((i) => {
+    const r = results[i.id];
+    return !(r?.kind === 'image' && r.flags.blurry);
+  });
+  return sharp.length >= 3 ? sharp : ranked;
+}
+
+function storyMedia(items: readonly MediaItem[]): StoryMedia[] {
+  const { results } = useAnalysis.getState();
+  return items.map((i) => {
+    const r = results[i.id];
+    return {
+      id: i.id,
+      kind: i.kind,
+      takenAt: i.takenAt,
+      score: r?.score ?? 50,
+      duration: i.duration,
+      moments: r?.kind === 'video' ? r.moments : undefined,
+    };
+  });
+}
+
+function makePlan(options: StoryOptions): StoryPlan {
+  const m = useMusic.getState();
+  const clip = m.analysis ? musicClip(m.analysis, m.start, options.length, ENERGY_STEP) : null;
+  return buildPlan(storyMedia(storyItems()), clip, options);
+}
+
+const MOOD_FOR_VIBE: Record<Vibe, LookMood> = {
+  energetic: 'vibrant',
+  cinematic: 'clean',
+  emotional: 'vintage',
+};
+const FONT_FOR_VIBE: Record<Vibe, FontId> = {
+  energetic: 'bold',
+  cinematic: 'serif',
+  emotional: 'script',
+};
+
+function baseOptions(variant: StoryVariant): StoryOptions {
+  const a = currentStoryAnswers();
+  const hints = useProject.getState().hints;
+  const m = useMusic.getState();
+  const vibe = a.vibe as Vibe;
+  const songLeft = m.analysis ? m.analysis.duration - m.start : CLIP_SECONDS;
+  const items = storyItems();
+  const dates = dateRangeLabel(sortByDate(items).map((i) => i.takenAt));
+  return {
+    variant,
+    vibe,
+    length: Math.max(5, Math.min(CLIP_SECONDS, songLeft)),
+    fit: a.length === 'fit',
+    text: a.text as StoryOptions['text'],
+    title: hints.title || (a.text !== 'none' ? dates : ''),
+    subtitle: hints.title ? hints.subtitle || dates : '',
+    speed: 1,
+    mood: MOOD_FOR_VIBE[vibe],
+    font: FONT_FOR_VIBE[vibe],
+    exclude: [],
+  };
+}
+
+/** Distinct items in order of first appearance, for "photo 3" in edits. */
+export function itemOrder(plan: StoryPlan): string[] {
+  const seen: string[] = [];
+  for (const shot of plan.shots)
+    for (const it of shot.items) if (!seen.includes(it.id)) seen.push(it.id);
+  return seen;
+}
+
+function applyStoryOps(options: StoryOptions, plan: StoryPlan, ops: readonly TargetedOp[]) {
+  const next: StoryOptions = { ...options, exclude: [...options.exclude] };
+  const notes: string[] = [];
+  const order = itemOrder(plan);
+  const at = (index: number) => (index === -1 ? order.at(-1) : order[index - 1]);
+  for (const op of ops) {
+    switch (op.type) {
+      case 'title':
+        next.title = op.value;
+        if (next.text === 'none') next.text = 'title';
+        break;
+      case 'subtitle':
+        next.subtitle = op.value;
+        if (next.text === 'none') next.text = 'title';
+        break;
+      case 'removeText':
+        next.text = 'none';
+        break;
+      case 'font':
+        next.font = op.font;
+        break;
+      case 'mood':
+        next.mood = op.mood;
+        break;
+      case 'pace':
+        next.speed = Math.min(3, Math.max(0.33, next.speed * op.factor));
+        break;
+      case 'photoFirst': {
+        const id = at(op.index);
+        if (id) next.firstId = id;
+        else notes.push(`There is no photo ${op.index}.`);
+        break;
+      }
+      case 'replacePhoto':
+      case 'removePhoto': {
+        const id = at(op.index);
+        if (!id) notes.push(`There is no photo ${op.index}.`);
+        else if (order.length - next.exclude.length <= 2)
+          notes.push('At least two photos or videos are needed.');
+        else next.exclude.push(id);
+        break;
+      }
+      default:
+        notes.push(
+          'Videos support text, font, look, pace and photo changes. Size, position and colour edits are for posts and albums.',
+        );
+    }
+  }
+  return { options: next, notes: [...new Set(notes)] };
+}
+
+export const useStory = create<StoryState>((set, get) => ({
+  phase: 'music',
+  answers: {},
+  variants: [],
+  selected: null,
+  feedback: null,
+  setPhase: (phase) => set({ phase }),
+  answer: (id, value) => set((s) => ({ answers: { ...s.answers, [id]: value } })),
+  select: (id) => set({ selected: id, feedback: null }),
+
+  edit(id, ops) {
+    const v = get().variants.find((x) => x.id === id);
+    if (!v || !ops.length) return;
+    const { options, notes } = applyStoryOps(v.options, v.plan, ops);
+    const plan = makePlan(options);
+    set((s) => ({
+      variants: s.variants.map((x) =>
+        x.id === id ? { ...x, options, plan, history: [...x.history, x.options] } : x,
+      ),
+      feedback: { unknown: [], notes },
+    }));
+    useUnsaved.getState().mark('story', true);
+  },
+
+  describeChange(id, text) {
+    const parsed = parseEdit(text);
+    get().edit(id, parsed.ops);
+    const fb = { unknown: parsed.unknown, notes: get().feedback?.notes ?? [] };
+    set({ feedback: fb });
+    return fb;
+  },
+
+  undo(id) {
+    const v = get().variants.find((x) => x.id === id);
+    const prev = v?.history.at(-1);
+    if (!v || !prev) return;
+    set((s) => ({
+      variants: s.variants.map((x) =>
+        x.id === id
+          ? { ...x, options: prev, plan: makePlan(prev), history: x.history.slice(0, -1) }
+          : x,
+      ),
+      feedback: null,
+    }));
+  },
+
+  resetVariant(id) {
+    if (!get().variants.some((x) => x.id === id)) return;
+    set((s) => ({
+      variants: s.variants.map((x) =>
+        x.id === id
+          ? {
+              ...x,
+              options: x.original,
+              plan: makePlan(x.original),
+              history: [...x.history, x.options],
+            }
+          : x,
+      ),
+      feedback: null,
+    }));
+  },
+
+  reset: () => set({ phase: 'music', answers: {}, variants: [], selected: null, feedback: null }),
+}));
+
+onStartOver(() => useStory.getState().reset());
+
+/** Make the three plans from the music and the answers. Plans are cheap; nothing is rendered yet. */
+export function generateStories() {
+  const variants = (['beat', 'cinematic', 'montage'] as const).map((id) => {
+    const options = baseOptions(id);
+    return {
+      id,
+      ...VARIANT_INFO[id],
+      options,
+      original: options,
+      plan: makePlan(options),
+      history: [],
+    };
+  });
+  useStory.setState({ variants, selected: null, phase: 'results', feedback: null });
+  useUnsaved.getState().mark('story', true);
+}
+
+export interface StoryQuality {
+  tier: Tier;
+  width: number;
+  height: number;
+  notice: string | null;
+}
+
+/** Output size: limited by the device's encoder and by the photos' resolution. */
+export function storyQuality(plan: StoryPlan, device: Tier | null): StoryQuality {
+  const items = useMedia.getState().items;
+  const ids = itemOrder(plan);
+  const sides = ids.flatMap((id) => {
+    const i = items.find((x) => x.id === id);
+    return i?.width ? [Math.min(i.width, i.height)] : [];
+  });
+  const fromInputs = inputTier(sides);
+  const tier = lowerTier(device ?? '1080p', fromInputs);
+  const { width, height } = STORY_SIZE[tier];
+  let notice: string | null = null;
+  if (tier === '1080p' || tier === '720p') {
+    const why =
+      fromInputs === tier
+        ? 'your photos and videos are fairly small'
+        : 'this device can encode up to that size';
+    notice = `This video will be ${width}×${height} (${TIER_LABEL[tier]}) because ${why}.`;
+  }
+  return { tier, width, height, notice };
+}

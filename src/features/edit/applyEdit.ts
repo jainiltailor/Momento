@@ -147,6 +147,9 @@ export function applyOps(
         pages[at.pi]!.cells[at.ci]!.itemId = spare.splice(next, 1)[0]!;
         break;
       }
+      case 'pace':
+        notes.push('Pace only applies to videos.');
+        break;
       case 'removePhoto': {
         const at = cellAt(op.index);
         if (!at) {

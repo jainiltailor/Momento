@@ -47,6 +47,11 @@ describe('parseEdit', () => {
     ]);
   });
 
+  it('reads pace changes for videos', () => {
+    expect(parseEdit('faster cuts').ops).toEqual([{ type: 'pace', factor: 1.35 }]);
+    expect(parseEdit('a bit slower please').ops).toEqual([{ type: 'pace', factor: 0.75 }]);
+  });
+
   it('reports what it could not understand', () => {
     const r = parseEdit('make it more magical, and bigger text');
     expect(r.unknown).toEqual(['make it more magical']);

@@ -13,6 +13,7 @@ Thumbs.db
 # Downloaded at setup time (npm run setup:models)
 public/models/
 public/mediapipe/
+public/ffmpeg/
 
 # Milestone payloads: reviewed, then applied by .milestones/run.sh
 .milestones/*/files/
