@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { downloadBlob, slugify, zipFiles } from '../../lib/download.ts';
 import { ensureFonts } from '../../lib/render/fonts.ts';
+import { keepAwake } from '../../lib/wakeLock.ts';
 import { PhotoPicker } from '../media/PhotoPicker.tsx';
 import { sortByDate, useMedia } from '../media/store.ts';
 import { renderFull, type Variant } from '../output/outputStore.ts';
@@ -110,6 +111,7 @@ function AlbumDownload({ variant, trim }: { variant: Variant; trim: Trim }) {
 
   const pdf = async (mode: PdfMode) => {
     setProgress('Preparing…');
+    const release = await keepAwake();
     try {
       await ensureFonts();
       const blob = await buildAlbumPdf(variant.pages, trim, mode, title, (d, t) =>
@@ -117,7 +119,14 @@ function AlbumDownload({ variant, trim }: { variant: Variant; trim: Trim }) {
       );
       downloadBlob(blob, `${base}-${mode}.pdf`);
       useAlbumOutput.getState().markSaved();
+    } catch (err) {
+      console.error(err);
+      setProgress(null);
+      window.alert(
+        'Making the PDF failed, most likely for lack of memory. Try a smaller page size or fewer pages.',
+      );
     } finally {
+      release();
       setProgress(null);
     }
   };

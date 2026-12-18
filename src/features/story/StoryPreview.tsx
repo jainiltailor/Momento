@@ -3,6 +3,7 @@ import { decodeScaled } from '../analysis/decode.ts';
 import { useAnalysis } from '../analysis/store.ts';
 import { useMedia } from '../media/store.ts';
 import { drawFrame, itemsInPlan, type FrameSource } from './frame.ts';
+import { gradeForStory } from './grade.ts';
 import type { StoryPlan } from './plan.ts';
 
 const PREVIEW_W = 360;
@@ -48,7 +49,10 @@ export function StoryPreview({
         const item = items.find((i) => i.id === id);
         if (!item) continue;
         if (info.kind === 'image' && !photos.current.has(id)) {
-          const bitmap = await decodeScaled(item.blob, item.width, item.height, 800);
+          const bitmap = await gradeForStory(
+            await decodeScaled(item.blob, item.width, item.height, 800),
+            plan.mood,
+          );
           const r = results[id];
           photos.current.set(id, {
             image: bitmap,

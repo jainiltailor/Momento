@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { canShareFiles, downloadBlob, shareFiles, slugify } from '../../lib/download.ts';
 import { isTouchDevice } from '../../lib/device.ts';
+import { keepAwake } from '../../lib/wakeLock.ts';
+import { STORY_SIZE, TIER_LABEL, type Tier } from '../analysis/capability.ts';
 import { FONT_LABEL } from '../../lib/render/fonts.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import { useAnalysis } from '../analysis/store.ts';
@@ -135,7 +137,15 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
 
 function StoryRender({ variant }: { variant: StoryVariantState }) {
   const device = useAnalysis((s) => s.tier);
-  const quality = storyQuality(variant.plan, device);
+  const auto = storyQuality(variant.plan, device);
+  // Users can choose a lower quality on slow or low-memory devices.
+  const [override, setOverride] = useState<Tier | null>(null);
+  const quality = override
+    ? { ...auto, tier: override, ...STORY_SIZE[override], notice: null }
+    : auto;
+  const tiers = (['4k', '2k', '1080p', '720p'] as Tier[]).filter(
+    (t) => STORY_SIZE[t].width <= STORY_SIZE[auto.tier].width,
+  );
   const [progress, setProgress] = useState<EncodeProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ file: File; url: string; key: string } | null>(null);
@@ -148,6 +158,7 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
     setError(null);
     cancelled.current = false;
     setProgress({ stage: 'preparing', done: 0, total: 1 });
+    const release = await keepAwake();
     try {
       const music = useMusic.getState();
       const clipAudio = currentStoryAnswers().clipAudio === 'blend';
@@ -192,6 +203,7 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
         );
       }
     } finally {
+      release();
       setProgress(null);
     }
   };
@@ -218,6 +230,19 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
         {variant.plan.duration.toFixed(0)} s, {quality.width}×{quality.height}, MP4.
       </p>
       {quality.notice && <p className="quality-notice">{quality.notice}</p>}
+      {tiers.length > 1 && !progress && (
+        <label className="edit-row">
+          <span>Quality</span>
+          <select value={quality.tier} onChange={(e) => setOverride(e.target.value as Tier)}>
+            {tiers.map((t) => (
+              <option key={t} value={t}>
+                {TIER_LABEL[t]} ({STORY_SIZE[t].width}×{STORY_SIZE[t].height})
+                {t === auto.tier ? ', best for this video' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {!fresh && !progress && (
         <div className="download-actions">
           <button type="button" className="btn btn-primary" onClick={() => void make()}>

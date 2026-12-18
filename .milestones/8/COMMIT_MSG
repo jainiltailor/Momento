@@ -1,0 +1,11 @@
+chore(m8): polish and hardening
+
+- Error boundary per screen with a way back instead of a blank page
+- Output screens load on first use (smaller first load)
+- Accessibility: skip link, focus moves to each new screen's heading
+- Story video: quality choice (4K/2K/1080p/720p) for slow or low-memory
+  devices; screen kept awake while rendering videos and PDFs
+- Safari: looks are baked into photos where canvas filters are missing
+- Album PDF: clear message when rendering fails for lack of memory
+- README rewritten: how to use it, architecture, browser support,
+  troubleshooting, Google Photos setup, milestone status

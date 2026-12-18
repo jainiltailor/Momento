@@ -3,6 +3,7 @@ import { decodeScaled } from '../analysis/decode.ts';
 import { useAnalysis } from '../analysis/store.ts';
 import { useMedia } from '../media/store.ts';
 import type { FrameSource } from './frame.ts';
+import { gradeForStory } from './grade.ts';
 import type { Shot, ShotItem, StoryPlan } from './plan.ts';
 import { itemsInPlan } from './frame.ts';
 
@@ -37,12 +38,13 @@ export class RenderSources {
       const item = items.find((i) => i.id === id);
       if (!item) continue;
       if (info.kind === 'image') {
-        const bitmap = await decodeScaled(
+        const decoded = await decodeScaled(
           item.blob,
           item.width,
           item.height,
           Math.round(this.longSide * 1.2),
         );
+        const bitmap = await gradeForStory(decoded, plan.mood);
         const r = results[id];
         this.photos.set(id, {
           image: bitmap,

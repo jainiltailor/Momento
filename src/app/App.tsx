@@ -1,17 +1,26 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { ErrorBoundary } from '../components/ErrorBoundary.tsx';
 import { Header } from '../components/Header.tsx';
-import { AlbumScreen } from '../features/album/AlbumScreen.tsx';
 import { AnalysisBadges, AnalysisStatus } from '../features/analysis/AnalysisStatus.tsx';
 import { startAnalysisSync } from '../features/analysis/store.ts';
 import { ChooseScreen } from '../features/create/ChooseScreen.tsx';
 import { LibraryScreen } from '../features/media/LibraryScreen.tsx';
 import { useMedia } from '../features/media/store.ts';
 import { useLeaveWarning } from '../features/output/unsaved.ts';
-import { PostScreen } from '../features/post/PostScreen.tsx';
-import { StoryScreen } from '../features/story/StoryScreen.tsx';
 import { HomeScreen } from './HomeScreen.tsx';
 import { useScreen } from './screens.ts';
 import { startOver } from './session.ts';
+
+// The output modules are loaded on first use, keeping the first load small.
+const PostScreen = lazy(() =>
+  import('../features/post/PostScreen.tsx').then((m) => ({ default: m.PostScreen })),
+);
+const AlbumScreen = lazy(() =>
+  import('../features/album/AlbumScreen.tsx').then((m) => ({ default: m.AlbumScreen })),
+);
+const StoryScreen = lazy(() =>
+  import('../features/story/StoryScreen.tsx').then((m) => ({ default: m.StoryScreen })),
+);
 
 export function App() {
   const screen = useScreen((s) => s.screen);
@@ -21,9 +30,28 @@ export function App() {
   const hasPhotos = useMedia((s) =>
     s.items.some((i) => i.kind === 'image' && i.status === 'ready'),
   );
+  const mainRef = useRef<HTMLDivElement>(null);
+  const firstScreen = useRef(true);
 
   useEffect(() => startAnalysisSync(), []);
   useLeaveWarning();
+
+  // Move focus to the new screen's heading, so keyboard and screen reader users start at the top.
+  useEffect(() => {
+    if (firstScreen.current) {
+      firstScreen.current = false;
+      return;
+    }
+    // Lazy screens may render a moment later.
+    const id = window.setTimeout(() => {
+      const heading = mainRef.current?.querySelector<HTMLElement>('h1');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [screen]);
 
   const confirmStartOver = () => {
     if (
@@ -38,6 +66,9 @@ export function App() {
 
   return (
     <div className="app">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <Header
         onHome={() => go('home')}
         right={
@@ -48,29 +79,37 @@ export function App() {
           )
         }
       />
-      {screen === 'home' && <HomeScreen onStart={() => go(hasMedia ? 'create' : 'library')} />}
-      {screen === 'library' && (
-        <LibraryScreen
-          status={<AnalysisStatus />}
-          renderBadges={(item) => <AnalysisBadges item={item} />}
-          actions={
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={reading || !hasPhotos}
-              onClick={() => go('create')}
-            >
-              {reading ? 'Reading files…' : 'Continue'}
-            </button>
-          }
-        />
-      )}
-      {screen === 'create' && (
-        <ChooseScreen onBack={() => go('library')} onChoose={(id) => go(id)} />
-      )}
-      {screen === 'post' && <PostScreen onBack={() => go('create')} />}
-      {screen === 'album' && <AlbumScreen onBack={() => go('create')} />}
-      {screen === 'story' && <StoryScreen onBack={() => go('create')} />}
+      <div id="main" ref={mainRef} className="app-main">
+        <ErrorBoundary key={screen} onReset={() => go(hasMedia ? 'create' : 'home')}>
+          <Suspense fallback={<main className="screen muted">Loading…</main>}>
+            {screen === 'home' && (
+              <HomeScreen onStart={() => go(hasMedia ? 'create' : 'library')} />
+            )}
+            {screen === 'library' && (
+              <LibraryScreen
+                status={<AnalysisStatus />}
+                renderBadges={(item) => <AnalysisBadges item={item} />}
+                actions={
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={reading || !hasPhotos}
+                    onClick={() => go('create')}
+                  >
+                    {reading ? 'Reading files…' : 'Continue'}
+                  </button>
+                }
+              />
+            )}
+            {screen === 'create' && (
+              <ChooseScreen onBack={() => go('library')} onChoose={(id) => go(id)} />
+            )}
+            {screen === 'post' && <PostScreen onBack={() => go('create')} />}
+            {screen === 'album' && <AlbumScreen onBack={() => go('create')} />}
+            {screen === 'story' && <StoryScreen onBack={() => go('create')} />}
+          </Suspense>
+        </ErrorBoundary>
+      </div>
       <footer className="app-footer">
         <p>Momento runs entirely in your browser. No uploads, no storage, no tracking.</p>
       </footer>
