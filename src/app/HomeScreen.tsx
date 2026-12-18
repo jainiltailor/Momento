@@ -16,7 +16,11 @@ const MODULES = [
   },
 ] as const;
 
-export function HomeScreen() {
+interface HomeScreenProps {
+  onStart: () => void;
+}
+
+export function HomeScreen({ onStart }: HomeScreenProps) {
   return (
     <main className="screen home">
       <section className="hero">
@@ -25,6 +29,9 @@ export function HomeScreen() {
           Pick photos and videos, answer a few quick questions, and download a story video, Insta
           posts or a printable e-album. Everything happens on your device.
         </p>
+        <button type="button" className="btn btn-primary btn-lg" onClick={onStart}>
+          Get started
+        </button>
       </section>
 
       <section className="module-grid" aria-label="What you can make">

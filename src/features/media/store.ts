@@ -1,0 +1,185 @@
+import { create } from 'zustand';
+import { mapLimit } from '../../lib/concurrency.ts';
+import { newId } from '../../lib/id.ts';
+import type { PickedFile } from './collect.ts';
+import { describeRejections, fileKey, MAX_VIDEO_SECONDS, planSelection } from './limits.ts';
+import { readImage, readVideo, type ReadResult } from './read.ts';
+import { orientationOf, type MediaItem, type MediaSource } from './types.ts';
+
+export interface Notice {
+  id: string;
+  text: string;
+  tone: 'info' | 'warn';
+}
+
+/** Reads the actual files. Swappable so the store can be tested without a browser. */
+export interface MediaReader {
+  image: (file: File) => Promise<ReadResult>;
+  video: (file: File) => Promise<ReadResult>;
+}
+
+interface MediaState {
+  items: MediaItem[];
+  notices: Notice[];
+  /** Number of files still being read. */
+  pending: number;
+  addFiles: (picked: readonly PickedFile[], source?: MediaSource) => Promise<void>;
+  remove: (id: string) => void;
+  dismissNotice: (id: string) => void;
+  /** Forget everything and free memory. */
+  clear: () => void;
+}
+
+const READ_CONCURRENCY = 3;
+let reader: MediaReader = { image: readImage, video: readVideo };
+let generation = 0;
+
+export function setMediaReader(next: MediaReader) {
+  reader = next;
+}
+
+function revoke(item: MediaItem) {
+  if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
+}
+
+export const useMedia = create<MediaState>((set, get) => ({
+  items: [],
+  notices: [],
+  pending: 0,
+
+  async addFiles(picked, source = 'device') {
+    const gen = generation;
+    const { items } = get();
+    const plan = planSelection(
+      {
+        count: items.length,
+        bytes: items.reduce((sum, i) => sum + i.size, 0),
+        keys: new Set(items.map((i) => fileKey(i.file))),
+      },
+      picked.map((p) => p.file),
+    );
+
+    const folderOf = new Map(picked.map((p) => [p.file, p.folder]));
+    const fresh: MediaItem[] = plan.accepted.map(({ file, kind }) => ({
+      id: newId('m'),
+      source,
+      kind,
+      file,
+      blob: file,
+      name: file.name,
+      size: file.size,
+      folder: folderOf.get(file) ?? '',
+      status: 'reading',
+      takenAt: file.lastModified || Date.now(),
+      dateSource: 'file',
+      width: 0,
+      height: 0,
+      orientation: 'square',
+    }));
+
+    const notices = describeRejections(plan.rejected).map<Notice>((text) => ({
+      id: newId('n'),
+      text,
+      tone: 'warn',
+    }));
+    set((s) => ({
+      items: [...s.items, ...fresh],
+      notices: [...s.notices, ...notices],
+      pending: s.pending + fresh.length,
+    }));
+
+    const failed: string[] = [];
+    const tooLong: string[] = [];
+
+    await mapLimit(fresh, READ_CONCURRENCY, async (item) => {
+      try {
+        const result = await (item.kind === 'image'
+          ? reader.image(item.file)
+          : reader.video(item.file));
+        if (gen !== generation) return;
+        if (item.kind === 'video' && (result.duration ?? 0) > MAX_VIDEO_SECONDS) {
+          tooLong.push(item.name);
+          set((s) => ({ items: s.items.filter((i) => i.id !== item.id) }));
+          return;
+        }
+        const thumbUrl = URL.createObjectURL(result.thumb);
+        set((s) => ({
+          items: s.items.map((i) =>
+            i.id === item.id
+              ? {
+                  ...i,
+                  status: 'ready',
+                  blob: result.blob,
+                  width: result.width,
+                  height: result.height,
+                  orientation: orientationOf(result.width, result.height),
+                  duration: result.duration,
+                  takenAt: result.takenAt ?? i.takenAt,
+                  dateSource: result.takenAt ? 'metadata' : 'file',
+                  thumbUrl,
+                  convertedFromHeic: result.convertedFromHeic,
+                }
+              : i,
+          ),
+        }));
+      } catch {
+        if (gen !== generation) return;
+        failed.push(item.name);
+        set((s) => ({ items: s.items.filter((i) => i.id !== item.id) }));
+      } finally {
+        if (gen === generation) set((s) => ({ pending: Math.max(0, s.pending - 1) }));
+      }
+    });
+
+    if (gen !== generation) return;
+    const extra: Notice[] = [];
+    if (tooLong.length) {
+      extra.push({
+        id: newId('n'),
+        tone: 'warn',
+        text: `${tooLong.length === 1 ? '1 video' : `${tooLong.length} videos`} skipped: videos can be up to 10 minutes long.`,
+      });
+    }
+    if (failed.length) {
+      extra.push({
+        id: newId('n'),
+        tone: 'warn',
+        text: `${failed.length === 1 ? '1 file' : `${failed.length} files`} could not be opened in this browser: ${failed.slice(0, 3).join(', ')}${failed.length > 3 ? '…' : ''}`,
+      });
+    }
+    if (extra.length) set((s) => ({ notices: [...s.notices, ...extra] }));
+  },
+
+  remove(id) {
+    const item = get().items.find((i) => i.id === id);
+    if (item) revoke(item);
+    set((s) => ({ items: s.items.filter((i) => i.id !== id) }));
+  },
+
+  dismissNotice(id) {
+    set((s) => ({ notices: s.notices.filter((n) => n.id !== id) }));
+  },
+
+  clear() {
+    generation += 1;
+    get().items.forEach(revoke);
+    set({ items: [], notices: [], pending: 0 });
+  },
+}));
+
+/** Items in capture order, oldest first. */
+export function sortByDate(items: readonly MediaItem[]): MediaItem[] {
+  return [...items].sort((a, b) => a.takenAt - b.takenAt || a.name.localeCompare(b.name));
+}
+
+export function totals(items: readonly MediaItem[]) {
+  let photos = 0;
+  let videos = 0;
+  let bytes = 0;
+  for (const i of items) {
+    if (i.kind === 'image') photos += 1;
+    else videos += 1;
+    bytes += i.size;
+  }
+  return { photos, videos, bytes, count: items.length };
+}

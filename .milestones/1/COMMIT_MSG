@@ -1,0 +1,10 @@
+feat(m1): media ingestion with limits, metadata and thumbnails
+
+- Gallery picker on phones, files and folder picker on desktop, drag-and-drop
+  of files and folders (with batched directory reading)
+- Limits: 100 items, 2 GB total, videos up to 10 minutes, with clear notices
+  for skipped, duplicate, unsupported and unreadable files
+- HEIC to JPEG conversion when the browser cannot decode HEIC
+- Capture dates from EXIF for photos and from the MP4/MOV mvhd box for videos
+- Thumbnails, sorted grid by capture date, remove per item
+- Start over wipes all media and frees memory

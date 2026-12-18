@@ -260,3 +260,10 @@ p {
     animation: none !important;
   }
 }
+
+.btn-lg {
+  min-height: 52px;
+  padding: 0.8rem 1.6rem;
+  font-size: 1.05rem;
+  margin-top: 0.5rem;
+}

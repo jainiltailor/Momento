@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /** Top-level screens of the app. New modules add their screen here. */
-export type Screen = 'home';
+export type Screen = 'home' | 'library';
 
 interface ScreenState {
   screen: Screen;
@@ -12,6 +12,12 @@ export const useScreen = create<ScreenState>((set) => ({
   screen: 'home',
   go: (screen) => {
     set({ screen });
-    window.scrollTo({ top: 0 });
+    if (typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0 });
+      } catch {
+        // jsdom does not implement scrolling
+      }
+    }
   },
 }));

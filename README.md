@@ -47,11 +47,20 @@ the share sheet and workers on secure pages.
 
 ```
 src/
-  app/          App shell and screens
-  components/   Shared UI components
-  test/         Test setup
-  styles.css    Design tokens and base styles
+  app/              App shell, screens, Start over
+  components/       Shared UI components
+  features/media/   Picking files and folders, limits, metadata, thumbnails
+  lib/              Small shared helpers (canvas, formatting, ids)
+  test/             Test setup
+  styles.css        Design tokens and base styles
 ```
+
+## Status
+
+| Milestone          | Status |
+| ------------------ | ------ |
+| 0. Project setup   | Done   |
+| 1. Media ingestion | Done   |
 
 ## Milestone workflow
 
