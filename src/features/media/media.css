@@ -266,3 +266,12 @@
   color: #fff;
   background: var(--accent);
 }
+
+.picker-note {
+  align-self: center;
+  font-size: 0.85rem;
+}
+
+.picker-error {
+  color: var(--bad);
+}

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { canPickFolders, isTouchDevice } from '../../lib/device.ts';
+import { GooglePhotosButton } from '../google/GooglePhotosButton.tsx';
 import { fromDataTransfer, fromFileList, type PickedFile } from './collect.ts';
 
 const ACCEPT = 'image/*,video/*,.heic,.heif';
@@ -61,6 +62,7 @@ export function PickerPanel({ onPick, compact = false }: PickerPanelProps) {
             Choose a folder
           </button>
         )}
+        <GooglePhotosButton onPick={onPick} />
       </div>
       {!touch && !compact && <p className="drop-hint muted">or drag and drop files and folders</p>}
       <input

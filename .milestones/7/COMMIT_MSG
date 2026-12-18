@@ -1,0 +1,16 @@
+feat(m7): Google Photos picker with an ASP.NET Core pass-through
+
+- server/: ASP.NET Core minimal API on .NET 10 (localhost:5080), reached
+  through the Vite dev and preview servers at /api
+- OAuth 2.0 authorization code flow with PKCE, picker scope only, online
+  access (no refresh token); tokens and picked-item URLs in memory only,
+  one-hour sliding expiry, HttpOnly session cookie
+- Google Photos Picker API: create session, poll, list picked items with
+  paging, stream each file straight to the browser (=d for photos with
+  Exif minus location, =dv for videos), delete the session afterwards
+- Web app: "Google Photos" button next to the pickers, shown only when the
+  server is running and configured; popup sign-in watched via the server
+  (works under cross-origin isolation); picked files go through the normal
+  library pipeline and limits; Start over signs out
+- xUnit tests (PKCE vector from RFC 7636, picker client, endpoints) and a
+  CI job; run.sh runs dotnet test when server/ exists

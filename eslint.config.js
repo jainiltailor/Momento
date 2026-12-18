@@ -12,6 +12,7 @@ export default tseslint.config(
       'public/models',
       'public/mediapipe',
       'public/ffmpeg',
+      'server',
       '.milestones',
     ],
   },

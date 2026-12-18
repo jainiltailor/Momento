@@ -12,6 +12,8 @@
     "dev:phone": "cross-env MOMENTO_PHONE=1 vite",
     "build": "vite build",
     "preview": "vite preview",
+    "server": "dotnet run --project server/Momento.Server",
+    "server:test": "dotnet test server/Momento.slnx",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",

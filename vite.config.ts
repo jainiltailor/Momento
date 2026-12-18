@@ -16,10 +16,13 @@ const isolationHeaders = {
 // `npm run dev:phone` turns on a self-signed certificate for that case.
 const phone = process.env.MOMENTO_PHONE === '1';
 
+// The optional local server (Google Photos pass-through) runs on :5080.
+const proxy = { '/api': { target: 'http://localhost:5080', changeOrigin: false } };
+
 export default defineConfig({
   plugins: [react(), ...(phone ? [basicSsl()] : [])],
-  server: { headers: isolationHeaders, host: phone ? true : undefined },
-  preview: { headers: isolationHeaders },
+  server: { headers: isolationHeaders, host: phone ? true : undefined, proxy },
+  preview: { headers: isolationHeaders, proxy },
   worker: { format: 'es' },
   // ffmpeg.wasm creates its own worker; pre-bundling breaks its URL.
   optimizeDeps: { exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'] },

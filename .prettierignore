@@ -6,3 +6,6 @@ public/models
 public/mediapipe
 public/ffmpeg
 .milestones
+server/**/bin
+server/**/obj
+server/**/TestResults

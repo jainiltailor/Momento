@@ -8,7 +8,8 @@
 #      milestone is tagged and this one is not.
 #   2. Copies .milestones/N/files/ over the working tree and removes any files
 #      listed in .milestones/N/deleted.txt.
-#   3. Runs npm ci, lint, typecheck, tests and build.
+#   3. Runs npm ci, lint, typecheck, tests and build, and from milestone 7 the
+#      .NET server tests (dotnet test).
 #   4. Commits with .milestones/N/COMMIT_MSG and tags the commit milestone-N.
 #
 # It never pushes. Push yourself when you are happy: git push --follow-tags
@@ -86,6 +87,12 @@ say "Lint";       npm run lint
 say "Typecheck";  npm run typecheck
 say "Tests";      npm test
 say "Build";      npm run build
+
+if [[ -f server/Momento.slnx ]]; then
+  command -v dotnet >/dev/null || fail "The .NET 10 SDK is needed from milestone 7 (server/). Install it from https://dotnet.microsoft.com/download"
+  say "Server tests (dotnet test)"
+  dotnet test server/Momento.slnx --nologo
+fi
 
 # 4. Commit and tag -----------------------------------------------------------
 say "Committing"

@@ -13,6 +13,7 @@ download-only.
 ## Requirements
 
 - Node.js 22.12 or newer (see `.nvmrc`)
+- .NET SDK 10 (only for the optional Google Photos server)
 - npm 10 or newer
 - A modern browser: Chrome, Edge, Firefox or Safari (desktop or mobile)
 
@@ -39,6 +40,42 @@ model (about 230 KB) into `public/models/`. Both folders are git-ignored. If the
 example offline), the app works without face detection; retry with
 `npm run setup:models`.
 
+## Google Photos (optional)
+
+Google Photos needs the small local server in `server/` (ASP.NET Core,
+.NET 10). It handles the Google sign-in and streams the photos you pick
+straight to the browser. It keeps nothing: the access token and the list of
+picked items live in memory for up to an hour, and Start over signs you out.
+
+One-time setup in the [Google Cloud console](https://console.cloud.google.com/):
+
+1. Create a project and enable the **Google Photos Picker API**.
+2. Under **Google Auth Platform → Branding/Audience**, set up the consent
+   screen as **External**, publishing status **Testing**, and add your own
+   Google account (and any testers) as **test users**.
+3. Under **Clients**, create an **OAuth client ID** of type **Web
+   application** with the authorized redirect URI
+   `http://localhost:5173/api/google/callback`.
+4. Store the client ID and secret for the server (never in git):
+
+   ```bash
+   cd server/Momento.Server
+   dotnet user-secrets set "Google:ClientId" "YOUR_CLIENT_ID"
+   dotnet user-secrets set "Google:ClientSecret" "YOUR_CLIENT_SECRET"
+   ```
+
+Then run the server next to the web app, in a second terminal:
+
+```bash
+npm run server   # http://localhost:5080, reached through the dev server at /api
+npm run dev
+```
+
+A **Google Photos** button appears next to "Choose files" when the server is
+running and set up. Google only allows `localhost` (or a public HTTPS domain)
+as a redirect, so Google Photos works on the computer running the app, not
+on a phone over Wi-Fi; phones can use their own gallery picker instead.
+
 ## Scripts
 
 | Command             | What it does                          |
@@ -55,6 +92,9 @@ example offline), the app works without face detection; retry with
 ## Project layout
 
 ```
+server/
+  Momento.Server/        ASP.NET Core: Google sign-in and media pass-through
+  Momento.Server.Tests/  xUnit tests
 src/
   app/              App shell, screens, Start over
   components/       Shared UI components
@@ -68,6 +108,7 @@ src/
   features/album/     E-album module: layouts, print and digital PDF
   features/music/     Song decoding, BPM, beats, energy, best 30 seconds
   features/story/     Story video: cut plan, live preview, audio mix, MP4 encoding
+  features/google/    Google Photos picker flow (talks to the local server)
   lib/render/         Recipes, face-aware crops, looks (filters), text, page rendering
   lib/              Small shared helpers (canvas, formatting, ids)
   test/             Test setup
