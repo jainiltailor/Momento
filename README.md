@@ -65,6 +65,8 @@ src/
   features/output/    Variations, previews, undo, downloads, quality choice
   features/post/      Insta post module
   features/album/     E-album module: layouts, print and digital PDF
+  features/music/     Song decoding, BPM, beats, energy, best 30 seconds
+  features/story/     Story video module (music step so far)
   lib/render/         Recipes, face-aware crops, looks (filters), text, page rendering
   lib/              Small shared helpers (canvas, formatting, ids)
   test/             Test setup

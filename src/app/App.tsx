@@ -8,6 +8,7 @@ import { LibraryScreen } from '../features/media/LibraryScreen.tsx';
 import { useMedia } from '../features/media/store.ts';
 import { useLeaveWarning } from '../features/output/unsaved.ts';
 import { PostScreen } from '../features/post/PostScreen.tsx';
+import { StoryScreen } from '../features/story/StoryScreen.tsx';
 import { HomeScreen } from './HomeScreen.tsx';
 import { useScreen } from './screens.ts';
 import { startOver } from './session.ts';
@@ -65,13 +66,11 @@ export function App() {
         />
       )}
       {screen === 'create' && (
-        <ChooseScreen
-          onBack={() => go('library')}
-          onChoose={(id) => (id === 'post' ? go('post') : id === 'album' ? go('album') : undefined)}
-        />
+        <ChooseScreen onBack={() => go('library')} onChoose={(id) => go(id)} />
       )}
       {screen === 'post' && <PostScreen onBack={() => go('create')} />}
       {screen === 'album' && <AlbumScreen onBack={() => go('create')} />}
+      {screen === 'story' && <StoryScreen onBack={() => go('create')} />}
       <footer className="app-footer">
         <p>Momento runs entirely in your browser. No uploads, no storage, no tracking.</p>
       </footer>

@@ -1,0 +1,112 @@
+.music-step {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.music-step h2 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+.music-step > p {
+  margin: 0;
+}
+
+.music-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.music-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.music-name {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.music-facts {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.music-hint {
+  font-size: 0.95rem;
+}
+
+.music-timeline {
+  width: 100%;
+  height: 96px;
+  display: block;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.clip-slider input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.clip-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.clip-range {
+  margin: 0;
+}
+
+.clip-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.beat-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.beat-dot.is-on {
+  animation: beat 0.18s ease-out;
+}
+
+@keyframes beat {
+  from {
+    background: var(--accent);
+    transform: scale(1.5);
+  }
+  to {
+    background: var(--line);
+    transform: scale(1);
+  }
+}
+
+.story-next {
+  max-width: 44rem;
+  margin: 1rem auto 0;
+}
+
+.story-next h2 {
+  font-size: 1.1rem;
+}
+
+.story-next p {
+  margin: 0;
+}

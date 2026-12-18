@@ -29,8 +29,8 @@ const MODULES: ModuleCard[] = [
     id: 'story',
     title: 'Story video',
     text: 'A 30-second video cut to the beat of your music.',
-    ready: false,
-    needs: 'Coming soon',
+    ready: true,
+    needs: 'Music step ready; video in the next update',
   },
 ];
 
@@ -62,7 +62,7 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
           >
             <h2>{m.title}</h2>
             <p>{m.text}</p>
-            {!m.ready && <span className="module-soon">{m.needs}</span>}
+            {m.needs && <span className="module-soon">{m.needs}</span>}
           </button>
         ))}
       </div>

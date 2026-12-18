@@ -1,0 +1,13 @@
+feat(m5): music analysis: BPM, beats, energy and best 30 seconds
+
+- Decode the user's song in the browser (MP3, M4A, WAV, OGG, FLAC) to mono
+  at 22.05 kHz; limits of 60 MB and 15 minutes
+- Analysis in a Web Worker: spectral-flux onsets (own FFT), tempo by
+  autocorrelation with a 120 BPM prior, dynamic-programming beat tracking,
+  downbeats (4/4), energy curve and beat confidence
+- Best 30 seconds suggested from the energy curve (usually the chorus),
+  snapped to a downbeat; slider and tap-to-move, also snapped
+- Pace (fast, medium, slow) from tempo and energy; songs without a steady
+  beat are flagged and will use slow, cinematic pacing
+- Story video screen with the music step: timeline of energy and bar ticks,
+  clip playback with a beat light to check the sync, or "No music"
