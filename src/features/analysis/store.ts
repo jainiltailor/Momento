@@ -6,6 +6,7 @@ import { useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
 import type { AnalysisWorkerApi } from './analysis.worker.ts';
 import { detectCapabilities, deviceTier, type Capabilities, type Tier } from './capability.ts';
+import { classify, type Label } from './classifier.ts';
 import { decodeScaled } from './decode.ts';
 import { findDuplicates } from './duplicates.ts';
 import { detectFaces, type FaceBox } from './faces.ts';
@@ -19,6 +20,8 @@ export interface PhotoAnalysis {
   flags: QualityFlags;
   /** null when face detection is unavailable. */
   faces: FaceBox[] | null;
+  /** What's in the photo (ImageNet labels), or null without the classifier. */
+  labels: Label[] | null;
   score: number;
   /** Set when this photo is a near-duplicate of a better one. */
   duplicateOf?: string;
@@ -107,12 +110,14 @@ async function analysePhoto(item: MediaItem): Promise<PhotoAnalysis> {
   const bitmap = await decodeScaled(item.blob, item.width, item.height, ANALYSIS_SIZE);
   try {
     const faces = await detectFaces(bitmap, bitmap.width, bitmap.height);
+    const labels = await classify(bitmap);
     const metrics = await measureBitmap(bitmap);
     return {
       kind: 'image',
       metrics,
       flags: flagsOf(metrics),
       faces,
+      labels,
       score: qualityScore(metrics, faces?.length ?? 0),
     };
   } finally {

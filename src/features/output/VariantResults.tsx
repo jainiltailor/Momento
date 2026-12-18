@@ -1,5 +1,6 @@
 import type { StoreApi, UseBoundStore } from 'zustand';
 import { EditPanel } from '../edit/EditPanel.tsx';
+import { BookCover, BookPages } from './BookView.tsx';
 import type { OutputState, Variant } from './outputStore.ts';
 import './output.css';
 
@@ -9,10 +10,18 @@ interface VariantResultsProps {
   /** Width / height of one page, for preview boxes. */
   aspect: number;
   renderDownload: (variant: Variant) => React.ReactNode;
+  /** "book" shows albums as books with a page grid; "strip" scrolls slides. */
+  mode?: 'strip' | 'book';
 }
 
 /** Three variations to choose from, then the chosen one large with edits and download. */
-export function VariantResults({ store, unit, aspect, renderDownload }: VariantResultsProps) {
+export function VariantResults({
+  store,
+  unit,
+  aspect,
+  renderDownload,
+  mode = 'strip',
+}: VariantResultsProps) {
   const { variants, previews, selected, rendering, history, feedback } = store();
   const chosen = variants.find((v) => v.id === selected) ?? null;
 
@@ -36,18 +45,22 @@ export function VariantResults({ store, unit, aspect, renderDownload }: VariantR
                 onClick={() => store.getState().select(v.id)}
                 aria-pressed={isSel}
               >
-                <div className="variant-preview" style={{ aspectRatio: aspect }}>
-                  {urls[0] ? (
-                    <img src={urls[0]} alt={`${v.name} preview`} />
-                  ) : (
-                    <div className="media-placeholder" />
-                  )}
-                  {v.pages.length > 1 && (
-                    <span className="tile-badge variant-count">
-                      {v.pages.length} {unit}s
-                    </span>
-                  )}
-                </div>
+                {mode === 'book' ? (
+                  <BookCover variant={v} urls={urls} aspect={aspect} />
+                ) : (
+                  <div className="variant-preview" style={{ aspectRatio: aspect }}>
+                    {urls[0] ? (
+                      <img src={urls[0]} alt={`${v.name} preview`} />
+                    ) : (
+                      <div className="media-placeholder" />
+                    )}
+                    {v.pages.length > 1 && (
+                      <span className="tile-badge variant-count">
+                        {v.pages.length} {unit}s
+                      </span>
+                    )}
+                  </div>
+                )}
                 <span className="variant-name">{v.name}</span>
                 <span className="variant-desc muted">{v.description}</span>
                 <span className="btn btn-sm variant-choose">
@@ -59,7 +72,37 @@ export function VariantResults({ store, unit, aspect, renderDownload }: VariantR
         })}
       </ul>
 
-      {chosen && (
+      {chosen && mode === 'book' && (
+        <section className="book-detail" aria-label={`${chosen.name}, selected`}>
+          <div className="book-detail-head">
+            <h2>
+              {chosen.name} <span className="muted">· {chosen.pages.length} pages</span>
+            </h2>
+            {rendering[chosen.id] && <span className="detail-busy is-inline">Updating…</span>}
+          </div>
+          <p className="muted book-hint">Tap a page to see it larger.</p>
+          <BookPages
+            store={store}
+            variant={chosen}
+            urls={previews[chosen.id] ?? []}
+            aspect={aspect}
+          />
+          <div className="book-side">
+            {renderDownload(chosen)}
+            <EditPanel
+              variantId={chosen.id}
+              pages={chosen.pages}
+              store={store.getState}
+              feedback={feedback}
+              canUndo={(history[chosen.id]?.length ?? 0) > 0}
+              busy={!!rendering[chosen.id]}
+              unit={unit}
+            />
+          </div>
+        </section>
+      )}
+
+      {chosen && mode === 'strip' && (
         <section className="variant-detail" aria-label={`${chosen.name}, selected`}>
           <div className="detail-strip">
             {(previews[chosen.id] ?? []).map((url, i) => (

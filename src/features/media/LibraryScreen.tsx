@@ -1,5 +1,5 @@
 import { formatBytes, plural } from '../../lib/format.ts';
-import { MAX_ITEMS, MAX_TOTAL_BYTES } from './limits.ts';
+import { MAX_ITEMS, MAX_TOTAL_BYTES, TOTAL_LIMIT_LABEL } from './limits.ts';
 import { MediaGrid } from './MediaGrid.tsx';
 import { PickerPanel } from './PickerPanel.tsx';
 import { sortByDate, totals, useMedia } from './store.ts';
@@ -69,7 +69,7 @@ export function LibraryScreen({ actions, renderBadges, status }: LibraryScreenPr
                 label="Size"
                 value={t.bytes}
                 max={MAX_TOTAL_BYTES}
-                text={`${formatBytes(t.bytes)} / 2 GB`}
+                text={`${formatBytes(t.bytes)} / ${TOTAL_LIMIT_LABEL}`}
               />
             </div>
           </div>

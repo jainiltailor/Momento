@@ -6,7 +6,8 @@
 
 export type LookMood = 'clean' | 'vibrant' | 'vintage' | 'pastel' | 'mono';
 export type FontId = 'sans' | 'serif' | 'script' | 'bold';
-export type TextPosition = 'top' | 'center' | 'bottom';
+/** 'below' sits just under the photos, like a caption in a book. */
+export type TextPosition = 'top' | 'center' | 'bottom' | 'below';
 export type Frame = 'none' | 'border' | 'polaroid' | 'shadow';
 
 export interface Look {
@@ -59,6 +60,8 @@ export interface Page {
   look: Look;
   /** Optional paper texture for scrapbook pages. */
   texture?: 'paper' | 'none';
+  /** Printed small at the foot of album pages. */
+  pageNumber?: number;
 }
 
 export const NEUTRAL_LOOK: Look = { mood: 'clean', strength: 0.6, brightness: 0, warmth: 0 };

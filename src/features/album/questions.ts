@@ -50,7 +50,12 @@ export const ALBUM_QUESTIONS: Question[] = [
     id: 'captions',
     title: 'Captions',
     options: [
-      { value: 'dates', label: 'Dates', hint: 'A date where each day starts' },
+      {
+        value: 'smart',
+        label: 'Smart captions',
+        hint: 'Short lines from what your photos show, plus the day',
+      },
+      { value: 'dates', label: 'Dates only', hint: 'A date where each day starts' },
       { value: 'none', label: 'No captions' },
     ],
   },
@@ -80,7 +85,7 @@ export function albumDefaults(hints: ContextHints): Answers {
     size: 'a4',
     orientation: 'portrait',
     pages: 'auto',
-    captions: 'dates',
+    captions: 'smart',
     theme: hints.theme,
     photos: 'auto',
   };

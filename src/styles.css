@@ -207,6 +207,7 @@ p {
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
   font-weight: 600;
   text-decoration: none;

@@ -9,15 +9,15 @@ export interface FaceBox {
   score: number;
 }
 
-const WASM_PATH = '/mediapipe/wasm';
+export const WASM_PATH = '/mediapipe/wasm';
 const MODEL_PATH = '/models/blaze_face_short_range.tflite';
 
 /**
  * The model file, or null if it isn't installed. Dev servers answer a missing
  * file with index.html, so check for the TFLite signature ("TFL3" at byte 4).
  */
-async function fetchModel(): Promise<Uint8Array | null> {
-  const res = await fetch(MODEL_PATH);
+export async function fetchModel(path: string = MODEL_PATH): Promise<Uint8Array | null> {
+  const res = await fetch(path);
   if (!res.ok) return null;
   const bytes = new Uint8Array(await res.arrayBuffer());
   const sig = String.fromCharCode(...bytes.subarray(4, 8));

@@ -34,8 +34,8 @@ video encoding, the share sheet and workers on secure pages.
 ## How to use it
 
 1. **Get started** → add photos and videos: the phone's gallery, files, a
-   whole folder, drag-and-drop, or Google Photos. Limits: 100 items, 2 GB,
-   videos up to 10 minutes.
+   whole folder, drag-and-drop, or Google Photos. Up to 500 items and 1 GB
+   in total (whichever comes first); videos up to 10 minutes.
 2. Quality checks run on their own: blurry, dark, near-duplicate photos,
    faces, and each video's best moments.
 3. **Continue** → choose Insta post, E-album or Story video.
@@ -46,18 +46,22 @@ video encoding, the share sheet and workers on secure pages.
    your own words ("handwritten font, a bit warmer", "use photo 3 first",
    "on page 2 make it black and white", "faster cuts"), then download.
 
-## Face detection model and video fallback
+## On-device models and video fallback
 
 `npm ci` runs `scripts/setup-models.mjs`, which:
 
 - copies the MediaPipe runtime into `public/mediapipe/`;
 - copies the ffmpeg.wasm core (the video encoder for browsers without
   WebCodecs) into `public/ffmpeg/`;
-- downloads the face model (about 230 KB) into `public/models/`.
+- downloads the face model (about 230 KB) and a small image classifier
+  (EfficientNet-Lite0, about 18 MB) into `public/models/`. The classifier
+  recognises what's in each photo (a beach, a dog, food…) so album pages
+  get fitting captions.
 
-All three folders are git-ignored. If the download fails (for example
-offline), the app works without face detection; retry with
-`npm run setup:models`.
+All three folders are git-ignored. If a download fails (for example
+offline), the app still works: without the face model there is no face
+detection, and without the classifier captions come from colours and
+time of day. Retry with `npm run setup:models`.
 
 ## Google Photos (optional)
 
@@ -97,19 +101,19 @@ on a phone over Wi-Fi; phones use their own gallery picker instead.
 
 ## Scripts
 
-| Command                | What it does                            |
-| ---------------------- | --------------------------------------- |
-| `npm run dev`          | Start the dev server                    |
-| `npm run dev:phone`    | Dev server over HTTPS on your network   |
-| `npm run build`        | Production build into `dist/`           |
-| `npm run preview`      | Serve the production build locally      |
-| `npm run server`       | Start the local server (Google Photos)  |
-| `npm run server:test`  | Server tests (xUnit)                    |
-| `npm run lint`         | ESLint                                  |
-| `npm run typecheck`    | TypeScript, no output                   |
-| `npm test`             | Unit tests (Vitest)                     |
-| `npm run format`       | Prettier                                |
-| `npm run setup:models` | Download the face detection model again |
+| Command                | What it does                           |
+| ---------------------- | -------------------------------------- |
+| `npm run dev`          | Start the dev server                   |
+| `npm run dev:phone`    | Dev server over HTTPS on your network  |
+| `npm run build`        | Production build into `dist/`          |
+| `npm run preview`      | Serve the production build locally     |
+| `npm run server`       | Start the local server (Google Photos) |
+| `npm run server:test`  | Server tests (xUnit)                   |
+| `npm run lint`         | ESLint                                 |
+| `npm run typecheck`    | TypeScript, no output                  |
+| `npm test`             | Unit tests (Vitest)                    |
+| `npm run format`       | Prettier                               |
+| `npm run setup:models` | Download the on-device models again    |
 
 ## Architecture
 
@@ -213,6 +217,7 @@ never pushes. On Windows, run it from Git Bash.
 | 6. Story video                           | Done   |
 | 7. Google Photos                         | Done   |
 | 8. Polish and hardening                  | Done   |
+| 9. Album captions and book preview       | Done   |
 
 ## Privacy
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PickedFile } from '../media/collect.ts';
+import { MAX_ITEMS, TOTAL_LIMIT_LABEL } from '../media/limits.ts';
 import { totals, useMedia } from '../media/store.ts';
 import { getStatus, GoogleError, type GoogleStatus } from './client.ts';
 import { pickFromGooglePhotos, roomLeft, type FlowStep } from './flow.ts';
@@ -74,7 +75,7 @@ export function GooglePhotosButton({ onPick }: Props) {
       )}
       {step?.step === 'done' && step.skipped > 0 && (
         <span className="muted picker-note">
-          {step.skipped} skipped to stay within 100 items and 2 GB.
+          {step.skipped} skipped to stay within {MAX_ITEMS} items and {TOTAL_LIMIT_LABEL}.
         </span>
       )}
       {error && <span className="picker-note picker-error">{error}</span>}

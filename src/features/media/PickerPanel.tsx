@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { canPickFolders, isTouchDevice } from '../../lib/device.ts';
 import { GooglePhotosButton } from '../google/GooglePhotosButton.tsx';
 import { fromDataTransfer, fromFileList, type PickedFile } from './collect.ts';
+import { MAX_ITEMS, TOTAL_LIMIT_LABEL } from './limits.ts';
 
 const ACCEPT = 'image/*,video/*,.heic,.heif';
 
@@ -49,7 +50,7 @@ export function PickerPanel({ onPick, compact = false }: PickerPanelProps) {
             {touch
               ? 'Choose from your gallery. You can open an album there and select from it.'
               : 'Choose files or a whole folder, or drop them here.'}{' '}
-            Up to 100 items and 2 GB; videos up to 10 minutes.
+            Up to {MAX_ITEMS} items and {TOTAL_LIMIT_LABEL}; videos up to 10 minutes.
           </p>
         </div>
       )}

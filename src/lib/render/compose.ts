@@ -165,15 +165,17 @@ function wrap(ctx: AnyContext2D, text: string, maxWidth: number): string[] {
   return lines.slice(0, 3);
 }
 
-function drawText(
-  ctx: AnyContext2D,
-  page: Page,
-  text: TextBlock,
-  W: number,
-  H: number,
-  rects: Rect[],
-) {
-  if (!text.title && !text.subtitle) return;
+interface TextMetrics {
+  lines: string[];
+  titlePx: number;
+  subPx: number;
+  lineH: number;
+  blockH: number;
+  padX: number;
+  maxW: number;
+}
+
+function measureText(ctx: AnyContext2D, text: TextBlock, W: number, H: number): TextMetrics {
   const basePx = Math.min(W, H) * 0.085 * text.size * (text.font === 'script' ? 1.25 : 1);
   const subPx = basePx * (text.font === 'script' ? 0.42 : 0.36);
   const padX = W * 0.07;
@@ -190,13 +192,32 @@ function drawText(
   }
   const lineH = titlePx * 1.12;
   const blockH = lines.length * lineH + (text.subtitle ? subPx * 1.8 : 0);
+  return { lines, titlePx, subPx, lineH, blockH, padX, maxW };
+}
+
+/** Space between the photos and a caption placed 'below' them. */
+const BELOW_GAP = 0.035;
+
+function drawText(
+  ctx: AnyContext2D,
+  page: Page,
+  text: TextBlock,
+  W: number,
+  H: number,
+  rects: Rect[],
+) {
+  if (!text.title && !text.subtitle) return;
+  const { lines, titlePx, subPx, lineH, blockH, padX, maxW } = measureText(ctx, text, W, H);
   const edge = H * 0.07;
+  const photosBottom = rects.length ? Math.max(...rects.map((r) => r.y + r.h)) : H - edge;
   const top =
     text.position === 'top'
       ? edge
       : text.position === 'center'
         ? (H - blockH) / 2
-        : H - edge - blockH;
+        : text.position === 'below'
+          ? Math.min(photosBottom + H * BELOW_GAP, H - edge - blockH)
+          : H - edge - blockH;
   const box: Rect = { x: padX, y: top, w: maxW, h: blockH };
 
   const overPhoto = rects.some(
@@ -210,13 +231,13 @@ function drawText(
     const y0 =
       text.position === 'top'
         ? 0
-        : text.position === 'center'
+        : text.position === 'center' || text.position === 'below'
           ? top - blockH * 0.4
           : top - blockH * 0.6;
     const y1 =
       text.position === 'top'
         ? top + blockH * 1.6
-        : text.position === 'center'
+        : text.position === 'center' || text.position === 'below'
           ? top + blockH * 1.4
           : H;
     const g = ctx.createLinearGradient(0, y0, 0, y1);
@@ -260,6 +281,42 @@ function drawText(
   }
 }
 
+function drawPageNumber(ctx: AnyContext2D, page: Page, W: number, H: number, rects: Rect[]) {
+  const px = Math.max(9, W * 0.017);
+  const x = W / 2;
+  const y = H - Math.max(H * 0.022, page.margin * W * 0.45);
+  const onPhoto = rects.some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+  ctx.save();
+  ctx.font = fontCss('sans', px);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = onPhoto ? '#ffffff' : luminance(page.background) > 0.5 ? '#231e30' : '#fbf8f4';
+  ctx.globalAlpha = onPhoto ? 0.85 : 0.5;
+  if (onPhoto) {
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = px * 0.6;
+  }
+  ctx.fillText(String(page.pageNumber), x, y);
+  ctx.restore();
+}
+
+/**
+ * Book-style pages: the photos and the caption under them are centred together,
+ * so a single photo doesn't float in the middle with its caption far below.
+ */
+function centreWithCaption(ctx: AnyContext2D, page: Page, rects: Rect[], W: number, H: number) {
+  const text = page.text!;
+  const { blockH } = measureText(ctx, text, W, H);
+  const top = Math.min(...rects.map((r) => r.y));
+  const bottom = Math.max(...rects.map((r) => r.y + r.h));
+  const m = Math.max(page.margin * W, H * 0.05);
+  const free = H - 2 * m - H * 0.03; // keep room for the page number
+  const groupH = bottom - top + H * BELOW_GAP + blockH;
+  if (groupH >= free) return;
+  const dy = m + (free - groupH) / 2 - top;
+  for (const r of rects) r.y += dy;
+}
+
 /** Render one page of a recipe to a canvas of W x H pixels. */
 export async function renderPage(
   page: Page,
@@ -273,13 +330,13 @@ export async function renderPage(
   ctx.fillRect(0, 0, W, H);
   if (page.texture === 'paper') drawPaper(ctx, W, H);
 
-  const rects: Rect[] = [];
-  for (const cell of page.cells) {
-    const rect = cellRect(page, cell, W, H);
-    rects.push(rect);
-    await drawCell(ctx, page, cell, rect, lookup, W);
+  const rects = page.cells.map((cell) => cellRect(page, cell, W, H));
+  if (page.text?.position === 'below' && rects.length) centreWithCaption(ctx, page, rects, W, H);
+  for (const [i, cell] of page.cells.entries()) {
+    await drawCell(ctx, page, cell, rects[i]!, lookup, W);
   }
   if (page.text) drawText(ctx, page, page.text, W, H, rects);
+  if (page.pageNumber) drawPageNumber(ctx, page, W, H, rects);
   return canvas;
 }
 

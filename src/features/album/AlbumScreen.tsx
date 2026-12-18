@@ -91,6 +91,7 @@ export function AlbumScreen({ onBack }: { onBack: () => void }) {
           <VariantResults
             store={useAlbumOutput}
             unit="page"
+            mode="book"
             aspect={w / h}
             renderDownload={(v) => <AlbumDownload variant={v} trim={trim} />}
           />

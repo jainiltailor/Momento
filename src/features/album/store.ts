@@ -2,9 +2,11 @@ import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import { useAnalysis } from '../analysis/store.ts';
 import { dateRangeLabel, type AlbumStyle, type ThemeColor } from '../context/context.ts';
+import { MAX_ITEMS } from '../media/limits.ts';
 import { sortByDate, useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
 import { createOutputStore, type Variant } from '../output/outputStore.ts';
+import type { PhotoInsight } from '../captions/themes.ts';
 import type { PhotoInfo } from '../post/layouts.ts';
 import { usablePhotos } from '../post/store.ts';
 import { useProject } from '../project/store.ts';
@@ -12,7 +14,8 @@ import { withDefaults, type Answers } from '../wizard/types.ts';
 import { buildAlbumRecipes, pageMm, type PageOrientation, type PageSize } from './layouts.ts';
 import { ALBUM_QUESTIONS, albumDefaults } from './questions.ts';
 
-const PREVIEW_W = 420;
+// Sharp enough for a page grid on high-density screens; close-ups render larger on demand.
+const PREVIEW_W = 560;
 
 export const useAlbumOutput = createOutputStore({
   module: 'album',
@@ -41,7 +44,8 @@ interface AlbumState {
   reset: () => void;
 }
 
-export const MAX_ALBUM_PHOTOS = 100;
+/** An album can use everything in the library. */
+export const MAX_ALBUM_PHOTOS = MAX_ITEMS;
 
 export const useAlbum = create<AlbumState>((set, get) => ({
   phase: 'wizard',
@@ -92,6 +96,27 @@ function albumPhotos(a: Answers): MediaItem[] {
   return sharp.length >= 4 ? sharp : usable;
 }
 
+/** What each photo shows, for captions: faces, classifier labels and colour cues. */
+function photoInsights(photos: readonly MediaItem[]): Map<string, PhotoInsight> {
+  const { results } = useAnalysis.getState();
+  return new Map(
+    photos.map((p) => {
+      const r = results[p.id];
+      const img = r?.kind === 'image' ? r : null;
+      return [
+        p.id,
+        {
+          id: p.id,
+          takenAt: p.takenAt,
+          faces: img?.faces?.length ?? 0,
+          labels: img?.labels ?? null,
+          scene: img?.metrics.scene ?? null,
+        },
+      ];
+    }),
+  );
+}
+
 export async function generateAlbums() {
   const a = currentAlbumAnswers();
   const photos = albumPhotos(a);
@@ -102,7 +127,9 @@ export async function generateAlbums() {
     size: a.size as PageSize,
     orientation: a.orientation as PageOrientation,
     pages: a.pages === 'auto' ? 'auto' : Number(a.pages),
-    captions: a.captions as 'dates' | 'none',
+    captions: a.captions as 'smart' | 'dates' | 'none',
+    occasion: hints.occasion,
+    insights: photoInsights(photos),
     theme: a.theme as ThemeColor,
     title: hints.title,
     subtitle: hints.subtitle || dates,

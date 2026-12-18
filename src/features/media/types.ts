@@ -12,7 +12,7 @@ export interface MediaItem {
   /** What to decode: the original file, or a JPEG converted from HEIC. */
   blob: Blob;
   name: string;
-  /** Size of the original file in bytes (counts toward the 2 GB limit). */
+  /** Size of the original file in bytes (counts toward the 1 GB limit). */
   size: number;
   /** Relative folder path when picked from a folder, e.g. "Trip/Day 1". */
   folder: string;

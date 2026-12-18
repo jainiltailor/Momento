@@ -1,4 +1,6 @@
-import type { AlbumStyle, ThemeColor } from '../context/context.ts';
+import type { AlbumStyle, Occasion, ThemeColor } from '../context/context.ts';
+import { CaptionWriter, detailLine } from '../captions/captions.ts';
+import type { PhotoInsight } from '../captions/themes.ts';
 import type { Cell, Frame, Look, Page, TextBlock } from '../../lib/render/recipe.ts';
 import { fitToTemplate, type PhotoInfo } from '../post/layouts.ts';
 
@@ -34,10 +36,15 @@ export interface AlbumOptions {
   orientation: PageOrientation;
   /** Total pages wanted, including cover and end page, or 'auto'. */
   pages: 'auto' | number;
-  captions: 'dates' | 'none';
+  /** smart: a short caption from what the photos show, plus day/time; dates: a date where each day starts. */
+  captions: 'smart' | 'dates' | 'none';
   theme: ThemeColor;
   title: string;
   subtitle: string;
+  /** The context's occasion, for caption wording. */
+  occasion?: Occasion;
+  /** What each photo shows, by id, for smart captions. */
+  insights?: ReadonlyMap<string, PhotoInsight>;
 }
 
 export interface AlbumRecipe {
@@ -298,59 +305,84 @@ function base(ctx: BuildContext, extra: Partial<Page> = {}): Page {
   };
 }
 
+/** A page caption: the short line as the title, the day or date under it. */
 function caption(
   ctx: BuildContext,
-  value: string,
-  position: TextBlock['position'] = 'top',
+  title: string,
+  detail: string,
+  position: TextBlock['position'],
 ): TextBlock {
-  const { o, theme } = ctx;
+  const { o } = ctx;
   return {
-    title: '',
-    subtitle: value,
+    title,
+    subtitle: detail,
     position,
-    font: o.style === 'collage' ? 'script' : o.style === 'magazine' ? 'sans' : 'serif',
-    size: o.style === 'collage' ? 1.4 : 1.6,
+    font: o.style === 'collage' ? 'script' : o.style === 'magazine' ? 'bold' : 'serif',
+    size: o.style === 'collage' ? 0.62 : o.style === 'magazine' ? 0.5 : 0.46,
     align: o.style === 'magazine' ? 'left' : 'center',
-    color: o.style === 'magazine' ? 'auto' : theme.ink,
+    color: 'auto',
   };
+}
+
+/**
+ * Classic pages read like a book: the caption sits just under the photos.
+ * Magazine full-bleed and collage pages keep their caption at the page edge.
+ */
+function captionPosition(style: AlbumOptions['style'], cellCount: number): TextBlock['position'] {
+  if (style === 'collage') return 'top';
+  if (style === 'classic') return 'below';
+  return cellCount === 1 ? 'bottom' : 'below';
+}
+
+/** Space kept free for the caption, as a share of the content height. */
+interface Band {
+  top: number;
+  bottom: number;
 }
 
 function cellsFor(
   ctx: BuildContext,
   photos: readonly PhotoInfo[],
   template: readonly Slot[],
-  top: number,
+  band: Band,
+  photoCaption: (p: PhotoInfo) => string | undefined,
 ): Cell[] {
   const { o, aspect } = ctx;
+  const { top, bottom } = band;
+  const span = 1 - top - bottom;
   const frame: Frame =
     o.style === 'classic' ? 'shadow' : o.style === 'collage' ? 'polaroid' : 'none';
   if (o.style === 'collage') {
     return template.map((slot, i) => {
-      const [cx, cy0, w, , rot] = slot as [number, number, number, number, number];
+      const [cx, cy0, w0, , rot] = slot as [number, number, number, number, number];
       const p = photos[i]!;
+      // Polaroids shrink a little when a caption band takes space.
+      const w = w0 * Math.min(1, span + 0.1);
       const h = (w * aspect) / 0.86;
-      const cy = top + cy0 * (1 - top);
+      const cy = top + cy0 * span;
+      // Keep tilted polaroids clear of the page edge and the page number.
+      const y = Math.max(top, Math.min(cy - h / 2, 1 - bottom - h - 0.045));
       return {
         itemId: p.id,
         x: cx - w / 2,
-        y: cy - h / 2,
+        y,
         w,
         h,
         frame,
         rotate: rot,
         tape: i % 2 === 0,
-        caption: o.captions === 'dates' ? shortDate(p.takenAt) : undefined,
+        caption: photoCaption(p),
       };
     });
   }
   const rects = template.map((s) => s.slice(0, 4) as Rect);
-  const fitted = fitToTemplate(photos, rects, aspect / (1 - top));
+  const fitted = fitToTemplate(photos, rects, aspect / span);
   return rects.map(([x, y, w, h], i) => ({
     itemId: fitted[i]!.id,
     x,
-    y: top + y * (1 - top),
+    y: top + y * span,
     w,
-    h: h * (1 - top),
+    h: h * span,
     frame,
   }));
 }
@@ -373,7 +405,7 @@ function coverPage(ctx: BuildContext, ranked: readonly PhotoInfo[]): Page {
   if (o.style === 'collage') {
     const picks = ranked.slice(0, 3);
     const tpl = TEMPLATES.collage[picks.length]![0]!;
-    const cells = cellsFor({ ...ctx, o: { ...o, captions: 'none' } }, picks, tpl, 0.24);
+    const cells = cellsFor(ctx, picks, tpl, { top: 0.24, bottom: 0 }, () => undefined);
     return base(ctx, { cells, text });
   }
   return base(ctx, {
@@ -431,6 +463,17 @@ function buildOne(
   const groups = paginate(photos, pattern, max);
 
   const pages: Page[] = [coverPage(ctx, ranked)];
+  const writer = new CaptionWriter(o.occasion ?? 'general', seed);
+  const insight = (p: PhotoInfo): PhotoInsight =>
+    o.insights?.get(p.id) ?? { id: p.id, takenAt: p.takenAt, faces: 0, labels: null, scene: null };
+  const times = photos.map((p) => p.takenAt);
+  const firstDay = times.length ? Math.min(...times) : 0;
+  const multiDay = new Set(times.map((t) => new Date(t).toDateString())).size > 1;
+  const photoCaption = (p: PhotoInfo) =>
+    o.captions === 'none'
+      ? undefined
+      : (o.captions === 'smart' && writer.photo(insight(p))) || shortDate(p.takenAt);
+
   let lastTemplate = '';
   let lastDay = '';
   groups.forEach((group, gi) => {
@@ -448,17 +491,41 @@ function buildOne(
     const pick = scored.find((s) => s.key !== lastTemplate) ?? scored[0]!;
     lastTemplate = pick.key;
 
-    const day = new Date(group[0]!.takenAt).toDateString();
+    const first = group[0]!.takenAt;
+    const day = new Date(first).toDateString();
     const newDay = day !== lastDay;
     lastDay = day;
-    // Collage dates go on the polaroids; others get a date line where each day starts.
-    const wantsCaption = o.captions === 'dates' && newDay && o.style !== 'collage';
-    const top = wantsCaption && o.style === 'classic' ? 0.1 : o.style === 'collage' ? 0.02 : 0;
-    const cells = cellsFor(ctx, group.slice(0, pick.t.length), pick.t, top);
+
+    // Smart: a short caption on every page, with the date where a day starts.
+    // Dates: just the date where a day starts. Collage pages also caption each polaroid.
+    let title = '';
+    let detail = '';
+    if (o.captions === 'smart') {
+      title = writer.page(group.slice(0, pick.t.length).map(insight));
+      detail = newDay ? dateCaption(first) : detailLine(first, firstDay, multiDay);
+    } else if (o.captions === 'dates' && newDay) {
+      title = dateCaption(first);
+    }
+    const hasText = Boolean(title || detail);
+    const fullBleed = o.style === 'magazine' && pick.t.length === 1;
+    const band: Band =
+      !hasText || fullBleed
+        ? { top: o.style === 'collage' ? 0.02 : 0, bottom: 0 }
+        : o.style === 'collage'
+          ? { top: 0.13, bottom: 0 }
+          : { top: 0, bottom: o.style === 'magazine' ? 0.13 : 0.15 };
+    // A polaroid never repeats the page title above it.
+    const cells = cellsFor(ctx, group.slice(0, pick.t.length), pick.t, band, (p) => {
+      const c = photoCaption(p);
+      return c && c.toLowerCase() === title.toLowerCase() ? shortDate(p.takenAt) : c;
+    });
     pages.push(
       base(ctx, {
         cells,
-        text: wantsCaption ? caption(ctx, dateCaption(group[0]!.takenAt)) : undefined,
+        text: hasText
+          ? caption(ctx, title, detail, captionPosition(o.style, cells.length))
+          : undefined,
+        pageNumber: pages.length + 1,
       }),
     );
   });

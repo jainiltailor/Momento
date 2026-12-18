@@ -85,8 +85,8 @@ describe('album layouts', () => {
     const [classic] = buildAlbumRecipes(photos, opts());
     const captions = classic!.pages
       .slice(1, -1)
-      .filter((p) => p.text?.subtitle)
-      .map((p) => p.text!.subtitle);
+      .filter((p) => p.text?.title)
+      .map((p) => p.text!.title);
     expect(captions).toEqual(['Monday, 1 July', 'Tuesday, 2 July', 'Wednesday, 3 July']);
     const [collage] = buildAlbumRecipes(photos, opts({ style: 'collage' }));
     expect(collage!.pages[1]!.cells[0]!.caption).toBe('1 Jul');
@@ -100,6 +100,38 @@ describe('album layouts', () => {
   it('lays out landscape pages too', () => {
     const [r] = buildAlbumRecipes(photos, opts({ orientation: 'landscape', style: 'magazine' }));
     expect(new Set(ids(r!.pages.slice(1, -1)))).toEqual(new Set(photos.map((p) => p.id)));
+  });
+
+  it('writes smart captions on every page from what the photos show, with the day', () => {
+    const insights = new Map(
+      photos.map((p) => [
+        p.id,
+        {
+          id: p.id,
+          takenAt: p.takenAt,
+          faces: 0,
+          labels: p.id.startsWith('d1') ? [{ name: 'seashore', score: 0.8 }] : null,
+          scene: null,
+        },
+      ]),
+    );
+    const [classic] = buildAlbumRecipes(photos, opts({ captions: 'smart', insights }));
+    const content = classic!.pages.slice(1, -1);
+    expect(content.every((p) => p.text?.title)).toBe(true);
+    const beachPages = content.filter((p) => p.cells.some((c) => c.itemId.startsWith('d1')));
+    for (const p of beachPages) {
+      expect([
+        'Sea, sand and us',
+        'Salt air, sun-kissed',
+        'Where the waves are',
+        'Shoreline days',
+        'Toes in the sand',
+      ]).toContain(p.text!.title);
+    }
+    expect(content[0]!.text!.subtitle).toBe('Monday, 1 July');
+    // Captions sit in a band below the photos, not over them.
+    for (const p of content) for (const c of p.cells) expect(c.y + c.h).toBeLessThanOrEqual(0.851);
+    expect(content.map((p) => p.pageNumber)).toEqual(content.map((_, i) => i + 2));
   });
 
   it('roughly follows a requested page count', () => {

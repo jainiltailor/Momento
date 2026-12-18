@@ -41,6 +41,8 @@ export interface OutputState {
   undo: (id: string) => Promise<void>;
   resetVariant: (id: string) => Promise<void>;
   markSaved: () => void;
+  /** A larger image of one page, for a close-up view. The caller revokes the URL. */
+  renderLarge: (id: string, pageIndex: number, width: number) => Promise<string | null>;
   reset: () => void;
 }
 
@@ -173,6 +175,16 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
       },
 
       markSaved: () => useUnsaved.getState().mark(config.module, false),
+
+      async renderLarge(id, pageIndex, width) {
+        const page = get().variants.find((v) => v.id === id)?.pages[pageIndex];
+        if (!page) return null;
+        const size =
+          typeof config.previewSize === 'function' ? config.previewSize() : config.previewSize;
+        const height = Math.round((width * size.height) / size.width);
+        const canvas = await renderPage(page, width, height, lookup);
+        return URL.createObjectURL(await canvasToBlob(canvas, 'image/jpeg', 0.9));
+      },
 
       reset() {
         generation += 1;

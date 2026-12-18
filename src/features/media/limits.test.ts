@@ -28,7 +28,7 @@ describe('classifyFile', () => {
 describe('planSelection', () => {
   it('accepts up to the item limit and reports the rest', () => {
     const files = Array.from({ length: 5 }, (_, i) => f(`p${i}.jpg`, 10, '', i));
-    const plan = planSelection({ count: 98, bytes: 0, keys: new Set() }, files);
+    const plan = planSelection({ count: 498, bytes: 0, keys: new Set() }, files);
     expect(plan.accepted).toHaveLength(2);
     expect(plan.rejected.map((r) => r.reason)).toEqual(['too-many', 'too-many', 'too-many']);
   });
@@ -64,7 +64,7 @@ describe('planSelection', () => {
         { name: 'c', reason: 'unsupported' },
       ]),
     ).toEqual([
-      '2 files skipped: the limit is 100 items.',
+      '2 files skipped: the limit is 500 items.',
       '1 file skipped: not a photo or video.',
     ]);
   });

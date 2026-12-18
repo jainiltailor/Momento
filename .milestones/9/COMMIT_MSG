@@ -1,0 +1,14 @@
+feat(m9): smart album captions, book-style previews, 500 items / 1 GB
+
+- Album captions come from what's in each page's photos: an on-device
+  image classifier (EfficientNet-Lite0) plus colour, face and time cues
+- Short, varied page titles with a quiet date or "Day 2 · Evening" line;
+  polaroid captions in the scrapbook style; page numbers
+- Caption options: Smart (default), Dates only, None
+- Photos never sit under captions: space is kept for the text, and on
+  classic pages the caption sits just under the photos, centred together
+- Book-style preview: a cover with page thumbnails per option, every page
+  of the chosen option in a grid, and a sharper full-page view with
+  Previous/Next and arrow keys
+- Library limit is now 500 items or 1 GB in total, whichever comes first
+- Fix: button text could be invisible on dark backgrounds

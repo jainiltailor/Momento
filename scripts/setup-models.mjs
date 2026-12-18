@@ -21,9 +21,18 @@ const FFMPEG_SRC = join(root, 'node_modules/@ffmpeg/core/dist/esm');
 const FFMPEG_DST = join(root, 'public/ffmpeg');
 const FFMPEG_FILES = ['ffmpeg-core.js', 'ffmpeg-core.wasm'];
 
-const MODEL_URL =
-  'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
-const MODEL_DST = join(root, 'public/models/blaze_face_short_range.tflite');
+const MODELS = [
+  {
+    name: 'face detection model',
+    url: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+    dst: join(root, 'public/models/blaze_face_short_range.tflite'),
+  },
+  {
+    name: 'image classification model (album captions)',
+    url: 'https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite0/float32/1/efficientnet_lite0.tflite',
+    dst: join(root, 'public/models/efficientnet_lite0.tflite'),
+  },
+];
 
 const exists = async (path) => {
   try {
@@ -46,18 +55,18 @@ async function copyFfmpeg() {
   console.log('[setup-models] ffmpeg.wasm core copied to public/ffmpeg');
 }
 
-async function downloadModel() {
-  if (!force && (await exists(MODEL_DST))) {
-    console.log('[setup-models] Face model already present');
+async function downloadModel({ name, url, dst }) {
+  if (!force && (await exists(dst))) {
+    console.log(`[setup-models] ${name} already present`);
     return;
   }
-  const res = await fetch(MODEL_URL);
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (bytes.length < 100_000) throw new Error(`unexpected size ${bytes.length}`);
-  await mkdir(dirname(MODEL_DST), { recursive: true });
-  await writeFile(MODEL_DST, bytes);
-  console.log(`[setup-models] Face model downloaded (${(bytes.length / 1024).toFixed(0)} KB)`);
+  await mkdir(dirname(dst), { recursive: true });
+  await writeFile(dst, bytes);
+  console.log(`[setup-models] ${name} downloaded (${(bytes.length / 1024).toFixed(0)} KB)`);
 }
 
 try {
@@ -70,11 +79,13 @@ try {
 } catch (err) {
   console.warn(`[setup-models] Could not copy ffmpeg.wasm: ${err.message}`);
 }
-try {
-  await downloadModel();
-} catch (err) {
-  console.warn(
-    `[setup-models] Could not download the face model (${err.message}). ` +
-      'The app still works, without face detection. Retry: npm run setup:models',
-  );
+for (const model of MODELS) {
+  try {
+    await downloadModel(model);
+  } catch (err) {
+    console.warn(
+      `[setup-models] Could not download the ${model.name} (${err.message}). ` +
+        'The app still works without it. Retry: npm run setup:models',
+    );
+  }
 }

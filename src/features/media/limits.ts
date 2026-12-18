@@ -1,7 +1,9 @@
 import type { MediaKind } from './types.ts';
 
-export const MAX_ITEMS = 100;
-export const MAX_TOTAL_BYTES = 2 * 1024 ** 3;
+/** Whichever is reached first: 500 items or 1 GB in total. */
+export const MAX_ITEMS = 500;
+export const MAX_TOTAL_BYTES = 1024 ** 3;
+export const TOTAL_LIMIT_LABEL = '1 GB';
 export const MAX_VIDEO_SECONDS = 10 * 60;
 
 const IMAGE_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'avif', 'gif', 'bmp']);
@@ -98,7 +100,7 @@ export function planSelection<F extends Pick<File, 'name' | 'type' | 'size' | 'l
   return { accepted, rejected };
 }
 
-/** One short message per reason, e.g. "12 files skipped: the limit is 100 items." */
+/** One short message per reason, e.g. "12 files skipped: the limit is 500 items." */
 export function describeRejections(rejected: readonly Rejection[]): string[] {
   const byReason = new Map<RejectReason, number>();
   for (const r of rejected) byReason.set(r.reason, (byReason.get(r.reason) ?? 0) + 1);
@@ -110,7 +112,7 @@ export function describeRejections(rejected: readonly Rejection[]): string[] {
         messages.push(`${n(count)} skipped: the limit is ${MAX_ITEMS} items.`);
         break;
       case 'too-large':
-        messages.push(`${n(count)} skipped: the limit is 2 GB in total.`);
+        messages.push(`${n(count)} skipped: the limit is ${TOTAL_LIMIT_LABEL} in total.`);
         break;
       case 'duplicate':
         messages.push(`${n(count)} already added.`);

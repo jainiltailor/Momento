@@ -1,3 +1,5 @@
+import { sceneStats, type SceneStats } from './scene.ts';
+
 /**
  * Pure image metrics on RGBA pixel data. No DOM, so they run in a worker or
  * in tests.
@@ -25,6 +27,8 @@ export interface ImageMetrics {
   colorfulness: number;
   /** 64-bit difference hash as 16 hex characters. */
   hash: string;
+  /** Colour cues for captions (sky, greenery, sunset, night). */
+  scene: SceneStats;
 }
 
 export function toGray({ data, width, height }: Pixels): Float32Array {
@@ -167,6 +171,7 @@ export function measure(pixels: Pixels): ImageMetrics {
     ...exposureStats(gray),
     colorfulness: colorfulness(pixels),
     hash: differenceHash(gray, pixels.width, pixels.height),
+    scene: sceneStats(pixels),
   };
 }
 
