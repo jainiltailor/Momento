@@ -1,0 +1,54 @@
+.analysis-status {
+  margin: 0 0 0.75rem;
+}
+
+.analysis-progress {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.analysis-summary,
+.analysis-hint {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+.analysis-hint code {
+  font-size: 0.85em;
+  background: var(--surface-2);
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+}
+
+.tile-badges {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  right: 38px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.tile-chip {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.08rem 0.4rem;
+  border-radius: 6px;
+  color: #fff;
+  background: rgb(0 0 0 / 55%);
+}
+
+.tile-chip.is-warn {
+  background: color-mix(in srgb, var(--warn) 85%, black);
+}
+
+.tile-chip.is-good {
+  background: color-mix(in srgb, var(--good) 85%, black);
+}
+
+.tile-chip.is-info {
+  background: rgb(60 70 120 / 85%);
+}

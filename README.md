@@ -30,6 +30,14 @@ URL on a phone on the same Wi-Fi. The certificate is self-signed, so accept the
 browser warning once. HTTPS is needed because phones only allow video encoding,
 the share sheet and workers on secure pages.
 
+## Face detection model
+
+`npm ci` runs `scripts/setup-models.mjs`, which copies the MediaPipe runtime
+into `public/mediapipe/` and downloads the face model (about 230 KB) into
+`public/models/`. Both folders are git-ignored. If the download fails (for
+example offline), the app works without face detection; retry with
+`npm run setup:models`.
+
 ## Scripts
 
 | Command             | What it does                          |
@@ -49,7 +57,8 @@ the share sheet and workers on secure pages.
 src/
   app/              App shell, screens, Start over
   components/       Shared UI components
-  features/media/   Picking files and folders, limits, metadata, thumbnails
+  features/media/     Picking files and folders, limits, metadata, thumbnails
+  features/analysis/  Quality scores, near-duplicates, faces, video moments, device check
   lib/              Small shared helpers (canvas, formatting, ids)
   test/             Test setup
   styles.css        Design tokens and base styles

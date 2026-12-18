@@ -1,0 +1,11 @@
+feat(m2): media analysis: quality, near-duplicates, faces, video moments
+
+- Sharpness (tile-based Laplacian variance), exposure and colourfulness per
+  photo, measured in a Web Worker on a 512 px copy
+- Overall quality score, with Blurry / Dark / Bright flags
+- Near-duplicate grouping with a difference hash (looser for burst shots);
+  the best photo of each group is kept
+- Face detection with MediaPipe (model downloaded by postinstall, optional)
+- Best moments per video from motion, sharpness, faces and audio loudness
+- Device capability check (WebCodecs encode support per size, cores, memory)
+  giving the highest video tier this device can render

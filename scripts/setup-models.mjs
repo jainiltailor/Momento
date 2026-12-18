@@ -1,0 +1,63 @@
+// Copies the MediaPipe runtime into public/ and downloads the face detection
+// model. Runs after `npm ci` / `npm install` (postinstall). It never fails the
+// install: without the model, the app simply works without face detection.
+//
+//   node scripts/setup-models.mjs           copy runtime + download model if missing
+//   node scripts/setup-models.mjs --force   download the model again
+
+import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const force = process.argv.includes('--force');
+
+const WASM_SRC = join(root, 'node_modules/@mediapipe/tasks-vision/wasm');
+const WASM_DST = join(root, 'public/mediapipe/wasm');
+const WASM_FILES = ['vision_wasm_internal.js', 'vision_wasm_internal.wasm'];
+
+const MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+const MODEL_DST = join(root, 'public/models/blaze_face_short_range.tflite');
+
+const exists = async (path) => {
+  try {
+    return (await stat(path)).size > 0;
+  } catch {
+    return false;
+  }
+};
+
+async function copyRuntime() {
+  await mkdir(WASM_DST, { recursive: true });
+  for (const file of WASM_FILES) await copyFile(join(WASM_SRC, file), join(WASM_DST, file));
+  console.log('[setup-models] MediaPipe runtime copied to public/mediapipe/wasm');
+}
+
+async function downloadModel() {
+  if (!force && (await exists(MODEL_DST))) {
+    console.log('[setup-models] Face model already present');
+    return;
+  }
+  const res = await fetch(MODEL_URL);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length < 100_000) throw new Error(`unexpected size ${bytes.length}`);
+  await mkdir(dirname(MODEL_DST), { recursive: true });
+  await writeFile(MODEL_DST, bytes);
+  console.log(`[setup-models] Face model downloaded (${(bytes.length / 1024).toFixed(0)} KB)`);
+}
+
+try {
+  await copyRuntime();
+} catch (err) {
+  console.warn(`[setup-models] Could not copy the MediaPipe runtime: ${err.message}`);
+}
+try {
+  await downloadModel();
+} catch (err) {
+  console.warn(
+    `[setup-models] Could not download the face model (${err.message}). ` +
+      'The app still works, without face detection. Retry: npm run setup:models',
+  );
+}

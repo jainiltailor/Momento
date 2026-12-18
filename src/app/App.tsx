@@ -1,4 +1,7 @@
+import { useEffect } from 'react';
 import { Header } from '../components/Header.tsx';
+import { AnalysisBadges, AnalysisStatus } from '../features/analysis/AnalysisStatus.tsx';
+import { startAnalysisSync } from '../features/analysis/store.ts';
 import { LibraryScreen } from '../features/media/LibraryScreen.tsx';
 import { useMedia } from '../features/media/store.ts';
 import { HomeScreen } from './HomeScreen.tsx';
@@ -9,6 +12,8 @@ export function App() {
   const screen = useScreen((s) => s.screen);
   const go = useScreen((s) => s.go);
   const hasMedia = useMedia((s) => s.items.length > 0);
+
+  useEffect(() => startAnalysisSync(), []);
 
   const confirmStartOver = () => {
     if (
@@ -34,7 +39,12 @@ export function App() {
         }
       />
       {screen === 'home' && <HomeScreen onStart={() => go('library')} />}
-      {screen === 'library' && <LibraryScreen />}
+      {screen === 'library' && (
+        <LibraryScreen
+          status={<AnalysisStatus />}
+          renderBadges={(item) => <AnalysisBadges item={item} />}
+        />
+      )}
       <footer className="app-footer">
         <p>Momento runs entirely in your browser. No uploads, no storage, no tracking.</p>
       </footer>
