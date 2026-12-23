@@ -15,10 +15,12 @@ import { Wizard } from '../wizard/Wizard.tsx';
 import { decodeAudio, mixAudio } from './audio.ts';
 import { canUseWebCodecs, encodeStory, renderCover, type EncodeProgress } from './encode.ts';
 import { GridPreview } from '../output/GridPreview.tsx';
+import type { TitleStyle } from './plan.ts';
 import { STORY_QUESTIONS } from './questions.ts';
 import { StoryPreview } from './StoryPreview.tsx';
 import {
   currentStoryAnswers,
+  itemOrder,
   generateStories,
   storyQuality,
   useStory,
@@ -358,7 +360,7 @@ const MOODS: Array<[LookMood, string]> = [
 ];
 
 function StoryEdit({ variant }: { variant: StoryVariantState }) {
-  const { edit, describeChange, undo, resetVariant, feedback } = useStory();
+  const { edit, describeChange, undo, resetVariant, feedback, setOptions } = useStory();
   const [request, setRequest] = useState('');
   const o = variant.options;
   const run = (op: Parameters<typeof edit>[1][number]) => edit(variant.id, [op]);
@@ -463,6 +465,19 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
           </select>
         </label>
         <label className="edit-field">
+          <span>Title style</span>
+          <select
+            value={variant.plan.title?.style ?? 'pop'}
+            onChange={(e) => setOptions(variant.id, { titleStyle: e.target.value as TitleStyle })}
+          >
+            {TITLE_STYLES.map(([v, label]) => (
+              <option key={v} value={v}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="edit-field">
           <span>Look</span>
           <select
             value={o.mood}
@@ -499,8 +514,77 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
           </div>
         </div>
       </div>
+      <VideoTrims variant={variant} onTrim={(trims) => setOptions(variant.id, { trims })} />
       <p className="muted edit-privacy">Changes are kept only while this page is open.</p>
     </section>
+  );
+}
+
+const TITLE_STYLES: Array<[TitleStyle, string]> = [
+  ['pop', 'Words pop in'],
+  ['typewriter', 'Typewriter'],
+  ['slide', 'Slide up'],
+  ['boxed', 'Sticker boxes'],
+  ['clean', 'Clean and small'],
+];
+
+const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+/** Choose where each video in the story starts. */
+function VideoTrims({
+  variant,
+  onTrim,
+}: {
+  variant: StoryVariantState;
+  onTrim: (trims: Record<string, number>) => void;
+}) {
+  const items = useMedia((s) => s.items);
+  const used = itemOrder(variant.plan)
+    .map((id) => items.find((i) => i.id === id))
+    .filter(
+      (i): i is NonNullable<typeof i> => !!i && i.kind === 'video' && (i.duration ?? 0) > 1.5,
+    );
+  const [draft, setDraft] = useState<Record<string, number>>({});
+  if (used.length === 0) return null;
+  const startOf = (id: string) =>
+    draft[id] ??
+    variant.options.trims?.[id] ??
+    variant.plan.shots.flatMap((s) => s.items).find((x) => x.id === id)?.srcIn ??
+    0;
+  return (
+    <div className="video-trims">
+      <h4>Video start points</h4>
+      <p className="muted">Drag to choose where each clip starts. Release to apply.</p>
+      {used.map((v, k) => {
+        const max = Math.max(0, (v.duration ?? 0) - 1);
+        const at = Math.min(max, startOf(v.id));
+        return (
+          <label key={v.id} className="trim-row">
+            <span>
+              Video {k + 1} · starts at {mmss(at)} of {mmss(v.duration ?? 0)}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={max}
+              step={0.1}
+              value={at}
+              onChange={(e) => setDraft((d) => ({ ...d, [v.id]: Number(e.target.value) }))}
+              onPointerUp={() => {
+                if (draft[v.id] === undefined) return;
+                onTrim({ ...variant.options.trims, [v.id]: draft[v.id]! });
+                setDraft({});
+              }}
+              onKeyUp={() => {
+                if (draft[v.id] === undefined) return;
+                onTrim({ ...variant.options.trims, [v.id]: draft[v.id]! });
+                setDraft({});
+              }}
+            />
+          </label>
+        );
+      })}
+    </div>
   );
 }
 

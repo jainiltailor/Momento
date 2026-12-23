@@ -5,7 +5,7 @@ import { useMedia } from '../media/store.ts';
 import type { FrameSource } from './frame.ts';
 import { gradeForStory } from './grade.ts';
 import type { Shot, ShotItem, StoryPlan } from './plan.ts';
-import { itemsInPlan } from './frame.ts';
+import { itemsInPlan, videoTime } from './frame.ts';
 
 const FPS = 30;
 
@@ -90,7 +90,7 @@ export class RenderSources {
       if (!it) {
         const frames = Math.ceil((shot.end - shot.start) * FPS) + 2;
         const times = Array.from({ length: frames }, (_, i) =>
-          Math.min(v.duration - 0.04, item.srcIn + i / FPS),
+          Math.min(v.duration - 0.04, videoTime(shot, item, i / FPS)),
         );
         it = { gen: v.sink.canvasesAtTimestamps(times), last: null, pos: -1 };
         this.iterators.set(key, it);

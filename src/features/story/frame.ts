@@ -10,7 +10,7 @@
 import { createCanvas, type AnyCanvas, type AnyContext2D } from '../../lib/canvas.ts';
 import { faceAwareCrop } from '../../lib/render/crop.ts';
 import { fontCss } from '../../lib/render/fonts.ts';
-import type { LookMood } from '../../lib/render/recipe.ts';
+import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import type { FaceBox } from '../analysis/faces.ts';
 import { TRANSITION_TIME, type Shot, type ShotItem, type StoryPlan } from './plan.ts';
 
@@ -54,6 +54,22 @@ type Rect = { x: number; y: number; w: number; h: number };
  * margins: 14% top, 35% bottom, 6% each side.
  */
 export const SAFE_ZONE = { top: 0.14, bottom: 0.35, side: 0.06 } as const;
+
+/** Where a video is, seconds, `local` seconds into its shot, following the shot's speed ramp. */
+export function videoTime(shot: Shot, item: ShotItem, local: number): number {
+  const r = shot.ramp;
+  if (!r) return item.srcIn + local;
+  const len = Math.max(0.001, shot.end - shot.start);
+  return item.srcIn + r.from * local + ((r.to - r.from) * local * local) / (2 * len);
+}
+
+/** Playback speed at `local` seconds into a shot. */
+export function rateAt(shot: Shot, local: number): number {
+  const r = shot.ramp;
+  if (!r) return 1;
+  const len = Math.max(0.001, shot.end - shot.start);
+  return r.from + (r.to - r.from) * clamp01(local / len);
+}
 
 /** A good moment for the cover: the title fully shown, else just after the opening fade. */
 export function coverTime(plan: StoryPlan): number {
@@ -226,6 +242,112 @@ function drawStack(
   });
 }
 
+const CARD_COLOURS = ['#1d2a5c', '#5c1d3f', '#1d5c4b', '#5c3d1d', '#3b1d5c'];
+
+/** A chapter or closing card: big words over a blurred photo (or a deep colour). */
+function drawCard(
+  ctx: AnyContext2D,
+  shot: Shot,
+  t: number,
+  W: number,
+  H: number,
+  sourceAt: SourceAt,
+  font: FontId,
+) {
+  const local = t - shot.start;
+  const item = shot.items[0];
+  const src = item ? sourceAt(item, shot, local) : null;
+  if (src) drawBlurred(ctx, src, { x: 0, y: 0, w: W, h: H }, 0.5);
+  else {
+    ctx.fillStyle = CARD_COLOURS[Math.floor(shot.start * 7) % CARD_COLOURS.length]!;
+    ctx.fillRect(0, 0, W, H);
+  }
+  const c = shot.card;
+  if (!c) return;
+  const p = clamp01(local / 0.32);
+  const s = 1.25 - 0.25 * easeOutBack(p);
+  ctx.save();
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = W * 0.02;
+  let size = W * 0.13;
+  ctx.font = fontCss(font, size);
+  while (ctx.measureText(c.title).width > W * 0.84 && size > W * 0.05) {
+    size *= 0.92;
+    ctx.font = fontCss(font, size);
+  }
+  const y = H * 0.44;
+  ctx.globalAlpha = clamp01(p * 2);
+  ctx.translate(W / 2, y);
+  ctx.scale(s, s);
+  ctx.fillText(c.title, 0, 0);
+  ctx.restore();
+  if (c.subtitle) {
+    const q = easeOut(clamp01((local - 0.2) / 0.35));
+    ctx.save();
+    ctx.globalAlpha = q;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.textAlign = 'center';
+    ctx.font = fontCss('sans', W * 0.045);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(W * 0.004)}px`;
+    ctx.fillText(c.subtitle.toUpperCase(), W / 2, y + W * 0.1 + (1 - q) * H * 0.015);
+    ctx.restore();
+  }
+}
+
+/** One big word on the beat (glitch and hype). */
+function drawWord(ctx: AnyContext2D, shot: Shot, t: number, W: number, H: number, font: FontId) {
+  if (!shot.word) return;
+  const local = t - shot.start;
+  const p = clamp01(local / 0.14);
+  const out = clamp01((shot.end - t) / 0.08);
+  ctx.save();
+  ctx.globalAlpha = Math.min(p * 1.5, out);
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = W * 0.03;
+  let size = W * 0.2;
+  ctx.font = fontCss(font, size);
+  while (ctx.measureText(shot.word).width > W * 0.84 && size > W * 0.06) {
+    size *= 0.9;
+    ctx.font = fontCss(font, size);
+  }
+  const s = 1.6 - 0.6 * easeOut(p);
+  ctx.translate(W / 2, H * 0.42);
+  ctx.scale(s, s);
+  ctx.fillText(shot.word, 0, size * 0.35);
+  ctx.restore();
+}
+
+/** A label at the top for a run of shots, e.g. "THEN" / "NOW"; it fades in where the run starts. */
+function drawLabel(
+  ctx: AnyContext2D,
+  shot: Shot,
+  prev: Shot | undefined,
+  t: number,
+  W: number,
+  H: number,
+) {
+  if (!shot.label) return;
+  const local = t - shot.start;
+  const a = prev?.label === shot.label ? 1 : easeOut(clamp01(local / 0.3));
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  const px = W * 0.085;
+  ctx.font = fontCss('serif', px);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(px * 0.2)}px`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff';
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = W * 0.025;
+  ctx.fillText(shot.label, W / 2, H * (SAFE_ZONE.top + 0.075));
+  ctx.restore();
+}
+
 function drawShot(
   ctx: AnyContext2D,
   shot: Shot,
@@ -234,10 +356,15 @@ function drawShot(
   H: number,
   sourceAt: SourceAt,
   extraScale = 1,
+  font: FontId = 'bold',
 ) {
   const local = t - shot.start;
   if (shot.layout === 'stack') {
     drawStack(ctx, shot, t, W, H, sourceAt);
+    return;
+  }
+  if (shot.layout === 'card') {
+    drawCard(ctx, shot, t, W, H, sourceAt, font);
     return;
   }
   const len = Math.max(0.001, shot.end - shot.start);
@@ -318,8 +445,19 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
     0.22,
     Math.max(0.12, (title.end - title.start - 1) / Math.max(1, words.length)),
   );
+  const style = title.style ?? 'pop';
   const appear = words.map((_, k) => beats[k] ?? title.start + 0.15 + k * step);
-  const lastIn = (appear.at(-1) ?? title.start) + 0.25;
+  const chars = title.text.length;
+  const typeStep = Math.min(
+    0.07,
+    Math.max(0.03, (title.end - title.start - 1.2) / Math.max(1, chars)),
+  );
+  const lastIn =
+    style === 'pop'
+      ? (appear.at(-1) ?? title.start) + 0.25
+      : style === 'typewriter'
+        ? title.start + 0.2 + chars * typeStep
+        : title.start + 0.5;
 
   // The title sits in the lower part of the safe zone, above Instagram's caption area.
   const y = H * 0.56;
@@ -336,7 +474,7 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
   ctx.textBaseline = 'alphabetic';
   ctx.shadowColor = 'rgba(0,0,0,0.35)';
   ctx.shadowBlur = W * 0.02;
-  const px = W * 0.1 * (title.font === 'script' ? 1.25 : 1);
+  const px = W * (style === 'clean' ? 0.066 : 0.1) * (title.font === 'script' ? 1.25 : 1);
   let size = px;
   ctx.font = fontCss(title.font, size);
   const space = () => ctx.measureText(' ').width;
@@ -346,22 +484,74 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
     size *= 0.92;
     ctx.font = fontCss(title.font, size);
   }
-  let x = (W - width()) / 2;
+  const fullW = width();
+  const since = t - title.start;
   ctx.textAlign = 'left';
-  words.forEach((word, k) => {
-    const w = ctx.measureText(word).width;
-    const p = clamp01((t - appear[k]!) / 0.28);
-    if (p > 0) {
-      const s = 1.45 - 0.45 * easeOutBack(p);
-      ctx.save();
-      ctx.globalAlpha = clamp01(p * 2) * fadeOut;
-      ctx.translate(x + w / 2, y - size * 0.35);
-      ctx.scale(s, s);
-      ctx.fillText(word, -w / 2, size * 0.35);
-      ctx.restore();
+  if (style === 'pop') {
+    let x = (W - fullW) / 2;
+    words.forEach((word, k) => {
+      const w = ctx.measureText(word).width;
+      const p = clamp01((t - appear[k]!) / 0.28);
+      if (p > 0) {
+        const s = 1.45 - 0.45 * easeOutBack(p);
+        ctx.save();
+        ctx.globalAlpha = clamp01(p * 2) * fadeOut;
+        ctx.translate(x + w / 2, y - size * 0.35);
+        ctx.scale(s, s);
+        ctx.fillText(word, -w / 2, size * 0.35);
+        ctx.restore();
+      }
+      x += w + space();
+    });
+  } else if (style === 'typewriter') {
+    // Letters appear one at a time with a blinking cursor.
+    const shown = Math.max(0, Math.min(chars, Math.floor((since - 0.2) / typeStep)));
+    const text = title.text.slice(0, shown);
+    const x = (W - fullW) / 2;
+    ctx.globalAlpha = fadeOut;
+    ctx.fillText(text, x, y);
+    if (Math.floor(since * 2.5) % 2 === 0 || shown < chars) {
+      const cx = x + ctx.measureText(text).width + size * 0.06;
+      ctx.fillRect(cx, y - size * 0.78, size * 0.07, size * 0.92);
     }
-    x += w + space();
-  });
+  } else if (style === 'slide') {
+    // The whole title rises out of a mask.
+    const p = easeOut(clamp01((since - 0.1) / 0.5));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, y - size * 1.05, W, size * 1.35);
+    ctx.clip();
+    ctx.globalAlpha = fadeOut;
+    ctx.fillText(title.text, (W - fullW) / 2, y + (1 - p) * size * 1.2);
+    ctx.restore();
+  } else if (style === 'boxed') {
+    // Sticker-like boxes, one per word, popping in together with a slight tilt.
+    const p = clamp01((since - 0.1) / 0.3);
+    const s = 1.3 - 0.3 * easeOutBack(p);
+    ctx.save();
+    ctx.globalAlpha = clamp01(p * 2) * fadeOut;
+    ctx.translate(W / 2, y - size * 0.35);
+    ctx.rotate(-0.035);
+    ctx.scale(s, s);
+    let x = -fullW / 2;
+    ctx.shadowColor = 'transparent';
+    words.forEach((word, k) => {
+      const w = ctx.measureText(word).width;
+      ctx.fillStyle = k % 2 ? '#ffe45c' : '#fff';
+      ctx.fillRect(x - size * 0.12, -size * 0.62, w + size * 0.24, size * 1.12);
+      ctx.fillStyle = '#111';
+      ctx.fillText(word, x, size * 0.3);
+      x += w + space();
+    });
+    ctx.restore();
+  } else {
+    // Clean: small, spaced, left-aligned at the safe margin, fading in.
+    const p = easeOut(clamp01((since - 0.1) / 0.6));
+    ctx.globalAlpha = p * fadeOut;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(size * 0.04)}px`;
+    ctx.fillText(title.text, W * (SAFE_ZONE.side + 0.02), y + (1 - p) * H * 0.01);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  }
   if (title.subtitle) {
     const p = easeOut(clamp01((t - lastIn) / 0.4));
     if (p > 0) {
@@ -369,10 +559,12 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
       ctx.font = fontCss(sub, W * 0.042);
       if ('letterSpacing' in ctx && sub === 'sans')
         ctx.letterSpacing = `${Math.round(W * 0.006)}px`;
-      ctx.textAlign = 'center';
+      const left = style === 'clean';
+      ctx.textAlign = left ? 'left' : 'center';
       ctx.globalAlpha = p * fadeOut;
       const label = sub === 'sans' ? title.subtitle.toUpperCase() : title.subtitle;
-      ctx.fillText(label, W / 2, y + W * 0.075 + (1 - p) * H * 0.02);
+      const sx = left ? W * (SAFE_ZONE.side + 0.02) : W / 2;
+      ctx.fillText(label, sx, y + W * (left ? 0.06 : 0.075) + (1 - p) * H * 0.02);
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     }
   }
@@ -479,7 +671,8 @@ export function drawFrame(
   const q = ease(raw);
   const prev = plan.shots[index - 1];
   const active = raw < 1;
-  const draw = (s: Shot, scale = 1) => drawShot(ctx, s, t, W, H, sourceAt, scale);
+  const font = plan.title?.font ?? 'bold';
+  const draw = (s: Shot, scale = 1) => drawShot(ctx, s, t, W, H, sourceAt, scale, font);
 
   if (!active) {
     draw(shot);
@@ -537,6 +730,20 @@ export function drawFrame(
       case 'zoom':
         draw(shot, 1 + 0.22 * (1 - q));
         break;
+      case 'wipe': {
+        // A hard edge sweeps from left to right.
+        if (prev) draw(prev);
+        const x = W * q;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, x, H);
+        ctx.clip();
+        draw(shot);
+        ctx.restore();
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(x - W * 0.004, 0, W * 0.008, H);
+        break;
+      }
       case 'dip': {
         if (raw < 0.5) {
           if (prev) draw(prev);
@@ -573,6 +780,8 @@ export function drawFrame(
     }
   }
   drawCaption(ctx, shot, t, W, H);
+  drawLabel(ctx, shot, prev, t, W, H);
+  drawWord(ctx, shot, t, W, H, font);
   drawTitle(ctx, plan, t, W, H);
   // Fade to black over the last 0.6 s.
   const tail = plan.duration - t;
@@ -592,7 +801,7 @@ export function itemsInPlan(
     for (const item of shot.items) {
       const entry = out.get(item.id) ?? { kind: item.kind, ranges: [] };
       if (item.kind === 'video')
-        entry.ranges.push([item.srcIn, item.srcIn + (shot.end - shot.start)]);
+        entry.ranges.push([item.srcIn, videoTime(shot, item, shot.end - shot.start)]);
       out.set(item.id, entry);
     }
   }

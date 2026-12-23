@@ -2,7 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { decodeScaled } from '../analysis/decode.ts';
 import { useAnalysis } from '../analysis/store.ts';
 import { useMedia } from '../media/store.ts';
-import { coverTime, drawFrame, itemsInPlan, SAFE_ZONE, type FrameSource } from './frame.ts';
+import {
+  coverTime,
+  drawFrame,
+  itemsInPlan,
+  rateAt,
+  SAFE_ZONE,
+  videoTime,
+  type FrameSource,
+} from './frame.ts';
+import type { Shot, ShotItem } from './plan.ts';
 import { gradeForStory } from './grade.ts';
 import type { StoryPlan } from './plan.ts';
 
@@ -96,15 +105,14 @@ export function StoryPreview({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx || !ready) return;
     const audio = audioRef.current;
-    const sourceAt = (
-      item: { id: string; kind: string; srcIn: number },
-      _shot: unknown,
-      local: number,
-    ): FrameSource | null => {
+    const sourceAt = (item: ShotItem, shot: Shot, local: number): FrameSource | null => {
       if (item.kind === 'image') return photos.current.get(item.id) ?? null;
       const v = videos.current.get(item.id);
       if (!v || v.readyState < 2) return null;
-      const want = item.srcIn + local;
+      const want = videoTime(shot, item, local);
+      // Slow motion: play at the ramp's speed so the preview matches the video.
+      const rate = Math.min(4, Math.max(0.25, rateAt(shot, local)));
+      if (Math.abs(v.playbackRate - rate) > 0.05) v.playbackRate = rate;
       if (!playing || Math.abs(v.currentTime - want) > 0.3)
         v.currentTime = Math.min(want, (v.duration || want) - 0.05);
       if (playing && v.paused) void v.play().catch(() => undefined);

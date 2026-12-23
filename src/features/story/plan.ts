@@ -6,6 +6,7 @@
 import type { Vibe } from '../context/context.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import type { SectionKind } from '../music/structure.ts';
+import { applyTemplate } from './templates.ts';
 
 export type StoryVariant = 'beat' | 'cinematic' | 'montage';
 export type Transition =
@@ -25,9 +26,18 @@ export type Transition =
   /** A warm light leak sweeps across while the shots cross-fade. */
   | 'lightleak'
   /** Dip to black and back. */
-  | 'dip';
+  | 'dip'
+  /** A hard edge sweeps across, revealing the next shot (then and now). */
+  | 'wipe';
 /** single, split screens, a grid, three vertical strips, or a "photo dump" stack of polaroids. */
-export type ShotLayout = 'single' | 'split2' | 'split3' | 'grid4' | 'stack';
+export type ShotLayout = 'single' | 'split2' | 'split3' | 'grid4' | 'stack' | 'card';
+
+/** Named reel formats. 'auto' is the three styles from the vibe. */
+export type TemplateId =
+  'auto' | 'photodump' | 'wrapped' | 'slowmo' | 'hype' | 'minimal' | 'thenandnow';
+
+/** How the opening title animates. */
+export type TitleStyle = 'pop' | 'typewriter' | 'slide' | 'boxed' | 'clean';
 
 /** Seconds each transition takes. Shots shorter than about 1.4x this get a cut instead. */
 export const TRANSITION_TIME: Record<Transition, number> = {
@@ -42,6 +52,7 @@ export const TRANSITION_TIME: Record<Transition, number> = {
   shutter: 0.3,
   lightleak: 0.8,
   dip: 0.5,
+  wipe: 0.45,
 };
 
 export interface StoryMoment {
@@ -97,6 +108,12 @@ export interface StoryOptions {
   firstId?: string;
   /** Edits: leave these items out. */
   exclude: string[];
+  /** The reel format; 'auto' when not given. */
+  template?: TemplateId;
+  /** Opening title animation; the template's own when not given. */
+  titleStyle?: TitleStyle;
+  /** Edits: where each video starts, seconds, by item id. */
+  trims?: Record<string, number>;
 }
 
 export interface ShotItem {
@@ -131,6 +148,14 @@ export interface Shot {
   shake?: boolean;
   /** The part of the song this shot is in. */
   section?: SectionKind;
+  /** layout 'card': a title card drawn over a blurred copy of items[0], if any. */
+  card?: { title: string; subtitle?: string };
+  /** One big word shown on this shot (glitch and hype). */
+  word?: string;
+  /** A small label in the corner, e.g. "THEN" / "NOW". */
+  label?: string;
+  /** Video speed across the shot, from start to end (1 = normal, 0.35 = slow motion). */
+  ramp?: { from: number; to: number };
 }
 
 export interface StoryPlan {
@@ -144,6 +169,7 @@ export interface StoryPlan {
     font: FontId;
     /** Beats while the title shows: its words pop in on them. */
     beats?: number[];
+    style?: TitleStyle;
   };
   mood: LookMood;
 }
@@ -172,6 +198,77 @@ const VIBE_FACTOR: Record<Vibe, number> = { energetic: 0.5, cinematic: 1, emotio
 const STEADY: Record<StoryVariant, number> = { beat: 2, cinematic: 3.5, montage: 2.5 };
 const MIN_SHOT = 0.35;
 const MAX_SHOT = 6;
+
+/** How each reel format changes the edit. The format-specific structure lives in templates.ts. */
+export interface TemplateRule {
+  /** Multiplies beats per cut (>1 slower). */
+  pace?: number;
+  /** At least this many beats per cut. */
+  minBeats?: number;
+  /** Longest shot, seconds. */
+  maxShot?: number;
+  palette?: Record<Level, Transition[]>;
+  /** Beat pulses and shake. */
+  effects?: boolean;
+  /** Every n-th long-enough shot is a stack of polaroids. */
+  stackEvery?: number;
+  /** Show photos whole on a blurred copy of themselves. */
+  frameAll?: boolean;
+  /** Slow-motion speed ramps on videos. */
+  ramps?: boolean;
+  /** Favour videos over photos. */
+  videos?: boolean;
+  titleStyle: TitleStyle;
+}
+
+const HYPE: Record<Level, Transition[]> = {
+  calm: ['glitch', 'zoomblur', 'flash', 'whip'],
+  mid: ['glitch', 'cut', 'shutter', 'zoomblur', 'flash', 'whip'],
+  peak: ['glitch', 'flash', 'cut', 'zoomblur', 'shutter', 'glitch', 'zoom'],
+};
+const DUMP: Record<Level, Transition[]> = {
+  calm: ['cut', 'flash', 'slide'],
+  mid: ['cut', 'flash', 'cut', 'slide', 'zoom'],
+  peak: ['cut', 'flash', 'cut', 'zoom', 'cut'],
+};
+const SOFTER: Record<Level, Transition[]> = {
+  calm: ['fade', 'lightleak', 'dip'],
+  mid: ['fade', 'lightleak', 'fade'],
+  peak: ['lightleak', 'fade', 'zoomblur'],
+};
+const CLEAN: Record<Level, Transition[]> = {
+  calm: ['fade', 'cut'],
+  mid: ['fade', 'cut'],
+  peak: ['cut', 'fade'],
+};
+
+export const TEMPLATE_RULES: Record<TemplateId, TemplateRule> = {
+  auto: { titleStyle: 'pop' },
+  photodump: { pace: 0.8, palette: DUMP, stackEvery: 3, titleStyle: 'boxed' },
+  wrapped: { pace: 1, titleStyle: 'slide' },
+  slowmo: {
+    pace: 1.8,
+    minBeats: 7,
+    maxShot: 8,
+    palette: SOFTER,
+    effects: false,
+    ramps: true,
+    videos: true,
+    titleStyle: 'clean',
+  },
+  hype: { pace: 0.7, palette: HYPE, titleStyle: 'pop' },
+  minimal: {
+    pace: 3,
+    minBeats: 8,
+    maxShot: 9,
+    palette: CLEAN,
+    effects: false,
+    frameAll: true,
+    titleStyle: 'clean',
+  },
+  thenandnow: { pace: 1.2, titleStyle: 'typewriter' },
+};
+const ruleOf = (o: { template?: TemplateId }) => TEMPLATE_RULES[o.template ?? 'auto'];
 
 const round = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -207,8 +304,10 @@ const LEVEL_PACE: Record<StoryVariant, Record<Level, number>> = {
 export function cutTimes(
   music: MusicClip | null,
   length: number,
-  o: Pick<StoryOptions, 'variant' | 'vibe' | 'speed'>,
+  o: Pick<StoryOptions, 'variant' | 'vibe' | 'speed' | 'template'>,
 ): number[] {
+  const rule = ruleOf(o);
+  const maxShot = rule.maxShot ?? MAX_SHOT;
   const factor = VIBE_FACTOR[o.vibe] / o.speed;
   const times = [0];
   if (music && music.hasClearBeat && music.beats.length >= 4) {
@@ -228,6 +327,7 @@ export function cutTimes(
       per *= LEVEL_PACE[o.variant][levelAt(music, t)];
       // Cinematic never cuts on every beat.
       if (o.variant === 'cinematic') per = Math.max(2, per);
+      per = Math.max(rule.minBeats ?? 0, per * (rule.pace ?? 1));
       let next = i + Math.max(1, Math.round(per));
       // A new part of the song always starts on a new shot.
       const edge = music.sections?.find(
@@ -243,18 +343,21 @@ export function cutTimes(
         next = Math.max(i + 1, k);
       }
       // Near the end, still cut if the last shot would run too long.
-      if (next >= beats.length && length - times.at(-1)! > MAX_SHOT && i < beats.length - 1) {
+      if (next >= beats.length && length - times.at(-1)! > maxShot && i < beats.length - 1) {
         next = beats.length - 1;
       }
       // Keep shots under the maximum even with very slow settings.
-      while (next > i + 1 && beats[next] !== undefined && beats[next]! - times.at(-1)! > MAX_SHOT)
+      while (next > i + 1 && beats[next] !== undefined && beats[next]! - times.at(-1)! > maxShot)
         next -= 1;
       i = next;
     }
   } else {
     const step = Math.min(
-      MAX_SHOT,
-      Math.max(1, (STEADY[o.variant] * Math.sqrt(VIBE_FACTOR[o.vibe])) / o.speed),
+      maxShot,
+      Math.max(
+        1,
+        (STEADY[o.variant] * Math.sqrt(VIBE_FACTOR[o.vibe]) * (rule.pace ?? 1)) / o.speed,
+      ),
     );
     for (let t = step; t < length - step * 0.5; t += step) times.push(round(t));
   }
@@ -268,10 +371,27 @@ interface Candidate extends ShotItem {
   score: number;
 }
 
-function candidates(media: readonly StoryMedia[], exclude: readonly string[]): Candidate[] {
+function candidates(
+  media: readonly StoryMedia[],
+  exclude: readonly string[],
+  o: Pick<StoryOptions, 'trims' | 'template'> = {},
+): Candidate[] {
   const out: Candidate[] = [];
+  const videoBoost = ruleOf(o).videos ? 1.6 : 1;
   for (const m of media) {
     if (exclude.includes(m.id)) continue;
+    const trim = o.trims?.[m.id];
+    if (m.kind === 'video' && trim !== undefined) {
+      // The user chose where this video starts.
+      out.push({
+        id: m.id,
+        kind: 'video',
+        srcIn: trim,
+        takenAt: m.takenAt + trim * 1000,
+        score: m.score * videoBoost,
+      });
+      continue;
+    }
     if (m.kind === 'image') {
       out.push({ id: m.id, kind: 'image', srcIn: 0, takenAt: m.takenAt, score: m.score });
     } else {
@@ -284,7 +404,7 @@ function candidates(media: readonly StoryMedia[], exclude: readonly string[]): C
           kind: 'video',
           srcIn: mo.start,
           takenAt: m.takenAt + mo.start * 1000,
-          score: m.score * (0.6 + 0.4 * mo.score),
+          score: m.score * (0.6 + 0.4 * mo.score) * videoBoost,
         });
       }
     }
@@ -298,9 +418,9 @@ const chrono = (a: Candidate, b: Candidate) => a.takenAt - b.takenAt || a.srcIn 
 export function pickSequence(
   media: readonly StoryMedia[],
   n: number,
-  o: Pick<StoryOptions, 'exclude' | 'firstId'>,
+  o: Pick<StoryOptions, 'exclude' | 'firstId' | 'trims' | 'template'>,
 ): Candidate[] {
-  const pool = candidates(media, o.exclude);
+  const pool = candidates(media, o.exclude, o);
   if (pool.length === 0 || n <= 0) return [];
   const ranked = [...pool].sort((a, b) => b.score - a.score);
   let seq: Candidate[];
@@ -393,12 +513,16 @@ export function transitionFor(
   let pick: Transition;
   if (index === 0) {
     pick = o.variant === 'cinematic' || o.vibe === 'emotional' ? 'lightleak' : 'fade';
+  } else if (opts.sectionStart && ruleOf(o).palette) {
+    // Formats with their own transitions mark a new part of the song in their own way.
+    pick = ruleOf(o).palette!.peak[0]!;
   } else if (opts.sectionStart === 'drop') {
     pick = o.vibe === 'emotional' ? 'lightleak' : 'flash';
   } else if (opts.sectionStart === 'chorus') {
     pick = o.vibe === 'emotional' ? 'fade' : 'zoomblur';
   } else {
-    const list = o.vibe === 'emotional' ? SOFT : PALETTE[o.variant][level];
+    const own = ruleOf(o).palette;
+    const list = own ? own[level] : o.vibe === 'emotional' ? SOFT : PALETTE[o.variant][level];
     const salt = o.variant === 'beat' ? 1 : o.variant === 'montage' ? 3 : 5;
     let k = (index * 5 + salt) % list.length;
     pick = list[k]!;
@@ -407,7 +531,7 @@ export function transitionFor(
       pick = list[k]!;
     }
     // Energetic edits land a downbeat with a punch rather than a plain cut.
-    if (opts.accent && o.vibe === 'energetic' && level !== 'calm' && pick === 'cut')
+    if (!own && opts.accent && o.vibe === 'energetic' && level !== 'calm' && pick === 'cut')
       pick = 'zoomblur';
   }
   // A transition must finish well inside its shot.
@@ -426,7 +550,7 @@ export function buildPlan(
   o: StoryOptions,
 ): StoryPlan {
   let cuts = cutTimes(music, o.length, o);
-  const usable = candidates(media, o.exclude);
+  const usable = candidates(media, o.exclude, o);
   if (o.fit && usable.length > 0 && usable.length < (cuts.length - 1) / 1.5) {
     // Few photos: end once each has been shown about once and a half.
     const shots = Math.max(3, Math.ceil(usable.length * 1.5));
@@ -466,7 +590,9 @@ export function buildPlan(
   const beats = music?.hasClearBeat ? music.beats : [];
   const hits = music?.hits ?? [];
   const aspectOf = new Map(media.map((m) => [m.id, m.aspect ?? 0.5625]));
-  const gentle = o.vibe === 'emotional';
+  const rule = ruleOf(o);
+  const gentle = o.vibe === 'emotional' || rule.effects === false;
+  let stackCount = 0;
   let lastDay = '';
   let peakCount = 0;
   let midCount = 0;
@@ -513,11 +639,24 @@ export function buildPlan(
         if (midCount % 3 === 0 && addPhotos(3)) layout = 'stack';
       }
     }
+    // Photo dump: polaroids land one after another on every few shots.
+    if (
+      rule.stackEvery &&
+      layout === 'single' &&
+      i > 0 &&
+      !sectionStart &&
+      len >= 0.9 &&
+      photos.length >= 3
+    ) {
+      stackCount += 1;
+      if (stackCount % rule.stackEvery === 0 && addPhotos(3)) layout = 'stack';
+    }
     if (layout === 'single') items.length = 1;
 
     // Landscape photos: the whole photo on a blurred copy of itself, now and then.
     let fit: Shot['fit'];
-    if (layout === 'single' && (aspectOf.get(item.id) ?? 0.5625) > 1.15) {
+    if (layout === 'single' && rule.frameAll) fit = 'frame';
+    else if (layout === 'single' && (aspectOf.get(item.id) ?? 0.5625) > 1.15) {
       landscapeCount += 1;
       const want =
         o.variant === 'cinematic'
@@ -538,6 +677,11 @@ export function buildPlan(
       !gentle &&
       (isHit || sectionStart === 'drop' || (accent && level === 'peak' && o.variant === 'beat'));
 
+    // Slow motion: videos play slowed, ramping down into big moments.
+    let ramp: Shot['ramp'];
+    if (rule.ramps && item.kind === 'video' && layout === 'single')
+      ramp = accent || isHit || sectionStart ? { from: 1, to: 0.3 } : { from: 0.5, to: 0.5 };
+
     const day = new Date(item.takenAt).toDateString();
     const caption = o.text === 'captions' && day !== lastDay ? shortDate(item.takenAt) : undefined;
     lastDay = day;
@@ -554,6 +698,7 @@ export function buildPlan(
       ...(pulses.length ? { pulses } : {}),
       ...(shake ? { shake } : {}),
       ...(section ? { section } : {}),
+      ...(ramp ? { ramp } : {}),
     });
   }
 
@@ -565,10 +710,11 @@ export function buildPlan(
           start: 0,
           end: round(Math.min(duration, Math.max(2.5, shots[0]!.end))),
           font: o.font,
+          style: o.titleStyle ?? rule.titleStyle,
           ...(beats.length ? { beats: beats.filter((b) => b < Math.max(2.5, shots[0]!.end)) } : {}),
         }
       : undefined;
-  return { duration, shots, title, mood: o.mood };
+  return applyTemplate({ duration, shots, title, mood: o.mood }, media, music, o);
 }
 
 /** The music clip for a plan, relative to the chosen start. */

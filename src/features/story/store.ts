@@ -20,7 +20,9 @@ import {
   type StoryOptions,
   type StoryPlan,
   type StoryVariant,
+  type TemplateId,
 } from './plan.ts';
+import { templateName, TEMPLATES } from './templates.ts';
 import { STORY_QUESTIONS, storyDefaults } from './questions.ts';
 
 export interface StoryVariantState {
@@ -54,6 +56,8 @@ interface StoryState {
   describeChange: (id: StoryVariant, text: string) => StoryFeedback;
   undo: (id: StoryVariant) => void;
   resetVariant: (id: StoryVariant) => void;
+  /** Change options directly (title style, video start points), with undo. */
+  setOptions: (id: StoryVariant, patch: Partial<StoryOptions>) => void;
   reset: () => void;
 }
 
@@ -119,14 +123,18 @@ function baseOptions(variant: StoryVariant): StoryOptions {
   const songLeft = m.analysis ? m.analysis.duration - m.start : m.length;
   const items = storyItems();
   const dates = dateRangeLabel(sortByDate(items).map((i) => i.takenAt));
+  const template = ((a.template as TemplateId | undefined) ?? 'auto') as TemplateId;
+  // A photo dump has a well-known title when the user gave none.
+  const fallback = template === 'photodump' ? 'photo dump' : dates;
   return {
     variant,
+    template,
     vibe,
     length: Math.max(5, Math.min(m.length, songLeft)),
     fit: a.length === 'fit',
     text: a.text as StoryOptions['text'],
-    title: hints.title || (a.text !== 'none' ? dates : ''),
-    subtitle: hints.title ? hints.subtitle || dates : '',
+    title: hints.title || (a.text !== 'none' ? fallback : ''),
+    subtitle: hints.title ? hints.subtitle || dates : template === 'photodump' ? dates : '',
     speed: 1,
     mood: MOOD_FOR_VIBE[vibe],
     font: FONT_FOR_VIBE[vibe],
@@ -217,6 +225,21 @@ export const useStory = create<StoryState>((set, get) => ({
     useUnsaved.getState().mark('story', true);
   },
 
+  setOptions(id, patch) {
+    const v = get().variants.find((x) => x.id === id);
+    if (!v) return;
+    const options = { ...v.options, ...patch };
+    set((s) => ({
+      variants: s.variants.map((x) =>
+        x.id === id
+          ? { ...x, options, plan: makePlan(options), history: [...x.history, x.options] }
+          : x,
+      ),
+      feedback: null,
+    }));
+    useUnsaved.getState().mark('story', true);
+  },
+
   describeChange(id, text) {
     const parsed = parseEdit(text);
     get().edit(id, parsed.ops);
@@ -261,13 +284,33 @@ export const useStory = create<StoryState>((set, get) => ({
 
 onStartOver(() => useStory.getState().reset());
 
+/** With a format chosen, the three options are three takes on it. */
+const TAKE_NAME: Record<StoryVariant, string> = {
+  beat: 'Punchy',
+  cinematic: 'Smooth',
+  montage: 'Mixed',
+};
+const TAKE_HINT: Record<StoryVariant, string> = {
+  beat: 'Cuts closest to the beat.',
+  cinematic: 'Longer shots and softer moves.',
+  montage: 'Follows the song, with splits and stacks.',
+};
+
 /** Make the three plans from the music and the answers. Plans are cheap; nothing is rendered yet. */
 export function generateStories() {
   const variants = (['beat', 'cinematic', 'montage'] as const).map((id) => {
     const options = baseOptions(id);
+    const t = options.template ?? 'auto';
+    const info =
+      t === 'auto'
+        ? VARIANT_INFO[id]
+        : {
+            name: `${templateName(t)} · ${TAKE_NAME[id]}`,
+            description: `${TEMPLATES.find((x) => x.id === t)!.hint}. ${TAKE_HINT[id]}`,
+          };
     return {
       id,
-      ...VARIANT_INFO[id],
+      ...info,
       options,
       original: options,
       plan: makePlan(options),

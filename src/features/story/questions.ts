@@ -1,7 +1,14 @@
 import type { ContextHints } from '../context/context.ts';
 import type { Answers, Question } from '../wizard/types.ts';
+import { TEMPLATES } from './templates.ts';
 
 export const STORY_QUESTIONS: Question[] = [
+  {
+    id: 'template',
+    title: 'Pick a format',
+    help: 'Formats people know from Reels. Auto makes three styles from your vibe.',
+    options: TEMPLATES.map((t) => ({ value: t.id, label: t.name, hint: t.hint })),
+  },
   {
     id: 'vibe',
     title: 'What vibe?',
@@ -42,6 +49,7 @@ export const STORY_QUESTIONS: Question[] = [
 
 export function storyDefaults(hints: ContextHints): Answers {
   return {
+    template: 'auto',
     vibe: hints.vibe,
     clipAudio: 'mute',
     text: hints.title ? 'title' : 'none',

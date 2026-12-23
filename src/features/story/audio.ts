@@ -52,7 +52,8 @@ export async function mixAudio({
   const clipLevel = music ? 0.45 : 1;
   for (const shot of plan.shots) {
     const item = shot.items[0];
-    if (!item || item.kind !== 'video') continue;
+    // Slowed videos would sound wrong, so only the music plays over them.
+    if (!item || item.kind !== 'video' || shot.ramp) continue;
     const buffer = clips.get(item.id);
     if (!buffer) continue;
     const dur = shot.end - shot.start;
