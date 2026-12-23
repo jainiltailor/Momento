@@ -7,6 +7,10 @@ import { sortByDate, useMedia } from '../media/store.ts';
 import { renderFull, type Variant } from '../output/outputStore.ts';
 import { chooseQuality } from '../output/quality.ts';
 import { GridPreview } from '../output/GridPreview.tsx';
+import { postCaption, themesFor } from './caption.ts';
+import './post.css';
+import { ReelPanel } from './ReelPanel.tsx';
+import { renderVideoSlide, videoOf } from './videoSlide.ts';
 import { VariantResults } from '../output/VariantResults.tsx';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
@@ -112,17 +116,26 @@ function PostDownload({ variant }: { variant: Variant }) {
     setProgress('Preparing full quality…');
     try {
       await ensureFonts();
-      const blobs = await renderFull(variant.pages, width, height, (d, t) =>
+      // Photo slides become JPEGs; video slides become short MP4s at the same size.
+      const isVideo = variant.pages.map((p) => videoOf(p));
+      const stills = variant.pages.filter((_, i) => !isVideo[i]);
+      const blobs = await renderFull(stills, width, height, (d, t) =>
         setProgress(`Rendering ${d} of ${t}…`),
       );
-      return blobs.map(
-        (blob, i) =>
-          new File(
-            [blob],
-            multi ? `${base}-${String(i + 1).padStart(2, '0')}.jpg` : `${base}.jpg`,
-            { type: 'image/jpeg' },
-          ),
-      );
+      const files: File[] = [];
+      let k = 0;
+      for (const [i, vid] of isVideo.entries()) {
+        const num = multi ? `-${String(i + 1).padStart(2, '0')}` : '';
+        if (vid) {
+          setProgress(`Making video slide ${i + 1}…`);
+          const blob = await renderVideoSlide(vid, width, height);
+          files.push(new File([blob], `${base}${num}.mp4`, { type: 'video/mp4' }));
+        } else {
+          files.push(new File([blobs[k]!], `${base}${num}.jpg`, { type: 'image/jpeg' }));
+          k += 1;
+        }
+      }
+      return files;
     } finally {
       setProgress(null);
     }
@@ -145,7 +158,8 @@ function PostDownload({ variant }: { variant: Variant }) {
     <section className="download-panel card">
       <h3>Download</h3>
       <p className="muted" style={{ margin: 0 }}>
-        {multi ? `${variant.pages.length} slides` : '1 image'}, {width}×{height} JPEG
+        {multi ? `${variant.pages.length} slides` : '1 image'}, {width}×{height}{' '}
+        {variant.pages.some((p) => videoOf(p)) ? 'JPEG and MP4' : 'JPEG'}
         {multi ? ' (ZIP)' : ''}.
       </p>
       {quality.notice && <p className="quality-notice">{quality.notice}</p>}
@@ -170,6 +184,54 @@ function PostDownload({ variant }: { variant: Variant }) {
         </p>
       )}
       <GridPreview src={firstSlide} aspect={width / height} />
+      <CaptionIdeas ids={[...new Set(ids)]} />
+      {multi && (
+        <ReelPanel
+          pages={variant.pages}
+          slideWidth={width}
+          slideHeight={height}
+          title={title || 'Momento'}
+        />
+      )}
     </section>
+  );
+}
+
+/** Caption and hashtags to copy, written from what the photos show. */
+function CaptionIdeas({ ids }: { ids: string[] }) {
+  const hints = useProject((s) => s.hints);
+  const [copied, setCopied] = useState<number | null>(null);
+  const idea = postCaption(themesFor(ids), hints, ids.length);
+  const tags = idea.hashtags.join(' ');
+  const copy = async (i: number, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(i);
+      setTimeout(() => setCopied(null), 1500);
+    } catch {
+      setCopied(null);
+    }
+  };
+  return (
+    <div className="caption-ideas">
+      <h4>Caption ideas</h4>
+      <ul>
+        {idea.options.map((c, i) => (
+          <li key={c}>
+            <p>
+              {c}
+              {tags && <span className="caption-tags"> {tags}</span>}
+            </p>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => void copy(i, tags ? `${c}\n\n${tags}` : c)}
+            >
+              {copied === i ? 'Copied' : 'Copy'}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

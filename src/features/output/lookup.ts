@@ -7,7 +7,17 @@ import { useMedia } from '../media/store.ts';
 export function makeLookup(cache: SourceCache): SourceLookup {
   return async (itemId, longSide) => {
     const item = useMedia.getState().items.find((i) => i.id === itemId);
-    if (!item || item.kind !== 'image') return null;
+    if (!item) return null;
+    // Videos show their thumbnail in previews; post downloads make an MP4 for them.
+    if (item.kind === 'video') {
+      if (!item.thumbUrl) return null;
+      try {
+        const bitmap = await createImageBitmap(await (await fetch(item.thumbUrl)).blob());
+        return { bitmap, faces: null };
+      } catch {
+        return null;
+      }
+    }
     const r = useAnalysis.getState().results[itemId];
     const faces = r?.kind === 'image' ? r.faces : null;
     return cache.get(item, longSide, faces);

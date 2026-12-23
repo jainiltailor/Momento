@@ -99,3 +99,82 @@ describe('post shapes and long carousels', () => {
     expect(postSizes('1.91:1')['1080p']).toEqual({ width: 1080, height: 565 });
   });
 });
+
+describe('bigger collages', () => {
+  const nine = Array.from({ length: 9 }, (_, i) => ({
+    id: `q${i}`,
+    orientation: 'portrait' as const,
+    takenAt: i,
+    score: 50 + i,
+  }));
+  it('lays out up to 9 photos with every cell on the page', () => {
+    for (const n of [7, 8, 9]) {
+      for (const ratio of ['3:4', '1.91:1'] as const) {
+        const recipes = buildPostRecipes(nine.slice(0, n), opts({ format: 'collage', ratio }));
+        expect(recipes).toHaveLength(3);
+        for (const r of recipes) {
+          const cells = r.pages[0]!.cells;
+          expect(cells).toHaveLength(n);
+          for (const c of cells) {
+            expect(c.x).toBeGreaterThanOrEqual(-0.05);
+            expect(c.x + c.w).toBeLessThanOrEqual(1.05);
+            expect(c.y).toBeGreaterThanOrEqual(-0.05);
+            expect(c.y + c.h).toBeLessThanOrEqual(1.05);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('seamless carousels', () => {
+  const pics = [
+    { id: 'wide', orientation: 'landscape' as const, takenAt: 1, score: 60, aspect: 3 },
+    ...Array.from({ length: 6 }, (_, i) => ({
+      id: `s${i}`,
+      orientation: (i % 2 ? 'portrait' : 'landscape') as PhotoInfo['orientation'],
+      takenAt: 2 + i,
+      score: 50 + i,
+    })),
+  ];
+  it('spreads the widest photo across slides so the halves line up', () => {
+    const [pan] = buildPostRecipes(pics, opts({ format: 'panorama', ratio: '3:4' }));
+    expect(pan!.pages).toHaveLength(4); // 3 / 0.75
+    pan!.pages.forEach((p, k) => {
+      expect(p.cells).toHaveLength(1);
+      expect(p.cells[0]!.itemId).toBe('wide');
+      expect(p.cells[0]!.x).toBeCloseTo(-k);
+      expect(p.cells[0]!.w).toBe(4);
+    });
+  });
+
+  it('lets prints straddle the slide edges, on the same strip', () => {
+    const [, strip, panels] = buildPostRecipes(pics, opts({ format: 'panorama' }));
+    const crossing = strip!.pages[0]!.cells.filter((c) => c.x + c.w > 1);
+    expect(crossing.length).toBeGreaterThan(0);
+    // The part on the next slide is the same cell, one slide to the left.
+    const next = strip!.pages[1]!.cells.find((c) => c.itemId === crossing[0]!.itemId)!;
+    expect(next.x).toBeCloseTo(crossing[0]!.x - 1);
+    const ids = new Set(panels!.pages.flatMap((p) => p.cells.map((c) => c.itemId)));
+    expect(ids.size).toBe(7);
+  });
+});
+
+describe('video slides', () => {
+  it('puts clips into the Full bleed carousel only, never as the cover', () => {
+    const items: PhotoInfo[] = [
+      ...photos,
+      { id: 'clip1', orientation: 'portrait', takenAt: 0, score: 99, kind: 'video' },
+      { id: 'clip2', orientation: 'portrait', takenAt: 9, score: 10, kind: 'video' },
+    ];
+    const [bleed, framed, editorial] = buildPostRecipes(items, opts({ format: 'carousel' }));
+    const ids = (r: typeof bleed) => r!.pages.flatMap((p) => p.cells.map((c) => c.itemId));
+    expect(ids(bleed)).toEqual(expect.arrayContaining(['clip1', 'clip2']));
+    expect(bleed!.pages[0]!.cells[0]!.itemId).not.toMatch(/clip/);
+    expect(ids(framed).some((i) => i.startsWith('clip'))).toBe(false);
+    expect(ids(editorial).some((i) => i.startsWith('clip'))).toBe(false);
+    // Single posts and collages ignore clips.
+    const single = buildPostRecipes(items, opts({ format: 'single' }));
+    expect(ids(single[0]).some((i) => i.startsWith('clip'))).toBe(false);
+  });
+});

@@ -1,0 +1,56 @@
+.caption-ideas {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.caption-ideas h4 {
+  margin: 0;
+}
+
+.caption-ideas ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.caption-ideas li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.caption-ideas p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.caption-tags {
+  color: color-mix(in srgb, var(--accent) 75%, var(--ink));
+  font-weight: 600;
+}
+
+.song-tip {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.song-tip h4,
+.song-tip p {
+  margin: 0;
+}
+.post-reel {
+  width: 100%;
+  max-width: 240px;
+  border-radius: 12px;
+  background: #000;
+}

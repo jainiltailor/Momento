@@ -8,6 +8,10 @@ export interface PhotoInfo {
   orientation: 'portrait' | 'landscape' | 'square';
   takenAt: number;
   score: number;
+  /** Width / height, when known. */
+  aspect?: number;
+  /** Videos only appear as Full bleed carousel slides. */
+  kind?: 'image' | 'video';
 }
 
 export interface PostOptions {
@@ -155,6 +159,58 @@ const COLLAGE: Record<number, Rect[][]> = {
   ],
 };
 
+/** Grid and mosaic templates for 7 to 9 photos, built row by row. */
+function rowsTemplate(n: number, hero: boolean): Rect[] {
+  const out: Rect[] = [];
+  let top = 0;
+  let rest = n;
+  if (hero) {
+    out.push([0, 0, 1, 0.42]);
+    top = 0.42;
+    rest -= 1;
+  }
+  const rows = Math.ceil(rest / 3);
+  const h = (1 - top) / rows;
+  // Spread photos evenly over the rows, so no row has a lone photo (7 = 3 + 2 + 2).
+  const base = Math.floor(rest / rows);
+  const extra = rest % rows;
+  for (let r = 0; r < rows; r += 1) {
+    const cols = base + (r < extra ? 1 : 0);
+    for (let c = 0; c < cols; c += 1) out.push([c / cols, top + r * h, 1 / cols, h]);
+  }
+  return out;
+}
+for (const n of [7, 8, 9]) COLLAGE[n] = [rowsTemplate(n, false), rowsTemplate(n, true)];
+
+/**
+ * Polaroids for any count and page shape: rows of tilted cards, sized to fit.
+ * Used for wide pages and for 7 or more photos.
+ */
+export function polaroidGrid(
+  n: number,
+  aspect: number,
+  top: number,
+): Array<[number, number, number, number]> {
+  const wide = aspect > 1.2;
+  const rows = wide ? (n <= 5 ? 1 : 2) : Math.ceil(n / 3);
+  const cols = Math.ceil(n / rows);
+  let w = (0.94 / cols) * 1.06;
+  const hOf = (x: number) => (x * aspect) / 0.86;
+  const room = ((1 - top) * 0.92) / rows;
+  if (hOf(w) > room * 1.08) w = (room * 1.08 * 0.86) / aspect;
+  const out: Array<[number, number, number, number]> = [];
+  for (let i = 0; i < n; i += 1) {
+    const r = Math.floor(i / cols);
+    const inRow = Math.min(cols, n - r * cols);
+    const c = i - r * cols;
+    const x = (c + 0.5 + (cols - inRow) / 2) / cols;
+    const y = (r + 0.5) / rows + (c % 2 ? 0.025 : -0.025) / rows;
+    const rot = (i % 2 ? 1 : -1) * (3 + ((i * 7) % 4));
+    out.push([x, y, w, rot]);
+  }
+  return out;
+}
+
 /** Scattered polaroids: [centre x, centre y, width, rotation] per count. */
 const POLAROID: Record<number, Array<[number, number, number, number]>> = {
   2: [
@@ -220,7 +276,9 @@ const rank = (p: PhotoInfo) =>
 /** Most slides a carousel can hold (Instagram's in-app limit). */
 export const MAX_SLIDES = 20;
 
-export function buildPostRecipes(photos: readonly PhotoInfo[], o: PostOptions): PostRecipe[] {
+export function buildPostRecipes(input: readonly PhotoInfo[], o: PostOptions): PostRecipe[] {
+  const clips = input.filter((p) => p.kind === 'video');
+  const photos = input.filter((p) => p.kind !== 'video');
   if (photos.length === 0) return [];
   const ranked = [...photos].sort((a, b) => b.score - a.score);
   const aspect = RATIO_ASPECT[o.ratio ?? '3:4'];
@@ -267,9 +325,20 @@ export function buildPostRecipes(photos: readonly PhotoInfo[], o: PostOptions): 
     ];
   }
 
+  if (o.format === 'panorama') return panoramaRecipes(photos, o, aspect);
+
   if (o.format === 'carousel') {
     const ordered = carouselOrder(photos.slice(0, MAX_SLIDES));
-    const bleed = ordered.map((p, i) =>
+    // Video slides go in time order among the photos, never first (the cover has the title).
+    const withClips = clips.length
+      ? [
+          ordered[0]!,
+          ...[...ordered.slice(1), ...clips.slice(0, 3)]
+            .sort((a, b) => a.takenAt - b.takenAt)
+            .slice(0, MAX_SLIDES - 1),
+        ]
+      : ordered;
+    const bleed = withClips.map((p, i) =>
       page(o, [full(p.id)], { text: i === 0 ? text(o) : undefined }),
     );
     const framed = ordered.map((p, i) =>
@@ -328,7 +397,7 @@ export function buildPostRecipes(photos: readonly PhotoInfo[], o: PostOptions): 
   }
 
   // Collage
-  const n = Math.max(2, Math.min(6, photos.length));
+  const n = Math.max(2, Math.min(9, photos.length));
   const chosen = ranked.slice(0, n).sort((a, b) => a.takenAt - b.takenAt);
   if (chosen.length === 1) return buildPostRecipes(photos, { ...o, format: 'single' });
   const [t1, t2] = COLLAGE[chosen.length]!;
@@ -347,9 +416,11 @@ export function buildPostRecipes(photos: readonly PhotoInfo[], o: PostOptions): 
   };
   // Polaroids move down and shrink a little to leave the top for the title.
   const top = hasText ? 0.17 : 0;
-  const polaroids: Cell[] = POLAROID[chosen.length]!.map(([cx, cy, w0, rotate], i) => {
-    // On wider pages the cards shrink so they keep their height on the page.
-    const w = w0 * (hasText ? 0.9 : 1) * Math.min(1, 0.8 / aspect);
+  const grid = aspect > 1.2 || !POLAROID[chosen.length];
+  const spots = grid ? polaroidGrid(chosen.length, aspect, top) : POLAROID[chosen.length]!;
+  const polaroids: Cell[] = spots.map(([cx, cy, w0, rotate], i) => {
+    // Hand-placed layouts are for tall pages; on others the cards keep their height.
+    const w = grid ? w0 : w0 * (hasText ? 0.9 : 1) * Math.min(1, 0.8 / aspect);
     const h = (w * aspect) / 0.86; // polaroid card is a little taller than wide
     const y = top + cy * (1 - top);
     return { itemId: chosen[i]!.id, x: cx - w / 2, y: y - h / 2, w, h, frame: 'polaroid', rotate };
@@ -404,4 +475,95 @@ export function buildPostRecipes(photos: readonly PhotoInfo[], o: PostOptions): 
 /** Every photo id a recipe uses, in order. */
 export function photosIn(recipe: PostRecipe): string[] {
   return recipe.pages.flatMap((p) => p.cells.map((c) => c.itemId));
+}
+
+/**
+ * Cut one long strip into slides: a cell at strip x 1.4 with width 0.8 shows
+ * on slides 2 and 3 (x 0.4 and -0.6), so it flows across the swipe.
+ */
+function splitStrip(o: PostOptions, cells: Cell[], slides: number, extra: Partial<Page>): Page[] {
+  return Array.from({ length: slides }, (_, k) => {
+    const on = cells.filter((c) => c.x < k + 1 && c.x + c.w > k).map((c) => ({ ...c, x: c.x - k }));
+    return page(o, on, { ...extra, margin: 0, gap: 0, ...(k === 0 ? { text: text(o) } : {}) });
+  });
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Seamless carousels: one panorama across the slides, a polaroid strip, and a panel strip. */
+function panoramaRecipes(
+  photos: readonly PhotoInfo[],
+  o: PostOptions,
+  aspect: number,
+): PostRecipe[] {
+  const ranked = [...photos].sort((a, b) => b.score - a.score);
+  const ordered = carouselOrder(photos.slice(0, 15));
+  // The widest good photo makes the panorama.
+  const wide = [...ranked].sort(
+    (a, b) =>
+      (b.aspect ?? (b.orientation === 'landscape' ? 1.5 : 0.75)) -
+        (a.aspect ?? (a.orientation === 'landscape' ? 1.5 : 0.75)) || b.score - a.score,
+  )[0]!;
+  const wideAspect = wide.aspect ?? (wide.orientation === 'landscape' ? 1.5 : 0.75);
+  const panSlides = clamp(Math.round(wideAspect / aspect), 2, 5);
+  const panorama = splitStrip(o, [{ ...full(wide.id), w: panSlides }], panSlides, {});
+
+  // Polaroids along the strip; every other one straddles two slides.
+  const m = Math.max(2, ordered.length);
+  const stripSlides = clamp(Math.ceil(m / 1.5), 2, 10);
+  const cardW = Math.min(0.62, 0.9 / Math.max(1, m / stripSlides));
+  const cardH = (cardW * aspect) / 0.86;
+  const polaroids: Cell[] = ordered.map((p, j) => {
+    const cx = ((j + 0.5) * stripSlides) / m;
+    const cy = j % 2 ? 0.6 : 0.4;
+    return {
+      itemId: p.id,
+      x: cx - cardW / 2,
+      y: clamp(cy - cardH / 2, 0.03, 0.97 - cardH),
+      w: cardW,
+      h: cardH,
+      frame: 'polaroid',
+      rotate: j % 2 ? 4 : -5,
+    };
+  });
+  const strip = splitStrip(o, polaroids, stripSlides, {
+    background: BACKDROP[o.mood],
+    texture: 'paper',
+  });
+
+  // Full-height panels of changing widths, running across the slides with thin gaps.
+  const widths = ordered.map((p, j) => (p.orientation === 'landscape' ? 1.25 : j % 2 ? 0.7 : 0.85));
+  const totalW = widths.reduce((a, b) => a + b, 0);
+  const panelSlides = clamp(Math.round(totalW), 2, 10);
+  const scale = panelSlides / totalW;
+  const gap = 0.012;
+  let x = 0;
+  const panels: Cell[] = ordered.map((p, j) => {
+    const w = widths[j]! * scale;
+    const cell: Cell = { itemId: p.id, x: x + gap / 2, y: 0, w: w - gap, h: 1, frame: 'none' };
+    x += w;
+    return cell;
+  });
+  const panelPages = splitStrip(o, panels, panelSlides, { background: '#ffffff' });
+
+  return [
+    {
+      id: 'panorama-photo',
+      name: 'Panorama',
+      description: `Your widest photo across ${panSlides} slides.`,
+      pages: panorama,
+    },
+    {
+      id: 'panorama-polaroids',
+      name: 'Polaroid strip',
+      description: `${ordered.length} prints across ${stripSlides} slides.`,
+      pages: strip,
+    },
+    {
+      id: 'panorama-panels',
+      name: 'Panels',
+      description: `${ordered.length} photos flowing across ${panelSlides} slides.`,
+      pages: panelPages,
+    },
+  ];
 }

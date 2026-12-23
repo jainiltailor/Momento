@@ -5,7 +5,7 @@ import {
   type AnyCanvas,
   type AnyContext2D,
 } from '../canvas.ts';
-import { faceAwareCrop } from './crop.ts';
+import { cropCutsFaces, faceAwareCrop } from './crop.ts';
 import { fontCss } from './fonts.ts';
 import { applyLook } from './looks.ts';
 import type { Cell, Page, TextBlock } from './recipe.ts';
@@ -113,8 +113,28 @@ async function drawCell(
   const t = context2d(tmp);
   if (src) {
     const { bitmap, faces } = src;
-    const crop = faceAwareCrop(bitmap.width, bitmap.height, dw / dh, faces);
-    t.drawImage(bitmap, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, dw, dh);
+    if (cropCutsFaces(bitmap.width, bitmap.height, dw / dh, faces)) {
+      // Cropping would cut someone: show the whole photo on a soft copy of itself.
+      const cover = faceAwareCrop(bitmap.width, bitmap.height, dw / dh, null);
+      const small = createCanvas(
+        Math.max(1, Math.round(dw / 16)),
+        Math.max(1, Math.round(dh / 16)),
+      );
+      const sc = context2d(small);
+      sc.drawImage(bitmap, cover.sx, cover.sy, cover.sw, cover.sh, 0, 0, small.width, small.height);
+      t.imageSmoothingEnabled = true;
+      t.imageSmoothingQuality = 'high';
+      t.drawImage(small as CanvasImageSource, 0, 0, dw, dh);
+      t.fillStyle = 'rgba(0,0,0,0.18)';
+      t.fillRect(0, 0, dw, dh);
+      const k = Math.min(dw / bitmap.width, dh / bitmap.height);
+      const w = bitmap.width * k;
+      const h = bitmap.height * k;
+      t.drawImage(bitmap, (dw - w) / 2, (dh - h) / 2, w, h);
+    } else {
+      const crop = faceAwareCrop(bitmap.width, bitmap.height, dw / dh, faces);
+      t.drawImage(bitmap, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, dw, dh);
+    }
     const data = t.getImageData(0, 0, dw, dh);
     applyLook(data.data, dw, dh, page.look, hashSeed(cell.itemId));
     t.putImageData(data, 0, 0);

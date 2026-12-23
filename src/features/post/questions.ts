@@ -2,7 +2,7 @@ import type { Tier } from '../analysis/capability.ts';
 import type { ContextHints } from '../context/context.ts';
 import type { Answers, Question } from '../wizard/types.ts';
 
-export type PostFormat = 'single' | 'carousel' | 'collage';
+export type PostFormat = 'single' | 'carousel' | 'collage' | 'panorama';
 export type PostRatio = '3:4' | '4:5' | '1:1' | '1.91:1';
 
 /** Width / height of each post shape. Instagram keeps 3:4 uncropped when posting from its app. */
@@ -20,7 +20,12 @@ export const POST_QUESTIONS: Question[] = [
     options: [
       { value: 'single', label: 'Single photo', hint: 'Your best shot' },
       { value: 'carousel', label: 'Carousel', hint: 'Up to 20 slides' },
-      { value: 'collage', label: 'Collage', hint: '2 to 6 photos in one' },
+      { value: 'collage', label: 'Collage', hint: '2 to 9 photos in one' },
+      {
+        value: 'panorama',
+        label: 'Seamless carousel',
+        hint: 'One picture that flows across the slides as you swipe',
+      },
     ],
   },
   {
@@ -32,6 +37,15 @@ export const POST_QUESTIONS: Question[] = [
       { value: '4:5', label: 'Portrait 4:5', hint: '1080 × 1350, the classic size' },
       { value: '1:1', label: 'Square 1:1', hint: '1080 × 1080' },
       { value: '1.91:1', label: 'Landscape', hint: '1080 × 566, for wide shots' },
+    ],
+  },
+  {
+    id: 'videos',
+    title: 'Video clips in a carousel?',
+    help: 'Clips become video slides in the Full bleed carousel. Other formats use photos only.',
+    options: [
+      { value: 'no', label: 'Photos only' },
+      { value: 'yes', label: 'Add my best clips', hint: 'Up to 3 short video slides' },
     ],
   },
   {
@@ -76,6 +90,7 @@ export function postDefaults(hints: ContextHints): Answers {
   return {
     format: 'carousel',
     ratio: '3:4',
+    videos: 'no',
     mood: hints.mood,
     text: hints.title ? 'titleDate' : 'none',
     strength: 'light',
@@ -87,7 +102,8 @@ export function postDefaults(hints: ContextHints): Answers {
 export const FORMAT_LIMITS: Record<PostFormat, { min: number; max: number; auto: number }> = {
   single: { min: 1, max: 3, auto: 3 },
   carousel: { min: 2, max: 20, auto: 10 },
-  collage: { min: 2, max: 6, auto: 4 },
+  collage: { min: 2, max: 9, auto: 4 },
+  panorama: { min: 1, max: 15, auto: 8 },
 };
 
 const WIDTHS: Record<Tier, number> = { '4k': 2160, '2k': 1440, '1080p': 1080, '720p': 1080 };

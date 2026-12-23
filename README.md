@@ -5,8 +5,9 @@ Turn photos and videos into three things worth keeping, all inside the browser:
 - **Story video**: a 15 to 90-second 9:16 MP4 cut to the beat of your own music,
   from the best part of the whole song, with modern animated edits and reel
   formats (photo dump, Wrapped, slow motion, glitch and hype, minimal, then and now).
-- **Insta post**: a single photo, a carousel of up to 20, or a collage, in 3:4, 4:5,
-  square or landscape.
+- **Insta post**: a single photo, a carousel of up to 20 (with video slides), a
+  seamless carousel, or a collage of up to 9, in 3:4, 4:5, square or landscape;
+  caption ideas, the best part of a song to pick, and the carousel as a reel.
 - **E-album**: a classic, collage or magazine-style album as a print-ready PDF.
 
 Nothing is uploaded and nothing is stored. Media is processed on the device,
@@ -224,6 +225,7 @@ never pushes. On Windows, run it from Git Bash.
 | 10. Song structure and modern edits      | Done   |
 | 11. Instagram format fixes               | Done   |
 | 12. Reel templates                       | Done   |
+| 13. Carousel upgrade and face-safe crops | Done   |
 
 ## Privacy
 

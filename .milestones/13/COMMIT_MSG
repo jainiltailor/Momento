@@ -1,0 +1,14 @@
+feat(m13): carousel upgrade, seamless carousels, captions, reels, face-safe crops
+
+- Seamless carousel format: a panorama across 2-5 slides, a polaroid
+  strip and a panel strip whose photos flow across the slide edges
+- Video slides in the Full bleed carousel (best clips, up to 3, as MP4s
+  with their own sound; never the cover slide)
+- Caption ideas: three captions plus 3-5 hashtags from what the photos
+  show and the "What's this for?" answer, with Copy buttons
+- Music and reel: the best part of a song to pick in Instagram's music
+  picker, and the same slides as a 9:16 reel cut to that music
+- Collages up to 9 photos; polaroid layouts redesigned for wide posts
+- Face-safe crops everywhere: headroom above faces and room below; when a
+  crop would cut someone, the whole photo is shown on a soft background;
+  story pans and push-ins never move faces out of frame

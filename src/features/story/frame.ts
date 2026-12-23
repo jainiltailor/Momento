@@ -8,7 +8,7 @@
  * blurred-background frames, photo-dump polaroids and kinetic titles.
  */
 import { createCanvas, type AnyCanvas, type AnyContext2D } from '../../lib/canvas.ts';
-import { faceAwareCrop } from '../../lib/render/crop.ts';
+import { cropCutsFaces, faceAwareCrop, faceBox } from '../../lib/render/crop.ts';
 import { fontCss } from '../../lib/render/fonts.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import type { FaceBox } from '../analysis/faces.ts';
@@ -186,11 +186,31 @@ function drawCover(
   ox: number,
   oy: number,
 ) {
+  if (cropCutsFaces(src.width, src.height, r.w / r.h, src.faces)) {
+    // A crop would cut someone: show the whole picture on a soft copy instead.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(r.x, r.y, r.w, r.h);
+    ctx.clip();
+    drawBlurred(ctx, src, r, 0.25);
+    const k = Math.min(r.w / src.width, r.h / src.height) * (1 + (scale - 1) * 0.4);
+    const w = src.width * k;
+    const h = src.height * k;
+    ctx.drawImage(src.image, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h);
+    ctx.restore();
+    return;
+  }
   const crop = faceAwareCrop(src.width, src.height, r.w / r.h, src.faces);
   const sw = crop.sw / scale;
   const sh = crop.sh / scale;
-  const cx = Math.min(src.width - sw / 2, Math.max(sw / 2, crop.sx + crop.sw / 2 + ox * crop.sw));
-  const cy = Math.min(src.height - sh / 2, Math.max(sh / 2, crop.sy + crop.sh / 2 + oy * crop.sh));
+  let cx = Math.min(src.width - sw / 2, Math.max(sw / 2, crop.sx + crop.sw / 2 + ox * crop.sw));
+  let cy = Math.min(src.height - sh / 2, Math.max(sh / 2, crop.sy + crop.sh / 2 + oy * crop.sh));
+  // Pans and push-ins never move faces out of the frame.
+  if (src.faces?.length) {
+    const b = faceBox(src.width, src.height, src.faces);
+    if (b.x1 - b.x0 <= sw) cx = Math.min(Math.max(cx, b.x1 - sw / 2), b.x0 + sw / 2);
+    if (b.y1 - b.y0 <= sh) cy = Math.min(Math.max(cy, b.y1 - sh / 2), b.y0 + sh / 2);
+  }
   ctx.drawImage(src.image, cx - sw / 2, cy - sh / 2, sw, sh, r.x, r.y, r.w, r.h);
 }
 

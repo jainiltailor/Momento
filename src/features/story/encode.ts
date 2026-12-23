@@ -10,7 +10,7 @@ import {
 } from 'mediabunny';
 import { canvasToBlob, context2d, createCanvas } from '../../lib/canvas.ts';
 import { ensureFonts } from '../../lib/render/fonts.ts';
-import { coverTime, drawFrame } from './frame.ts';
+import { coverTime, drawFrame, type FrameSource } from './frame.ts';
 import type { StoryPlan } from './plan.ts';
 import { RenderSources } from './sources.ts';
 
@@ -89,6 +89,8 @@ interface EncodeArgs {
   audio: AudioBuffer | null;
   onProgress: (p: EncodeProgress) => void;
   isCancelled: () => boolean;
+  /** Pictures to draw instead of the media library, by item id (e.g. rendered post slides). */
+  images?: ReadonlyMap<string, FrameSource>;
 }
 
 /** Render every frame and encode an MP4 (H.264 + AAC). Uses WebCodecs, or ffmpeg.wasm when it isn't available. */
@@ -120,12 +122,16 @@ export async function encodeStory(args: EncodeArgs): Promise<Blob> {
 }
 
 async function renderFrames(
-  { plan, width, height, onProgress, isCancelled }: EncodeArgs,
+  { plan, width, height, onProgress, isCancelled, images }: EncodeArgs,
   onFrame: (canvas: HTMLCanvasElement | OffscreenCanvas, index: number) => Promise<void>,
 ) {
   const sources = new RenderSources(Math.max(width, height));
+  const sourceAt = images
+    ? (item: { id: string }) => images.get(item.id) ?? null
+    : sources.sourceAt;
   try {
-    await sources.prepare(plan, (done, total) => onProgress({ stage: 'preparing', done, total }));
+    if (!images)
+      await sources.prepare(plan, (done, total) => onProgress({ stage: 'preparing', done, total }));
     const canvas = createCanvas(width, height);
     const ctx = context2d(canvas);
     const total = Math.round(plan.duration * FPS);
@@ -140,11 +146,11 @@ async function renderFrames(
         shotIndex = i;
       }
       const shot = plan.shots[i];
-      if (shot) await sources.advance(shot, t - shot.start);
-      const prev = plan.shots[i - 1];
+      if (shot && !images) await sources.advance(shot, t - shot.start);
+      const prev = images ? undefined : plan.shots[i - 1];
       // Transitions draw the previous shot for up to 0.8 s (light leaks).
       if (prev && t - (shot?.start ?? 0) < 0.85) await sources.advance(prev, t - prev.start);
-      drawFrame(ctx, plan, t, width, height, sources.sourceAt);
+      drawFrame(ctx, plan, t, width, height, sourceAt);
       await onFrame(canvas, f);
       if (f % 10 === 0) onProgress({ stage: 'rendering', done: f, total });
     }

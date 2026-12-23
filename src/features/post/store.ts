@@ -73,6 +73,16 @@ export function currentAnswers(): Answers {
 }
 
 /** Photos ranked best first, without near-duplicates. Blurry ones go last. */
+/** The best ready videos, for video slides in a carousel. */
+export function usableClips(max = 3): MediaItem[] {
+  const { items } = useMedia.getState();
+  const { results } = useAnalysis.getState();
+  return rankItems(
+    items.filter((i) => i.kind === 'video' && i.status === 'ready'),
+    results,
+  ).slice(0, max);
+}
+
 export function usablePhotos(): MediaItem[] {
   const { items } = useMedia.getState();
   const { results } = useAnalysis.getState();
@@ -94,6 +104,8 @@ function info(item: MediaItem): PhotoInfo {
     orientation: item.orientation,
     takenAt: item.takenAt,
     score: r?.score ?? 50,
+    kind: item.kind,
+    ...(item.width && item.height ? { aspect: item.width / item.height } : {}),
   };
 }
 
@@ -113,6 +125,8 @@ export async function generatePosts() {
   const title = hints.title || (a.text === 'title' ? dates : '');
   const subtitle = hints.subtitle || (title === dates ? '' : dates);
 
+  // Video slides only for carousels, when asked for.
+  if (format === 'carousel' && a.videos === 'yes') chosen.push(...usableClips());
   const recipes = buildPostRecipes(chosen.map(info), {
     format,
     ratio: (a.ratio as PostRatio) ?? '3:4',
