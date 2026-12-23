@@ -1,7 +1,14 @@
 import type { ContextHints } from '../context/context.ts';
 import type { Answers, Question } from '../wizard/types.ts';
+import { DESIGN_OPTIONS, designFor } from './designs.ts';
 
 export const ALBUM_QUESTIONS: Question[] = [
+  {
+    id: 'design',
+    title: 'Pick a design',
+    help: 'Paper, type, frames and small decorations that suit the occasion.',
+    options: DESIGN_OPTIONS,
+  },
   {
     id: 'style',
     title: 'Choose a style',
@@ -24,6 +31,10 @@ export const ALBUM_QUESTIONS: Question[] = [
       { value: 'a5', label: 'A5', hint: '14.8 × 21 cm, small' },
       { value: 'square', label: 'Square', hint: '21 × 21 cm' },
       { value: 'square30', label: 'Large square', hint: '30 × 30 cm' },
+      { value: 'cm20', label: 'Photo book 20 × 20 cm', hint: 'Common square book' },
+      { value: 'in8', label: 'Photo book 8 × 8 in', hint: '20.3 × 20.3 cm' },
+      { value: 'in8x11', label: 'Photo book 8.5 × 11 in', hint: '21.6 × 27.9 cm, US letter' },
+      { value: 'in12', label: 'Photo book 12 × 12 in', hint: '30.5 × 30.5 cm, large' },
     ],
   },
   {
@@ -60,8 +71,18 @@ export const ALBUM_QUESTIONS: Question[] = [
     ],
   },
   {
+    id: 'chapters',
+    title: 'Chapter pages?',
+    help: 'For albums over several days.',
+    options: [
+      { value: 'no', label: 'No dividers' },
+      { value: 'yes', label: 'A divider for each day', hint: '"Day 2" with the date and a photo' },
+    ],
+  },
+  {
     id: 'theme',
     title: 'Page colour',
+    help: 'Used with "From my style"; designs bring their own paper.',
     options: [
       { value: 'white', label: 'White' },
       { value: 'cream', label: 'Cream' },
@@ -81,6 +102,8 @@ export const ALBUM_QUESTIONS: Question[] = [
 
 export function albumDefaults(hints: ContextHints): Answers {
   return {
+    design: designFor(hints.occasion),
+    chapters: 'no',
     style: hints.albumStyle,
     size: 'a4',
     orientation: 'portrait',

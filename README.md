@@ -8,7 +8,9 @@ Turn photos and videos into three things worth keeping, all inside the browser:
 - **Insta post**: a single photo, a carousel of up to 20 (with video slides), a
   seamless carousel, or a collage of up to 9, in 3:4, 4:5, square or landscape;
   caption ideas, the best part of a song to pick, and the carousel as a reel.
-- **E-album**: a classic, collage or magazine-style album as a print-ready PDF.
+- **E-album**: a classic, collage or magazine-style album as a print-ready PDF,
+  with designs (wedding, travel journal, baby, birthday, graduation, minimal,
+  film), photo-book sizes, chapter pages, two-page spreads and a flipbook video.
 
 Nothing is uploaded and nothing is stored. Media is processed on the device,
 kept in memory only, and cleared on refresh, on close or with Start over.
@@ -229,6 +231,7 @@ never pushes. On Windows, run it from Git Bash.
 | 12. Reel templates                       | Done   |
 | 13. Carousel upgrade and face-safe crops | Done   |
 | 14. One upload, three tabs; photo shapes | Done   |
+| 15. Album designs and print              | Done   |
 
 ## Privacy
 

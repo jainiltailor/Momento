@@ -64,8 +64,14 @@ export interface Page {
   gap: number;
   text?: TextBlock;
   look: Look;
-  /** Optional paper texture for scrapbook pages. */
-  texture?: 'paper' | 'none';
+  /** Optional paper texture: scrapbook paper, wedding linen or film grain. */
+  texture?: 'paper' | 'linen' | 'grain' | 'none';
+  /** A small decoration drawn on the page (album designs). */
+  ornament?: 'none' | 'frame' | 'stamp' | 'confetti' | 'sprockets' | 'rule';
+  /** Colour for the ornament. */
+  accent?: string;
+  /** Words in a travel stamp, e.g. "GOA · 2026". */
+  stampText?: string;
   /** Printed small at the foot of album pages. */
   pageNumber?: number;
 }

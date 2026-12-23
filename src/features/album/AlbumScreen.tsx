@@ -9,6 +9,8 @@ import { VariantResults } from '../output/VariantResults.tsx';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
 import { pageMm, type PageOrientation, type PageSize, type Trim } from './layouts.ts';
+import './album.css';
+import { FlipbookPanel } from './FlipbookPanel.tsx';
 import { buildAlbumPdf, pagePixels, softPhotos, type PdfMode } from './pdf.ts';
 import { ALBUM_QUESTIONS } from './questions.ts';
 import {
@@ -204,6 +206,7 @@ function AlbumDownload({ variant, trim }: { variant: Variant; trim: Trim }) {
           {progress}
         </p>
       )}
+      <FlipbookPanel pages={variant.pages} aspect={w / h} title={title || 'Momento'} />
     </section>
   );
 }

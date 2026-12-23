@@ -1,10 +1,12 @@
 import type { AlbumStyle, Occasion, ThemeColor } from '../context/context.ts';
 import { CaptionWriter, detailLine } from '../captions/captions.ts';
 import type { PhotoInsight } from '../captions/themes.ts';
-import type { Cell, Frame, Look, Page, TextBlock } from '../../lib/render/recipe.ts';
+import type { Cell, FontId, Frame, Look, Page, TextBlock } from '../../lib/render/recipe.ts';
 import { fitToTemplate, type PhotoInfo } from '../post/layouts.ts';
+import { DESIGNS, type Design, type DesignId } from './designs.ts';
 
-export type PageSize = 'a3' | 'a4' | 'a5' | 'square' | 'square30';
+export type PageSize =
+  'a3' | 'a4' | 'a5' | 'square' | 'square30' | 'cm20' | 'in8' | 'in8x11' | 'in12';
 export type PageOrientation = 'portrait' | 'landscape';
 
 /** Trim size in millimetres, portrait (width ≤ height). */
@@ -14,6 +16,11 @@ export const PAGE_MM: Record<PageSize, { w: number; h: number }> = {
   a5: { w: 148, h: 210 },
   square: { w: 210, h: 210 },
   square30: { w: 300, h: 300 },
+  // Common photo-book sizes.
+  cm20: { w: 200, h: 200 },
+  in8: { w: 203.2, h: 203.2 },
+  in8x11: { w: 215.9, h: 279.4 },
+  in12: { w: 304.8, h: 304.8 },
 };
 
 export interface Trim {
@@ -28,7 +35,7 @@ export function pageMm(size: PageSize, orientation: PageOrientation = 'portrait'
   return orientation === 'landscape' ? { w: h, h: w } : { w, h };
 }
 
-export const isSquare = (size: PageSize) => size === 'square' || size === 'square30';
+export const isSquare = (size: PageSize) => PAGE_MM[size].w === PAGE_MM[size].h;
 
 export interface AlbumOptions {
   style: AlbumStyle;
@@ -45,6 +52,10 @@ export interface AlbumOptions {
   occasion?: Occasion;
   /** What each photo shows, by id, for smart captions. */
   insights?: ReadonlyMap<string, PhotoInsight>;
+  /** A named design (wedding, travel…); 'auto' keeps style and page colour. */
+  design?: DesignId;
+  /** A divider page before each day (or month) of a long album. */
+  chapters?: boolean;
 }
 
 export interface AlbumRecipe {
@@ -289,21 +300,42 @@ interface BuildContext {
   o: AlbumOptions;
   aspect: number;
   theme: { paper: string; ink: string };
+  design: Design | null;
 }
 
 function base(ctx: BuildContext, extra: Partial<Page> = {}): Page {
-  const { o, theme } = ctx;
+  const { o, theme, design } = ctx;
   const style = o.style;
   return {
     cells: [],
     background: theme.paper,
-    margin: style === 'magazine' ? 0 : style === 'collage' ? 0.05 : 0.09,
+    // Film pages keep photos clear of the sprocket strips.
+    margin:
+      design?.ornament === 'sprockets'
+        ? 0.1
+        : style === 'magazine'
+          ? 0
+          : style === 'collage'
+            ? 0.05
+            : 0.09,
     gap: style === 'magazine' ? 0.012 : 0.05,
-    look: { ...LOOK[style] },
-    texture: style === 'collage' ? 'paper' : 'none',
+    look: { ...(design?.look ?? LOOK[style]) },
+    texture: design?.texture ?? (style === 'collage' ? 'paper' : 'none'),
+    ...(design
+      ? {
+          ornament: design.ornament,
+          accent: design.accent,
+          ...(design.ornament === 'stamp' && o.subtitle
+            ? { stampText: o.subtitle.toUpperCase() }
+            : {}),
+        }
+      : {}),
     ...extra,
   };
 }
+
+/** Title font for covers and dividers. */
+const titleFont = (ctx: BuildContext, fallback: FontId): FontId => ctx.design?.font ?? fallback;
 
 /** A page caption: the short line as the title, the day or date under it. */
 function caption(
@@ -317,7 +349,9 @@ function caption(
     title,
     subtitle: detail,
     position,
-    font: o.style === 'collage' ? 'script' : o.style === 'magazine' ? 'bold' : 'serif',
+    font:
+      ctx.design?.captionFont ??
+      (o.style === 'collage' ? 'script' : o.style === 'magazine' ? 'bold' : 'serif'),
     size: o.style === 'collage' ? 0.62 : o.style === 'magazine' ? 0.5 : 0.46,
     align: o.style === 'magazine' ? 'left' : 'center',
     color: 'auto',
@@ -351,7 +385,9 @@ function cellsFor(
   const { top, bottom } = band;
   const span = 1 - top - bottom;
   const frame: Frame =
-    o.style === 'classic' ? 'shadow' : o.style === 'collage' ? 'polaroid' : 'none';
+    o.style === 'collage'
+      ? 'polaroid'
+      : (ctx.design?.frame ?? (o.style === 'classic' ? 'shadow' : 'none'));
   if (o.style === 'collage') {
     return template.map((slot, i) => {
       const [cx, cy0, w0, , rot] = slot as [number, number, number, number, number];
@@ -385,7 +421,7 @@ function cellsFor(
     h: h * span,
     frame,
   }));
-  return shapeCells(o.style, cells, aspect);
+  return shapeCells(o.style, cells, aspect, ctx.design);
 }
 
 function idHash(id: string): number {
@@ -406,13 +442,29 @@ function squareCell(c: Cell, aspect: number): Cell {
  * photo-mount corners and round insets, varied from page to page but always
  * the same for the same photos. Full-bleed photos stay rectangular.
  */
-export function shapeCells(style: AlbumOptions['style'], cells: Cell[], aspect: number): Cell[] {
+export function shapeCells(
+  style: AlbumOptions['style'],
+  cells: Cell[],
+  aspect: number,
+  design: Design | null = null,
+): Cell[] {
   if (style === 'collage' || cells.length === 0) return cells;
   const seed = idHash(cells[0]!.itemId);
   const ratio = (c: Cell) => (c.w * aspect) / c.h;
   const bleed = cells.length === 1 && cells[0]!.w >= 0.99 && cells[0]!.h >= 0.99;
   if (bleed) return cells;
   const out = cells.map((c) => ({ ...c }));
+  if (design) {
+    // Designs bring their own shapes; arches only suit taller photos.
+    out.forEach((c, i) => {
+      let shape = design.shapes[(seed + i) % design.shapes.length]!;
+      if (shape === 'arch' && ratio(c) >= 1.05) shape = 'rounded';
+      if (shape === 'circle' && (ratio(c) < 0.7 || ratio(c) > 1.45)) shape = 'oval';
+      out[i] = shape === 'circle' ? { ...squareCell(c, aspect), shape } : { ...c, shape };
+      if (design.corners && (shape === 'rect' || shape === 'rounded')) out[i]!.corners = true;
+    });
+    return out;
+  }
   if (style === 'classic') {
     if (out.length === 1) {
       const c = out[0]!;
@@ -452,7 +504,10 @@ function coverPage(ctx: BuildContext, ranked: readonly PhotoInfo[]): Page {
     title,
     subtitle: o.subtitle,
     position: o.style === 'classic' ? 'bottom' : 'top',
-    font: o.style === 'collage' ? 'script' : o.style === 'magazine' ? 'bold' : 'serif',
+    font: titleFont(
+      ctx,
+      o.style === 'collage' ? 'script' : o.style === 'magazine' ? 'bold' : 'serif',
+    ),
     size: o.style === 'magazine' ? 1.35 : o.style === 'collage' ? 1.4 : 1.1,
     align: o.style === 'magazine' ? 'left' : 'center',
     color: o.style === 'magazine' ? 'auto' : theme.ink,
@@ -473,13 +528,49 @@ function coverPage(ctx: BuildContext, ranked: readonly PhotoInfo[]): Page {
   });
 }
 
+/** A chapter divider: "Day 2", its date, and a small round photo of the day. */
+function dividerPage(
+  ctx: BuildContext,
+  n: number,
+  group: readonly PhotoInfo[],
+  pageNumber: number,
+): Page {
+  const { o, theme, aspect } = ctx;
+  const best = [...group].sort((a, b) => b.score - a.score)[0]!;
+  const side = 0.34;
+  const w = side / aspect;
+  const cell: Cell = {
+    itemId: best.id,
+    x: 0.5 - w / 2,
+    y: 0.2,
+    w,
+    h: side,
+    frame: ctx.design?.frame ?? 'shadow',
+    shape: 'circle',
+  };
+  return base(ctx, {
+    cells: [cell],
+    margin: 0,
+    pageNumber,
+    text: {
+      title: `Day ${n}`,
+      subtitle: dateCaption(group[0]!.takenAt),
+      position: 'below',
+      font: titleFont(ctx, o.style === 'collage' ? 'script' : 'serif'),
+      size: 1.1,
+      align: 'center',
+      color: theme.ink,
+    },
+  });
+}
+
 function endPage(ctx: BuildContext, photo: PhotoInfo | undefined): Page {
   const { o, theme } = ctx;
   const text: TextBlock = {
     title: o.title || 'Until next time',
     subtitle: o.subtitle,
     position: 'bottom',
-    font: o.style === 'collage' ? 'script' : 'serif',
+    font: titleFont(ctx, o.style === 'collage' ? 'script' : 'serif'),
     size: 0.8,
     align: 'center',
     color: theme.ink,
@@ -492,12 +583,13 @@ function endPage(ctx: BuildContext, photo: PhotoInfo | undefined): Page {
           y: 0.12,
           w: 0.56,
           h: 0.46,
-          frame: o.style === 'collage' ? 'polaroid' : 'shadow',
+          frame: o.style === 'collage' ? 'polaroid' : (ctx.design?.frame ?? 'shadow'),
           rotate: o.style === 'collage' ? 3 : undefined,
+          ...(ctx.design && o.style !== 'collage' ? { shape: ctx.design.shapes[0] } : {}),
         },
       ]
     : [];
-  return base(ctx, { margin: 0.1, cells, text, look: { ...LOOK[o.style] } });
+  return base(ctx, { margin: 0.1, cells, text });
 }
 
 function buildOne(
@@ -507,7 +599,13 @@ function buildOne(
   density: 'balanced' | 'airy' | 'rich',
   seed: number,
 ): Page[] {
-  const ctx: BuildContext = { o, aspect, theme: THEME[o.theme] };
+  const design = o.design && o.design !== 'auto' ? DESIGNS[o.design] : null;
+  const ctx: BuildContext = {
+    o,
+    aspect,
+    theme: design ? { paper: design.paper, ink: design.ink } : THEME[o.theme],
+    design,
+  };
   const ranked = [...photos].sort((a, b) => b.score - a.score);
   const max = MAX_PER_PAGE[o.style];
   const pattern =
@@ -534,7 +632,44 @@ function buildOne(
 
   let lastTemplate = '';
   let lastDay = '';
+  let chapter = 0;
+  let spreads = 0;
+  const scoreCut =
+    [...photos].sort((a, b) => b.score - a.score)[Math.floor(photos.length / 4)]?.score ?? 0;
   groups.forEach((group, gi) => {
+    // A divider page where each day starts (multi-day albums, when chapters are on).
+    const groupDay = new Date(group[0]!.takenAt).toDateString();
+    if (o.chapters && multiDay && groupDay !== lastDay) {
+      chapter += 1;
+      pages.push(dividerPage(ctx, chapter, group, pages.length + 1));
+    }
+    // Now and then a strong landscape photo runs across two facing pages (left page = even number).
+    const lone = group.length === 1 ? group[0]! : null;
+    if (
+      lone &&
+      o.style !== 'collage' &&
+      lone.orientation === 'landscape' &&
+      lone.score >= scoreCut &&
+      spreads < 2 &&
+      (pages.length + 1) % 2 === 0
+    ) {
+      spreads += 1;
+      lastDay = groupDay;
+      const title = o.captions === 'smart' ? writer.page([insight(lone)]) : '';
+      const detail = o.captions !== 'none' ? dateCaption(lone.takenAt) : '';
+      const cell: Cell = { itemId: lone.id, x: 0, y: 0, w: 2, h: 1, frame: 'none' };
+      pages.push(base(ctx, { cells: [cell], margin: 0, gap: 0, pageNumber: pages.length + 1 }));
+      pages.push(
+        base(ctx, {
+          cells: [{ ...cell, x: -1 }],
+          margin: 0,
+          gap: 0,
+          pageNumber: pages.length + 1,
+          ...(title || detail ? { text: caption(ctx, title, detail, 'bottom') } : {}),
+        }),
+      );
+      return;
+    }
     const options =
       TEMPLATES[o.style][group.length] ?? TEMPLATES[o.style][Math.min(group.length, max)]!;
     const scored = options

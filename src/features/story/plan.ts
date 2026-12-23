@@ -28,7 +28,9 @@ export type Transition =
   /** Dip to black and back. */
   | 'dip'
   /** A hard edge sweeps across, revealing the next shot (then and now). */
-  | 'wipe';
+  | 'wipe'
+  /** A book page turning (album flipbook). */
+  | 'pageturn';
 /** single, split screens, a grid, three vertical strips, or a "photo dump" stack of polaroids. */
 export type ShotLayout = 'single' | 'split2' | 'split3' | 'grid4' | 'stack' | 'card';
 
@@ -53,6 +55,7 @@ export const TRANSITION_TIME: Record<Transition, number> = {
   lightleak: 0.8,
   dip: 0.5,
   wipe: 0.45,
+  pageturn: 0.7,
 };
 
 export interface StoryMoment {

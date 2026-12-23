@@ -190,3 +190,43 @@ describe('photo shapes', () => {
     }
   });
 });
+
+describe('album designs, chapters and spreads', () => {
+  it('applies a design: paper, ornament, stamp text and its photo shapes', () => {
+    const [r] = buildAlbumRecipes(photos, opts({ design: 'travel', subtitle: 'Goa · 2026' }));
+    const inner = r!.pages[1]!;
+    expect(inner.background).toBe('#efe4cf');
+    expect(inner.ornament).toBe('stamp');
+    expect(inner.stampText).toBe('GOA · 2026');
+    expect(r!.pages.flatMap((p) => p.cells).some((c) => c.corners)).toBe(true);
+    const [film] = buildAlbumRecipes(photos, opts({ design: 'film', style: 'magazine' }));
+    expect(film!.pages[1]!.margin).toBeGreaterThanOrEqual(0.1);
+  });
+
+  it('adds a divider page for each day when chapters are on', () => {
+    const [plain] = buildAlbumRecipes(photos, opts());
+    const [withChapters] = buildAlbumRecipes(photos, opts({ chapters: true }));
+    const dividers = withChapters!.pages.filter((p) => p.text?.title.startsWith('Day '));
+    expect(dividers.map((d) => d.text!.title)).toEqual(['Day 1', 'Day 2', 'Day 3']);
+    expect(withChapters!.pages.length).toBe(plain!.pages.length + 3);
+    expect(dividers.every((d) => d.cells[0]!.shape === 'circle')).toBe(true);
+  });
+
+  it('runs a strong landscape photo across two facing pages, starting on a left page', () => {
+    const wide: PhotoInfo[] = photos.map((p) =>
+      p.id === 'd3-0' ? { ...p, orientation: 'landscape' as const } : p,
+    );
+    for (const seedOpts of [opts(), opts({ style: 'magazine' })]) {
+      const recipes = buildAlbumRecipes(wide, seedOpts);
+      for (const r of recipes) {
+        r.pages.forEach((p, i) => {
+          const c = p.cells[0];
+          if (c && c.w === 2 && c.x === 0) {
+            expect((i + 1) % 2).toBe(0); // page numbers count the cover as 1
+            expect(r.pages[i + 1]!.cells[0]!.x).toBe(-1);
+          }
+        });
+      }
+    }
+  });
+});

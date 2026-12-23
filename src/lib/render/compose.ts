@@ -69,6 +69,162 @@ function drawPaper(ctx: AnyContext2D, W: number, H: number) {
   }
 }
 
+/** Fine woven threads, for wedding linen. */
+function drawLinen(ctx: AnyContext2D, W: number, H: number) {
+  ctx.save();
+  ctx.globalAlpha = 0.045;
+  ctx.strokeStyle = '#6b5a3a';
+  ctx.lineWidth = Math.max(1, W / 1400);
+  const step = Math.max(3, W / 260);
+  ctx.beginPath();
+  for (let x = 0; x < W; x += step) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+  }
+  for (let y = 0; y < H; y += step) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Light film grain over a dark page. */
+function drawGrain(ctx: AnyContext2D, W: number, H: number) {
+  const tile = createCanvas(192, 192);
+  const t = context2d(tile);
+  const img = t.createImageData(192, 192);
+  let r = 987654;
+  for (let i = 0; i < img.data.length; i += 4) {
+    r = (r * 1103515245 + 12345) >>> 0;
+    const v = (r >>> 24) & 255;
+    // Sparse, faint light specks: reads as film grain without looking like static.
+    img.data[i] = 255;
+    img.data[i + 1] = 245;
+    img.data[i + 2] = 230;
+    img.data[i + 3] = v > 236 ? 26 : v > 200 ? 9 : 0;
+  }
+  t.putImageData(img, 0, 0);
+  const pattern = ctx.createPattern(tile as CanvasImageSource, 'repeat');
+  if (pattern) {
+    ctx.save();
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+}
+
+/**
+ * Small decorations for album designs. 'under' ones sit on the paper behind
+ * the photos; 'over' ones (a travel stamp) overlap them a little.
+ */
+function drawOrnament(
+  ctx: AnyContext2D,
+  page: Page,
+  W: number,
+  H: number,
+  layer: 'under' | 'over',
+) {
+  const kind = page.ornament ?? 'none';
+  if (kind === 'none') return;
+  const accent = page.accent ?? '#999';
+  ctx.save();
+  if (layer === 'under' && kind === 'frame') {
+    // A fine double rule inside the page edge.
+    ctx.strokeStyle = accent;
+    const m = W * 0.035;
+    ctx.lineWidth = Math.max(1, W * 0.0022);
+    ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
+    ctx.lineWidth = Math.max(1, W * 0.0009);
+    const m2 = m + W * 0.008;
+    ctx.strokeRect(m2, m2, W - 2 * m2, H - 2 * m2);
+  } else if (layer === 'under' && kind === 'rule') {
+    ctx.fillStyle = accent;
+    ctx.globalAlpha = 0.8;
+    ctx.fillRect(W * 0.09, H * 0.055, W * 0.08, Math.max(1, W * 0.002));
+  } else if (layer === 'under' && kind === 'confetti') {
+    // Scattered dots and short streamers in the margins, the same on every render.
+    let r = 4242 + Math.round(W);
+    const rand = () => ((r = (r * 1103515245 + 12345) >>> 0) >>> 8) / 16777216;
+    const colours = [accent, '#ffd166', '#6ec6ff', '#9be2b0', '#c9b6e8'];
+    for (let i = 0; i < 46; i += 1) {
+      const edge = rand();
+      // Keep to a band around the edges so photos are clear.
+      const band = W * 0.07;
+      let x = rand() * W;
+      let y = rand() * H;
+      if (edge < 0.25) y = rand() * band;
+      else if (edge < 0.5) y = H - rand() * band;
+      else if (edge < 0.75) x = rand() * band;
+      else x = W - rand() * band;
+      ctx.fillStyle = colours[i % colours.length]!;
+      ctx.globalAlpha = 0.75;
+      const s = W * (0.004 + rand() * 0.006);
+      if (i % 3 === 0) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rand() * Math.PI);
+        ctx.fillRect(-s * 1.6, -s * 0.4, s * 3.2, s * 0.8);
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (layer === 'under' && kind === 'sprockets') {
+    // Film strip edges with sprocket holes, down both sides.
+    const bw = W * 0.055;
+    ctx.fillStyle = '#0b0a0c';
+    ctx.fillRect(0, 0, bw, H);
+    ctx.fillRect(W - bw, 0, bw, H);
+    ctx.fillStyle = 'rgba(240,235,225,0.85)';
+    const hw = bw * 0.42;
+    const hh = bw * 0.3;
+    const step = bw * 0.75;
+    for (let y = step / 2; y < H; y += step) {
+      ctx.fillRect((bw - hw) / 2, y - hh / 2, hw, hh);
+      ctx.fillRect(W - bw + (bw - hw) / 2, y - hh / 2, hw, hh);
+    }
+  } else if (layer === 'over' && kind === 'stamp' && page.stampText) {
+    // A round postmark in the top corner, slightly faded.
+    const cx = W * 0.83;
+    const cy = H * 0.085;
+    const rad = W * 0.075;
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.22);
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = accent;
+    ctx.fillStyle = accent;
+    ctx.lineWidth = Math.max(1, W * 0.003);
+    ctx.beginPath();
+    ctx.arc(0, 0, rad, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, rad * 0.8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    let px = rad * 0.34;
+    ctx.font = fontCss('sans', px);
+    while (ctx.measureText(page.stampText).width > rad * 1.45 && px > rad * 0.15) {
+      px *= 0.9;
+      ctx.font = fontCss('sans', px);
+    }
+    ctx.fillText(page.stampText, 0, 0);
+    // Wavy cancellation lines to the left.
+    ctx.beginPath();
+    for (let k = -1; k <= 1; k += 1) {
+      const y = k * rad * 0.35;
+      ctx.moveTo(-rad * 2.6, y);
+      for (let x = -rad * 2.6; x < -rad * 1.1; x += rad * 0.2)
+        ctx.quadraticCurveTo(x + rad * 0.05, y - rad * 0.12, x + rad * 0.1, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 async function drawCell(
   ctx: AnyContext2D,
   page: Page,
@@ -434,12 +590,16 @@ export async function renderPage(
   ctx.fillStyle = page.background;
   ctx.fillRect(0, 0, W, H);
   if (page.texture === 'paper') drawPaper(ctx, W, H);
+  else if (page.texture === 'linen') drawLinen(ctx, W, H);
+  else if (page.texture === 'grain') drawGrain(ctx, W, H);
+  drawOrnament(ctx, page, W, H, 'under');
 
   const rects = page.cells.map((cell) => cellRect(page, cell, W, H));
   if (page.text?.position === 'below' && rects.length) centreWithCaption(ctx, page, rects, W, H);
   for (const [i, cell] of page.cells.entries()) {
     await drawCell(ctx, page, cell, rects[i]!, lookup, W);
   }
+  drawOrnament(ctx, page, W, H, 'over');
   if (page.text) drawText(ctx, page, page.text, W, H, rects);
   if (page.pageNumber) drawPageNumber(ctx, page, W, H, rects);
   return canvas;

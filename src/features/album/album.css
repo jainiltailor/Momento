@@ -1,0 +1,18 @@
+.flipbook-panel {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.flipbook-panel h4,
+.flipbook-panel p {
+  margin: 0;
+}
+
+.flipbook-video {
+  width: 100%;
+  max-width: 240px;
+  border-radius: 12px;
+  background: #000;
+}

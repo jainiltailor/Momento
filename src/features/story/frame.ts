@@ -750,6 +750,34 @@ export function drawFrame(
       case 'zoom':
         draw(shot, 1 + 0.22 * (1 - q));
         break;
+      case 'pageturn': {
+        // The old page turns away from right to left, showing the new one beneath.
+        draw(shot);
+        const e = ease(raw);
+        const edge = W * (1 - e);
+        // Shadow of the turning page on the new one.
+        const sh = ctx.createLinearGradient(edge, 0, edge + W * 0.14, 0);
+        sh.addColorStop(0, `rgba(0,0,0,${0.35 * (1 - e)})`);
+        sh.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sh;
+        ctx.fillRect(edge, 0, W * 0.14, H);
+        if (prev) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, edge, H);
+          ctx.clip();
+          draw(prev);
+          ctx.restore();
+        }
+        // The back of the turning page: a light strip that narrows as it lands.
+        const flap = W * 0.22 * Math.sin(Math.PI * e);
+        const g = ctx.createLinearGradient(edge - flap, 0, edge, 0);
+        g.addColorStop(0, 'rgba(250,248,244,0.95)');
+        g.addColorStop(1, 'rgba(205,200,192,0.95)');
+        ctx.fillStyle = g;
+        ctx.fillRect(edge - flap, 0, flap, H);
+        break;
+      }
       case 'wipe': {
         // A hard edge sweeps from left to right.
         if (prev) draw(prev);
