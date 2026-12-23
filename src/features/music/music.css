@@ -175,3 +175,19 @@
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
+
+.length-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.length-choice > span:first-child {
+  margin-right: 0.2rem;
+  font-weight: 600;
+}
+
+.length-hint {
+  font-size: 0.85rem;
+}

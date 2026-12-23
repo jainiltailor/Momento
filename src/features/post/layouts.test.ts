@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { postSizes } from './questions.ts';
 import { buildPostRecipes, photosIn, type PhotoInfo, type PostOptions } from './layouts.ts';
 
 const photos: PhotoInfo[] = [
@@ -64,5 +65,37 @@ describe('buildPostRecipes', () => {
     expect(hero.itemId).toBe('b');
     expect(polaroid!.pages[0]!.cells.every((c) => c.frame === 'polaroid')).toBe(true);
     expect(grid!.pages[0]!.text).toBeUndefined();
+  });
+});
+
+describe('post shapes and long carousels', () => {
+  const many = Array.from({ length: 24 }, (_, i) => ({
+    id: `p${i}`,
+    orientation: (i % 3 === 0 ? 'landscape' : 'portrait') as PhotoInfo['orientation'],
+    takenAt: i * 1000,
+    score: 50 + i,
+  }));
+
+  it('takes up to 20 slides', () => {
+    const recipes = buildPostRecipes(many, opts({ format: 'carousel' }));
+    expect(recipes[0]!.pages.length).toBe(20);
+  });
+
+  it('keeps polaroids on a wide landscape post', () => {
+    const recipes = buildPostRecipes(
+      many.slice(0, 5),
+      opts({ format: 'collage', ratio: '1.91:1' }),
+    );
+    const scrap = recipes.find((r) => r.pages[0]!.cells.some((c) => c.frame === 'polaroid'))!;
+    for (const c of scrap.pages[0]!.cells) {
+      expect(c.y).toBeGreaterThanOrEqual(-0.05);
+      expect(c.y + c.h).toBeLessThanOrEqual(1.05);
+    }
+  });
+
+  it('gives exact pixel sizes for each shape', () => {
+    expect(postSizes('3:4')['1080p']).toEqual({ width: 1080, height: 1440 });
+    expect(postSizes('4:5')['4k']).toEqual({ width: 2160, height: 2700 });
+    expect(postSizes('1.91:1')['1080p']).toEqual({ width: 1080, height: 565 });
   });
 });

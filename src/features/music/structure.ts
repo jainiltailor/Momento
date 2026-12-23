@@ -44,8 +44,10 @@ export interface SongStructure {
   sections: Section[];
   /** Big moments: starts of drops and choruses, in seconds. */
   hits: number[];
-  /** Best first, up to three, at least 10 s apart. */
+  /** Best first, up to three, at least 10 s apart; for the first clip length asked for. */
   suggestions: ClipSuggestion[];
+  /** The same, for every clip length asked for. */
+  byLength: Record<number, ClipSuggestion[]>;
 }
 
 interface FrameFeatures {
@@ -441,7 +443,10 @@ export function suggestClips(
   // Labels stay unique: a second pick inside the same part names its time.
   const used = new Set<string>();
   for (const p of picked) {
-    if (used.has(p.label)) p.label = `${p.label.replace(/, later$/, '')} at ${formatTime(p.start)}`;
+    if (used.has(p.label)) {
+      const first = picked.find((q) => q !== p && q.label === p.label)!;
+      p.label = `${p.label.replace(/, later$/, '')} (${p.start < first.start ? 'earlier' : 'later'})`;
+    }
     used.add(p.label);
   }
   return picked;
@@ -453,17 +458,20 @@ export function analyseStructure(
   samples: Float32Array,
   sampleRate: number,
   downbeats: readonly number[],
-  clipLength: number,
+  clipLength: number | readonly number[],
 ): SongStructure {
+  const lengths = typeof clipLength === 'number' ? [clipLength] : [...clipLength];
   const duration = samples.length / sampleRate;
   const features = frameFeatures(samples, sampleRate);
   const units = toUnits(features, unitEdges(duration, downbeats));
   if (units.length < 4) {
     const sections: Section[] = [{ start: 0, end: duration, kind: 'verse', energy: 1, repeat: 0 }];
+    const suggestions = [{ start: 0, label: 'Start', reason: 'The start of the song', score: 0 }];
     return {
       sections,
       hits: [],
-      suggestions: [{ start: 0, label: 'Start', reason: 'The start of the song', score: 0 }],
+      suggestions,
+      byLength: Object.fromEntries(lengths.map((l) => [l, suggestions])),
     };
   }
   const brights = units.map((u) => u.bright).sort((a, b) => a - b);
@@ -498,12 +506,9 @@ export function analyseStructure(
   for (const r of raw) r.energy = round3(r.energy / maxE);
   const sections = label(raw);
   const hits = sections.filter((s) => isPeakKind(s.kind) && s.start > 0).map((s) => s.start);
-  const suggestions = suggestClips(
-    sections,
-    units.map((u) => u.start),
-    units.map((u) => u.loud),
-    duration,
-    clipLength,
-  );
-  return { sections, hits, suggestions };
+  const starts = units.map((u) => u.start);
+  const louds = units.map((u) => u.loud);
+  const byLength: Record<number, ClipSuggestion[]> = {};
+  for (const l of lengths) byLength[l] = suggestClips(sections, starts, louds, duration, l);
+  return { sections, hits, suggestions: byLength[lengths[0]!]!, byLength };
 }

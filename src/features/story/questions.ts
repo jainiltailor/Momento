@@ -31,9 +31,10 @@ export const STORY_QUESTIONS: Question[] = [
   },
   {
     id: 'length',
-    title: 'How long?',
+    title: 'Fill the whole length?',
+    help: 'You chose the length with your music.',
     options: [
-      { value: 'full', label: '30 seconds' },
+      { value: 'full', label: 'Yes, the full length' },
       { value: 'fit', label: 'Shorter if I have few photos' },
     ],
   },

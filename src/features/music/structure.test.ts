@@ -88,6 +88,20 @@ describe('song structure', () => {
     expect(a.bestStart).toBeLessThanOrEqual(a.duration - 30);
   });
 
+  it('suggests a clip for every story length', () => {
+    for (const l of [15, 30, 60, 90]) {
+      const c = a.clips[l]!;
+      expect(c.suggestions.length).toBeGreaterThanOrEqual(1);
+      expect(c.bestStart + l).toBeLessThanOrEqual(a.duration + 0.01);
+    }
+    // A short clip still leads into a chorus.
+    expect(
+      CHORUS_STARTS.some(
+        (ch) => ch - a.clips[15]!.bestStart >= -1 && ch - a.clips[15]!.bestStart <= 8,
+      ),
+    ).toBe(true);
+  });
+
   it('never suggests the intro or the fade-out', () => {
     for (const s of a.suggestions) {
       expect(s.start).toBeGreaterThanOrEqual(10);

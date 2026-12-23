@@ -6,11 +6,19 @@ import { PhotoPicker } from '../media/PhotoPicker.tsx';
 import { sortByDate, useMedia } from '../media/store.ts';
 import { renderFull, type Variant } from '../output/outputStore.ts';
 import { chooseQuality } from '../output/quality.ts';
+import { GridPreview } from '../output/GridPreview.tsx';
 import { VariantResults } from '../output/VariantResults.tsx';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
-import { currentAnswers, generatePosts, POST_SIZES, usePost, usePostOutput } from './store.ts';
-import { FORMAT_LIMITS, POST_QUESTIONS, type PostFormat } from './questions.ts';
+import {
+  currentAnswers,
+  currentRatio,
+  generatePosts,
+  postSizes,
+  usePost,
+  usePostOutput,
+} from './store.ts';
+import { FORMAT_LIMITS, POST_QUESTIONS, RATIO_ASPECT, type PostFormat } from './questions.ts';
 
 interface PostScreenProps {
   onBack: () => void;
@@ -81,7 +89,7 @@ export function PostScreen({ onBack }: PostScreenProps) {
           <VariantResults
             store={usePostOutput}
             unit="slide"
-            aspect={4 / 5}
+            aspect={RATIO_ASPECT[currentRatio()]}
             renderDownload={(v) => <PostDownload variant={v} />}
           />
         </>
@@ -93,11 +101,12 @@ export function PostScreen({ onBack }: PostScreenProps) {
 function PostDownload({ variant }: { variant: Variant }) {
   const [progress, setProgress] = useState<string | null>(null);
   const ids = variant.pages.flatMap((p) => p.cells.map((c) => c.itemId));
-  const quality = chooseQuality(ids, POST_SIZES);
+  const quality = chooseQuality(ids, postSizes(currentRatio()));
   const { width, height } = quality.size;
   const title = useProject((s) => s.hints.title);
   const base = slugify(title || 'momento-post');
   const multi = variant.pages.length > 1;
+  const firstSlide = usePostOutput((s) => s.previews[variant.id]?.[0] ?? null);
 
   const render = async () => {
     setProgress('Preparing full quality…');
@@ -160,6 +169,7 @@ function PostDownload({ variant }: { variant: Variant }) {
           {progress}
         </p>
       )}
+      <GridPreview src={firstSlide} aspect={width / height} />
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { decodeScaled } from '../analysis/decode.ts';
 import { useAnalysis } from '../analysis/store.ts';
 import { useMedia } from '../media/store.ts';
-import { drawFrame, itemsInPlan, type FrameSource } from './frame.ts';
+import { coverTime, drawFrame, itemsInPlan, SAFE_ZONE, type FrameSource } from './frame.ts';
 import { gradeForStory } from './grade.ts';
 import type { StoryPlan } from './plan.ts';
 
@@ -36,6 +36,7 @@ export function StoryPreview({
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
+  const [showSafe, setShowSafe] = useState(false);
 
   // Load what this plan shows.
   useEffect(() => {
@@ -111,7 +112,7 @@ export function StoryPreview({
     };
     if (!playing) {
       // At the very start the first shot is still fading in, so show a moment later as the poster.
-      const poster = time > 0 ? time : Math.min(1.2, plan.duration / 2);
+      const poster = time > 0 ? time : coverTime(plan);
       drawFrame(ctx, plan, Math.min(poster, plan.duration - 0.01), PREVIEW_W, PREVIEW_H, sourceAt);
       return;
     }
@@ -148,12 +149,15 @@ export function StoryPreview({
 
   return (
     <div className={`story-preview${large ? ' is-large' : ''}`}>
-      <canvas
-        ref={canvasRef}
-        width={PREVIEW_W}
-        height={PREVIEW_H}
-        aria-label={`${label} preview`}
-      />
+      <div className="story-canvas-wrap">
+        <canvas
+          ref={canvasRef}
+          width={PREVIEW_W}
+          height={PREVIEW_H}
+          aria-label={`${label} preview`}
+        />
+        {showSafe && <SafeZoneOverlay />}
+      </div>
       <div className="story-preview-bar">
         <button
           type="button"
@@ -170,8 +174,67 @@ export function StoryPreview({
         <span className="muted story-time">
           {time.toFixed(0)}s / {plan.duration.toFixed(0)}s
         </span>
+        {large && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            aria-pressed={showSafe}
+            onClick={() => setShowSafe((v) => !v)}
+            title="Shows where the app's buttons and caption cover the video"
+          >
+            {showSafe ? 'Hide buttons' : 'Show app buttons'}
+          </button>
+        )}
       </div>
       {musicUrl && <audio ref={audioRef} src={musicUrl} preload="auto" />}
     </div>
+  );
+}
+
+/**
+ * A rough mock of the buttons and text that Reels and Stories draw over a
+ * video, so users can see that nothing important is covered. Generic shapes
+ * only; the dashed box is the safe zone.
+ */
+function SafeZoneOverlay() {
+  const W = 1080;
+  const H = 1920;
+  const top = SAFE_ZONE.top * H;
+  const bottom = (1 - SAFE_ZONE.bottom) * H;
+  const side = SAFE_ZONE.side * W;
+  const shade = 'rgba(0,0,0,0.45)';
+  const ui = 'rgba(255,255,255,0.85)';
+  return (
+    <svg
+      className="safe-overlay"
+      viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <rect x={0} y={0} width={W} height={top} fill={shade} />
+      <rect x={0} y={bottom} width={W} height={H - bottom} fill={shade} />
+      {/* Account row at the top */}
+      <circle cx={110} cy={150} r={48} fill={ui} />
+      <rect x={180} y={128} width={260} height={22} rx={11} fill={ui} />
+      <rect x={180} y={164} width={170} height={18} rx={9} fill={ui} opacity={0.7} />
+      {/* Buttons down the right */}
+      {[0, 1, 2, 3].map((k) => (
+        <circle key={k} cx={W - 90} cy={1150 + k * 150} r={42} fill={ui} />
+      ))}
+      {/* Caption and sound at the bottom */}
+      <rect x={60} y={bottom + 120} width={620} height={26} rx={13} fill={ui} />
+      <rect x={60} y={bottom + 170} width={480} height={22} rx={11} fill={ui} opacity={0.75} />
+      <rect x={60} y={bottom + 220} width={360} height={22} rx={11} fill={ui} opacity={0.6} />
+      <rect
+        x={side}
+        y={top}
+        width={W - 2 * side}
+        height={bottom - top}
+        fill="none"
+        stroke="#7cf"
+        strokeWidth={6}
+        strokeDasharray="24 16"
+      />
+    </svg>
   );
 }

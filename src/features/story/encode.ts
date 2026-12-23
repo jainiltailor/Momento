@@ -8,9 +8,9 @@ import {
   Output,
   QUALITY_HIGH,
 } from 'mediabunny';
-import { context2d, createCanvas } from '../../lib/canvas.ts';
+import { canvasToBlob, context2d, createCanvas } from '../../lib/canvas.ts';
 import { ensureFonts } from '../../lib/render/fonts.ts';
-import { drawFrame } from './frame.ts';
+import { coverTime, drawFrame } from './frame.ts';
 import type { StoryPlan } from './plan.ts';
 import { RenderSources } from './sources.ts';
 
@@ -92,6 +92,27 @@ interface EncodeArgs {
 }
 
 /** Render every frame and encode an MP4 (H.264 + AAC). Uses WebCodecs, or ffmpeg.wasm when it isn't available. */
+/**
+ * The cover image for a story: the frame at `coverTime`, as a JPEG. Only the
+ * shots on screen at that moment are loaded.
+ */
+export async function renderCover(plan: StoryPlan, width = 1080, height = 1920): Promise<Blob> {
+  await ensureFonts();
+  const t = coverTime(plan);
+  const shots = plan.shots.filter((s) => s.end > t - 0.9 && s.start <= t);
+  const mini: StoryPlan = { ...plan, shots };
+  const sources = new RenderSources(Math.max(width, height));
+  try {
+    await sources.prepare(mini);
+    for (const s of shots) await sources.advance(s, t - s.start);
+    const canvas = createCanvas(width, height);
+    drawFrame(context2d(canvas), mini, t, width, height, sources.sourceAt);
+    return await canvasToBlob(canvas, 'image/jpeg', 0.92);
+  } finally {
+    sources.release();
+  }
+}
+
 export async function encodeStory(args: EncodeArgs): Promise<Blob> {
   await ensureFonts();
   if (await canUseWebCodecs(args.width, args.height)) return encodeWebCodecs(args);
@@ -121,7 +142,8 @@ async function renderFrames(
       const shot = plan.shots[i];
       if (shot) await sources.advance(shot, t - shot.start);
       const prev = plan.shots[i - 1];
-      if (prev && t - (shot?.start ?? 0) < 0.6) await sources.advance(prev, t - prev.start);
+      // Transitions draw the previous shot for up to 0.8 s (light leaks).
+      if (prev && t - (shot?.start ?? 0) < 0.85) await sources.advance(prev, t - prev.start);
       drawFrame(ctx, plan, t, width, height, sources.sourceAt);
       await onFrame(canvas, f);
       if (f % 10 === 0) onProgress({ stage: 'rendering', done: f, total });

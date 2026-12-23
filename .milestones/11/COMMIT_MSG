@@ -1,0 +1,15 @@
+feat(m11): Instagram format fixes: 3:4 posts, 20 slides, safe zones, lengths, cover
+
+- Post shapes: 3:4 (default, 1080 x 1440), 4:5, 1:1 and 1.91:1; every
+  slide of a carousel uses the same shape; export sizes per shape
+- Carousels take up to 20 slides (best 10 picked by default)
+- Profile-grid preview for posts and the story cover, with Instagram's
+  3:4 tile crop
+- Story text inside the Reels safe zone (14% top, 35% bottom, 6% sides):
+  title moved up, date labels below the account row
+- "Show app buttons" overlay on the large story preview
+- Story lengths 15, 30, 60 and 90 s, chosen with the music; the best
+  part of the song is worked out for each length
+- Cover image export (1080 x 1920 JPEG of the title frame)
+- Videos over 30 s are made at up to 2K to keep files and memory sane
+- Light-leak transitions keep the previous video moving to the end

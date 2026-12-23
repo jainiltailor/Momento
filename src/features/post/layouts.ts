@@ -1,6 +1,6 @@
 import type { Mood } from '../context/context.ts';
 import type { Cell, FontId, Look, Page, TextBlock } from '../../lib/render/recipe.ts';
-import type { PostFormat } from './questions.ts';
+import { RATIO_ASPECT, type PostFormat, type PostRatio } from './questions.ts';
 
 /** What the layout needs to know about each photo. */
 export interface PhotoInfo {
@@ -12,6 +12,8 @@ export interface PhotoInfo {
 
 export interface PostOptions {
   format: PostFormat;
+  /** Post shape; 3:4 when not given. */
+  ratio?: PostRatio;
   mood: Mood;
   text: 'none' | 'title' | 'titleDate';
   strength: 'natural' | 'light' | 'strong';
@@ -215,11 +217,13 @@ export function fitToTemplate(
 const rank = (p: PhotoInfo) =>
   p.orientation === 'landscape' ? 2 : p.orientation === 'square' ? 1 : 0;
 
-const POST_ASPECT = 4 / 5;
+/** Most slides a carousel can hold (Instagram's in-app limit). */
+export const MAX_SLIDES = 20;
 
 export function buildPostRecipes(photos: readonly PhotoInfo[], o: PostOptions): PostRecipe[] {
   if (photos.length === 0) return [];
   const ranked = [...photos].sort((a, b) => b.score - a.score);
+  const aspect = RATIO_ASPECT[o.ratio ?? '3:4'];
 
   if (o.format === 'single') {
     const a = ranked[0]!;
@@ -264,7 +268,7 @@ export function buildPostRecipes(photos: readonly PhotoInfo[], o: PostOptions): 
   }
 
   if (o.format === 'carousel') {
-    const ordered = carouselOrder(photos.slice(0, 10));
+    const ordered = carouselOrder(photos.slice(0, MAX_SLIDES));
     const bleed = ordered.map((p, i) =>
       page(o, [full(p.id)], { text: i === 0 ? text(o) : undefined }),
     );
@@ -284,7 +288,8 @@ export function buildPostRecipes(photos: readonly PhotoInfo[], o: PostOptions): 
     for (let i = 0; i < rest.length; i += 1) {
       const p = rest[i]!;
       const q = rest[i + 1];
-      if (p.orientation === 'landscape' && q?.orientation === 'landscape') {
+      // Two landscape photos stack on one slide, unless the slide itself is wide.
+      if (aspect <= 1 && p.orientation === 'landscape' && q?.orientation === 'landscape') {
         editorial.push(
           page(
             o,
@@ -329,7 +334,7 @@ export function buildPostRecipes(photos: readonly PhotoInfo[], o: PostOptions): 
   const [t1, t2] = COLLAGE[chosen.length]!;
   const hasText = text(o) !== undefined;
   const toCells = (rects: Rect[], band = 0) => {
-    const fitted = fitToTemplate(chosen, rects, POST_ASPECT * (1 / (1 - band)));
+    const fitted = fitToTemplate(chosen, rects, aspect * (1 / (1 - band)));
     // With a text band at the bottom, the photos share the space above it.
     return rects.map(([x, y, w, h], i) => ({
       itemId: fitted[i]!.id,
@@ -343,8 +348,9 @@ export function buildPostRecipes(photos: readonly PhotoInfo[], o: PostOptions): 
   // Polaroids move down and shrink a little to leave the top for the title.
   const top = hasText ? 0.17 : 0;
   const polaroids: Cell[] = POLAROID[chosen.length]!.map(([cx, cy, w0, rotate], i) => {
-    const w = w0 * (hasText ? 0.9 : 1);
-    const h = (w * POST_ASPECT) / 0.86; // polaroid card is a little taller than wide
+    // On wider pages the cards shrink so they keep their height on the page.
+    const w = w0 * (hasText ? 0.9 : 1) * Math.min(1, 0.8 / aspect);
+    const h = (w * aspect) / 0.86; // polaroid card is a little taller than wide
     const y = top + cy * (1 - top);
     return { itemId: chosen[i]!.id, x: cx - w / 2, y: y - h / 2, w, h, frame: 'polaroid', rotate };
   });

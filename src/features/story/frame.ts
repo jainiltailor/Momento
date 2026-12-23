@@ -48,6 +48,20 @@ function noise(a: number, b: number): number {
 
 type Rect = { x: number; y: number; w: number; h: number };
 
+/**
+ * The part of a 9:16 frame that Reels and Stories don't cover with buttons,
+ * the caption and the account name, as shares of the frame. Meta's Reels
+ * margins: 14% top, 35% bottom, 6% each side.
+ */
+export const SAFE_ZONE = { top: 0.14, bottom: 0.35, side: 0.06 } as const;
+
+/** A good moment for the cover: the title fully shown, else just after the opening fade. */
+export function coverTime(plan: StoryPlan): number {
+  const t = plan.title;
+  const at = t ? Math.min(t.end - 0.5, t.start + 1.9) : 1.2;
+  return Math.max(0, Math.min(at, plan.duration - 0.05));
+}
+
 function cells(shot: Shot, W: number, H: number): Rect[] {
   const g = Math.round(W * 0.008);
   if (shot.layout === 'split2') {
@@ -307,12 +321,15 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
   const appear = words.map((_, k) => beats[k] ?? title.start + 0.15 + k * step);
   const lastIn = (appear.at(-1) ?? title.start) + 0.25;
 
-  const g = ctx.createLinearGradient(0, H * 0.5, 0, H);
-  const shade = 0.55 * fadeOut * clamp01((t - title.start) / 0.3);
+  // The title sits in the lower part of the safe zone, above Instagram's caption area.
+  const y = H * 0.56;
+  const g = ctx.createLinearGradient(0, H * 0.32, 0, H * 0.8);
+  const shade = 0.5 * fadeOut * clamp01((t - title.start) / 0.3);
   g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, `rgba(0,0,0,${shade})`);
+  g.addColorStop(0.55, `rgba(0,0,0,${shade})`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, H * 0.5, W, H * 0.5);
+  ctx.fillRect(0, H * 0.32, W, H * 0.48);
 
   ctx.save();
   ctx.fillStyle = '#fff';
@@ -325,11 +342,10 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
   const space = () => ctx.measureText(' ').width;
   const width = () =>
     words.reduce((a, w) => a + ctx.measureText(w).width, 0) + space() * (words.length - 1);
-  while (words.length && width() > W * 0.86 && size > px * 0.45) {
+  while (words.length && width() > W * (1 - 2 * SAFE_ZONE.side - 0.04) && size > px * 0.45) {
     size *= 0.92;
     ctx.font = fontCss(title.font, size);
   }
-  const y = H * 0.72;
   let x = (W - width()) / 2;
   ctx.textAlign = 'left';
   words.forEach((word, k) => {
@@ -376,12 +392,14 @@ function drawCaption(ctx: AnyContext2D, shot: Shot, t: number, W: number, H: num
   ctx.font = fontCss('sans', px);
   const text = shot.caption.toUpperCase();
   const w = ctx.measureText(text).width + px * 1.2;
-  const x = W * 0.06 - (1 - inP) * W * 0.12;
+  // Just inside the safe zone, below the account name and close button.
+  const x = W * (SAFE_ZONE.side + 0.01) - (1 - inP) * W * 0.12;
+  const top = H * (SAFE_ZONE.top + 0.01);
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(x, H * 0.08, w, px * 1.8);
+  ctx.fillRect(x, top, w, px * 1.8);
   ctx.fillStyle = '#fff';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + px * 0.6, H * 0.08 + px * 0.9);
+  ctx.fillText(text, x + px * 0.6, top + px * 0.9);
   ctx.restore();
 }
 

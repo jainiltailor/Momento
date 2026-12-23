@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
-import type { Tier } from '../analysis/capability.ts';
 import { rankItems, useAnalysis } from '../analysis/store.ts';
 import { dateRangeLabel, type Mood } from '../context/context.ts';
 import { sortByDate, useMedia } from '../media/store.ts';
@@ -10,18 +9,23 @@ import { useProject } from '../project/store.ts';
 import type { Answers } from '../wizard/types.ts';
 import { withDefaults } from '../wizard/types.ts';
 import { buildPostRecipes, type PhotoInfo } from './layouts.ts';
-import { FORMAT_LIMITS, POST_QUESTIONS, postDefaults, type PostFormat } from './questions.ts';
+import {
+  FORMAT_LIMITS,
+  POST_QUESTIONS,
+  postDefaults,
+  postSizes,
+  RATIO_ASPECT,
+  type PostFormat,
+  type PostRatio,
+} from './questions.ts';
 
-export const POST_SIZES: Record<Tier, { width: number; height: number }> = {
-  '4k': { width: 2160, height: 2700 },
-  '2k': { width: 1440, height: 1800 },
-  '1080p': { width: 1080, height: 1350 },
-  '720p': { width: 1080, height: 1350 },
-};
+export { postSizes };
+
+export const currentRatio = (): PostRatio => (currentAnswers().ratio as PostRatio) ?? '3:4';
 
 export const usePostOutput = createOutputStore({
   module: 'post',
-  previewSize: { width: 480, height: 600 },
+  previewSize: () => ({ width: 480, height: Math.round(480 / RATIO_ASPECT[currentRatio()]) }),
   pool: (variant: Variant) => {
     const used = new Set(variant.pages.flatMap((p) => p.cells.map((c) => c.itemId)));
     return usablePhotos()
@@ -111,6 +115,7 @@ export async function generatePosts() {
 
   const recipes = buildPostRecipes(chosen.map(info), {
     format,
+    ratio: (a.ratio as PostRatio) ?? '3:4',
     mood: a.mood as Mood,
     text: a.text as 'none' | 'title' | 'titleDate',
     strength: a.strength as 'natural' | 'light' | 'strong',

@@ -225,3 +225,14 @@ describe('song-aware, modern edits', () => {
     expect(cinematic.shots.some((s) => s.fit === 'frame')).toBe(true);
   });
 });
+
+describe('cover and safe zone', () => {
+  it('picks a cover moment with the whole title shown', async () => {
+    const { coverTime, SAFE_ZONE } = await import('./frame.ts');
+    const plan = buildPlan(media, music(120, 'medium'), opts({ variant: 'cinematic' }));
+    const t = coverTime(plan);
+    expect(t).toBeGreaterThan(plan.title!.start + 1);
+    expect(t).toBeLessThan(plan.title!.end);
+    expect(SAFE_ZONE.top + SAFE_ZONE.bottom).toBeLessThan(0.55);
+  });
+});

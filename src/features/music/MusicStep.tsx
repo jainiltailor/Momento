@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatDuration } from '../../lib/format.ts';
-import { CLIP_LENGTH, ENERGY_STEP, type MusicAnalysis } from './beats.ts';
+import { CLIP_LENGTHS, ENERGY_STEP, type MusicAnalysis } from './beats.ts';
 import { MUSIC_ACCEPT } from './decode.ts';
 import { clipBeats, useMusic } from './store.ts';
 import { sectionName } from './structure.ts';
@@ -13,9 +13,22 @@ const PACE_HINT = {
   slow: 'Photos will change every 4–8 beats, with slow pans and fades.',
 } as const;
 
-/** Upload a song, see its beats and energy, and pick the 30 seconds to use. */
+/** Choose the story length, upload a song, see its beats and parts, and pick the clip to use. */
 export function MusicStep() {
-  const { status, error, analysis, file, url, start, load, setStart, skip, clear } = useMusic();
+  const {
+    status,
+    error,
+    analysis,
+    file,
+    url,
+    start,
+    length,
+    load,
+    setStart,
+    setLength,
+    skip,
+    clear,
+  } = useMusic();
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -25,6 +38,28 @@ export function MusicStep() {
         The video is cut to the beat of your song, so it's built after you choose it. Your song
         stays on this device.
       </p>
+
+      <div className="length-choice" role="group" aria-label="Video length">
+        <span>Length</span>
+        {CLIP_LENGTHS.map((l) => (
+          <button
+            key={l}
+            type="button"
+            className={`chip${length === l ? ' is-on' : ''}`}
+            aria-pressed={length === l}
+            onClick={() => setLength(l)}
+          >
+            {l} s
+          </button>
+        ))}
+        <span className="muted length-hint">
+          {length <= 15
+            ? 'Quick and punchy'
+            : length <= 30
+              ? 'The usual story length'
+              : 'Room for more photos'}
+        </span>
+      </div>
 
       {status !== 'ready' && (
         <div className="music-actions">
@@ -86,7 +121,13 @@ export function MusicStep() {
               ? PACE_HINT[analysis.pace]
               : "We couldn't find a steady beat, so the video will use slow, cinematic pacing."}
           </p>
-          <ClipPicker analysis={analysis} url={url} start={start} onStart={setStart} />
+          <ClipPicker
+            analysis={analysis}
+            url={url}
+            start={start}
+            clipLength={length}
+            onStart={setStart}
+          />
         </>
       )}
     </section>
@@ -97,18 +138,19 @@ interface ClipPickerProps {
   analysis: MusicAnalysis;
   url: string;
   start: number;
+  clipLength: number;
   onStart: (t: number) => void;
 }
 
-function ClipPicker({ analysis, url, start, onStart }: ClipPickerProps) {
+function ClipPicker({ analysis, url, start, clipLength, onStart }: ClipPickerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [playhead, setPlayhead] = useState<number | null>(null);
   const [pulse, setPulse] = useState(0);
-  const length = Math.min(CLIP_LENGTH, analysis.duration);
+  const length = Math.min(clipLength, analysis.duration);
   const end = start + length;
-  const maxStart = Math.max(0, analysis.duration - CLIP_LENGTH);
+  const maxStart = Math.max(0, analysis.duration - clipLength);
 
   // Draw energy bars, beat ticks and the chosen window.
   useEffect(() => {
@@ -221,11 +263,11 @@ function ClipPicker({ analysis, url, start, onStart }: ClipPickerProps) {
           <span className="muted">· {beatCount} beats</span>
         </p>
         <div className="clip-controls">
-          {start !== analysis.bestStart && (
+          {start !== (analysis.clips[clipLength]?.bestStart ?? analysis.bestStart) && (
             <button
               type="button"
               className="btn btn-sm btn-ghost"
-              onClick={() => onStart(analysis.bestStart)}
+              onClick={() => onStart(analysis.clips[clipLength]?.bestStart ?? analysis.bestStart)}
             >
               Use suggestion
             </button>
@@ -241,7 +283,7 @@ function ClipPicker({ analysis, url, start, onStart }: ClipPickerProps) {
           <span key={pulse} className={`beat-dot${playing ? ' is-on' : ''}`} aria-hidden="true" />
         </div>
       </div>
-      <ClipReason analysis={analysis} start={start} onStart={onStart} />
+      <ClipReason analysis={analysis} start={start} clipLength={clipLength} onStart={onStart} />
       <audio ref={audioRef} src={url} preload="auto" />
     </div>
   );
@@ -281,20 +323,23 @@ function SectionStrip({
 function ClipReason({
   analysis,
   start,
+  clipLength,
   onStart,
 }: {
   analysis: MusicAnalysis;
   start: number;
+  clipLength: number;
   onStart: (t: number) => void;
 }) {
-  const current = analysis.suggestions.find((s) => Math.abs(s.start - start) < 0.05);
-  const isBest = Math.abs(start - analysis.bestStart) < 0.05;
+  const choice = analysis.clips[clipLength] ?? analysis;
+  const current = choice.suggestions.find((s) => Math.abs(s.start - start) < 0.05);
+  const isBest = Math.abs(start - choice.bestStart) < 0.05;
   return (
     <div className="clip-reason">
       <p>
         {isBest ? (
           <>
-            <strong>Suggested:</strong> {analysis.bestReason}.
+            <strong>Suggested:</strong> {choice.bestReason}.
           </>
         ) : current ? (
           <>{current.reason}.</>
@@ -302,9 +347,9 @@ function ClipReason({
           <span className="muted">Your own choice.</span>
         )}
       </p>
-      {analysis.suggestions.length > 1 && (
+      {choice.suggestions.length > 1 && (
         <div className="clip-suggestions" role="group" aria-label="Good parts to try">
-          {analysis.suggestions.map((s, i) => (
+          {choice.suggestions.map((s, i) => (
             <button
               key={s.start}
               type="button"

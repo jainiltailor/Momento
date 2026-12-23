@@ -33,6 +33,8 @@ export interface MusicAnalysis {
   hits: number[];
   /** The best few clips, best first. */
   suggestions: ClipSuggestion[];
+  /** Best start, reason and suggestions for each story length. */
+  clips: Record<number, ClipChoice>;
   pace: 'fast' | 'medium' | 'slow';
 }
 
@@ -284,6 +286,14 @@ export function paceOf(bpm: number, energyMean: number): MusicAnalysis['pace'] {
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 export const CLIP_LENGTH = 30;
+/** Story lengths a user can choose, in seconds. */
+export const CLIP_LENGTHS = [15, 30, 60, 90] as const;
+
+export interface ClipChoice {
+  bestStart: number;
+  bestReason: string;
+  suggestions: ClipSuggestion[];
+}
 
 export function analyseMusic(samples: Float32Array, clipLength = CLIP_LENGTH): MusicAnalysis {
   const duration = samples.length / ANALYSIS_RATE;
@@ -293,18 +303,31 @@ export function analyseMusic(samples: Float32Array, clipLength = CLIP_LENGTH): M
   const downbeats = findDownbeats(beats, env);
   const energy = energyCurve(samples);
   const hasClearBeat = confidence >= 0.25 && beats.length >= 8;
+  const lengths = [clipLength, ...CLIP_LENGTHS.filter((l) => l !== clipLength)];
   const structure = analyseStructure(
     samples,
     ANALYSIS_RATE,
     hasClearBeat ? downbeats : [],
-    clipLength,
+    lengths,
   );
-  const max = Math.max(0, duration - clipLength);
   const grid = downbeats.length ? downbeats : beats;
-  const snap = (t: number) => (grid.length ? snapToBeat(t, grid, max) : round3(Math.min(t, max)));
-  const suggestions = structure.suggestions.map((sg) => ({ ...sg, start: snap(sg.start) }));
-  const top = suggestions[0];
-  const bestStart = top ? top.start : bestWindow(energy, duration, clipLength, grid);
+  const choose = (length: number): ClipChoice => {
+    const max = Math.max(0, duration - length);
+    const snap = (t: number) => (grid.length ? snapToBeat(t, grid, max) : round3(Math.min(t, max)));
+    const suggestions = (structure.byLength[length] ?? []).map((sg) => ({
+      ...sg,
+      start: snap(sg.start),
+    }));
+    const top = suggestions[0];
+    return {
+      bestStart: top ? top.start : bestWindow(energy, duration, length, grid),
+      bestReason: top?.reason ?? 'The liveliest part',
+      suggestions,
+    };
+  };
+  const clips: Record<number, ClipChoice> = {};
+  for (const l of lengths) clips[l] = choose(l);
+  const { bestStart, bestReason, suggestions } = clips[clipLength]!;
   const mean = energy.reduce((a, b) => a + b, 0) / Math.max(1, energy.length);
   return {
     duration: round3(duration),
@@ -315,7 +338,8 @@ export function analyseMusic(samples: Float32Array, clipLength = CLIP_LENGTH): M
     downbeats,
     energy,
     bestStart,
-    bestReason: top?.reason ?? 'The liveliest part',
+    bestReason,
+    clips,
     sections: structure.sections,
     hits: structure.hits,
     suggestions,

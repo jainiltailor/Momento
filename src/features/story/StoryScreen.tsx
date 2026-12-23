@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { canShareFiles, downloadBlob, shareFiles, slugify } from '../../lib/download.ts';
 import { isTouchDevice } from '../../lib/device.ts';
 import { keepAwake } from '../../lib/wakeLock.ts';
@@ -13,7 +13,8 @@ import { useUnsaved } from '../output/unsaved.ts';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
 import { decodeAudio, mixAudio } from './audio.ts';
-import { canUseWebCodecs, encodeStory, type EncodeProgress } from './encode.ts';
+import { canUseWebCodecs, encodeStory, renderCover, type EncodeProgress } from './encode.ts';
+import { GridPreview } from '../output/GridPreview.tsx';
 import { STORY_QUESTIONS } from './questions.ts';
 import { StoryPreview } from './StoryPreview.tsx';
 import {
@@ -153,6 +154,43 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
   const title = useProject((s) => s.hints.title);
   const key = JSON.stringify(variant.options) + quality.tier;
   const fresh = result && result.key === key ? result : null;
+  const [cover, setCover] = useState<{ file: File; url: string; key: string } | null>(null);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const planKey = JSON.stringify(variant.options);
+  const freshCover = cover && cover.key === planKey ? cover : null;
+  useEffect(
+    () => () => {
+      if (cover) URL.revokeObjectURL(cover.url);
+    },
+    [cover],
+  );
+
+  /** A 1080 × 1920 cover; Instagram shows its middle 3:4 on the profile grid. */
+  const makeCover = async () => {
+    setCoverBusy(true);
+    try {
+      const blob = await renderCover(variant.plan, 1080, 1920);
+      const file = new File([blob], `${slugify(title || 'momento-story')}-cover.jpg`, {
+        type: 'image/jpeg',
+      });
+      setCover({ file, url: URL.createObjectURL(file), key: planKey });
+      return file;
+    } catch (err) {
+      console.error(err);
+      setError('Making the cover failed. Try again, or use a frame from the video in Instagram.');
+      return null;
+    } finally {
+      setCoverBusy(false);
+    }
+  };
+
+  const saveCover = async () => {
+    const file = freshCover?.file ?? (await makeCover());
+    if (!file) return;
+    if (isTouchDevice() && canShareFiles([file]) && (await shareFiles([file], title || 'Momento')))
+      return;
+    downloadBlob(file, file.name);
+  };
 
   const make = async () => {
     setError(null);
@@ -287,6 +325,25 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
       {result && !fresh && !progress && (
         <p className="muted">You changed the video; make it again to download.</p>
       )}
+      <div className="story-cover">
+        <div>
+          <h4>Cover image</h4>
+          <p className="muted">
+            1080×1920 JPEG of the title frame, to pick as the reel's cover in Instagram.
+          </p>
+          <div className="download-actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={coverBusy || !!progress}
+              onClick={() => void (freshCover ? saveCover() : makeCover())}
+            >
+              {coverBusy ? 'Making the cover…' : freshCover ? 'Download cover' : 'Make cover'}
+            </button>
+          </div>
+        </div>
+        {freshCover && <GridPreview src={freshCover.url} aspect={9 / 16} label="Your reel" />}
+      </div>
       {error && <p className="notice is-warn">{error}</p>}
     </section>
   );

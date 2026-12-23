@@ -23,8 +23,6 @@ import {
 } from './plan.ts';
 import { STORY_QUESTIONS, storyDefaults } from './questions.ts';
 
-export const CLIP_SECONDS = 30;
-
 export interface StoryVariantState {
   id: StoryVariant;
   name: string;
@@ -118,13 +116,13 @@ function baseOptions(variant: StoryVariant): StoryOptions {
   const hints = useProject.getState().hints;
   const m = useMusic.getState();
   const vibe = a.vibe as Vibe;
-  const songLeft = m.analysis ? m.analysis.duration - m.start : CLIP_SECONDS;
+  const songLeft = m.analysis ? m.analysis.duration - m.start : m.length;
   const items = storyItems();
   const dates = dateRangeLabel(sortByDate(items).map((i) => i.takenAt));
   return {
     variant,
     vibe,
-    length: Math.max(5, Math.min(CLIP_SECONDS, songLeft)),
+    length: Math.max(5, Math.min(m.length, songLeft)),
     fit: a.length === 'fit',
     text: a.text as StoryOptions['text'],
     title: hints.title || (a.text !== 'none' ? dates : ''),
@@ -296,9 +294,14 @@ export function storyQuality(plan: StoryPlan, device: Tier | null): StoryQuality
     return i?.width ? [Math.min(i.width, i.height)] : [];
   });
   const fromInputs = inputTier(sides);
-  const tier = lowerTier(device ?? '1080p', fromInputs);
+  let tier = lowerTier(device ?? '1080p', fromInputs);
+  // Long videos at 4K make very large files and use a lot of memory.
+  const long = plan.duration > 35 && tier === '4k';
+  if (long) tier = '2k';
   const { width, height } = STORY_SIZE[tier];
-  let notice: string | null = null;
+  let notice: string | null = long
+    ? `Videos longer than 30 seconds are made at up to 2K (${width}×${height}) to keep the file size and memory use manageable.`
+    : null;
   if (tier === '1080p' || tier === '720p') {
     const why =
       fromInputs === tier

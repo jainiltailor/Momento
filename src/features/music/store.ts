@@ -18,6 +18,9 @@ interface MusicState {
   start: number;
   /** The user chose to make the video without music. */
   skipped: boolean;
+  /** Story length in seconds (15, 30, 60 or 90). */
+  length: number;
+  setLength: (seconds: number) => void;
   load: (file: File) => Promise<void>;
   setStart: (seconds: number) => void;
   skip: () => void;
@@ -49,6 +52,12 @@ export const useMusic = create<MusicState>((set, get) => ({
   analysis: null,
   start: 0,
   skipped: false,
+  length: CLIP_LENGTH,
+
+  setLength(seconds) {
+    const a = get().analysis;
+    set({ length: seconds, start: a ? (a.clips[seconds]?.bestStart ?? a.bestStart) : 0 });
+  },
 
   async load(file) {
     get().clear();
@@ -65,7 +74,8 @@ export const useMusic = create<MusicState>((set, get) => ({
       const samples = await decodeToMono(file);
       const analysis = await analyse(samples);
       if (gen !== generation) return;
-      set({ analysis, start: analysis.bestStart, status: 'ready' });
+      const choice = analysis.clips[get().length];
+      set({ analysis, start: choice?.bestStart ?? analysis.bestStart, status: 'ready' });
     } catch (err) {
       if (gen !== generation) return;
       const url = get().url;
@@ -82,15 +92,16 @@ export const useMusic = create<MusicState>((set, get) => ({
   setStart(seconds) {
     const a = get().analysis;
     if (!a) return;
-    const max = Math.max(0, a.duration - CLIP_LENGTH);
+    const max = Math.max(0, a.duration - get().length);
     const beats = a.downbeats.length ? a.downbeats : a.beats;
     const t = Math.min(max, Math.max(0, seconds));
     set({ start: beats.length ? snapToBeat(t, beats, max) : Math.round(t * 10) / 10 });
   },
 
   skip() {
+    const length = get().length;
     get().clear();
-    set({ skipped: true });
+    set({ skipped: true, length });
   },
 
   clear() {

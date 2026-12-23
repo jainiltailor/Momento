@@ -67,3 +67,37 @@
   border-radius: 8px;
   background: #000;
 }
+
+.story-cover {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.story-cover > div:first-child {
+  flex: 1 1 200px;
+}
+
+.story-cover h4 {
+  margin: 0 0 0.25rem;
+}
+
+.story-cover p {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.story-canvas-wrap {
+  position: relative;
+}
+
+.safe-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
