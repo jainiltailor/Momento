@@ -38,8 +38,9 @@ export function Wizard({
   onBack,
   doneLabel = 'Show my options',
 }: WizardProps) {
-  const [step, setStep] = useState(0);
   const context = useProject((s) => s.context);
+  // Context given on the overview already: start with the module's own questions.
+  const [step, setStep] = useState(() => (useProject.getState().context.trim() ? 1 : 0));
   const hints = useProject((s) => s.hints);
   const setContext = useProject((s) => s.setContext);
   const total = questions.length + 1;

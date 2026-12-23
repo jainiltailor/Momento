@@ -56,6 +56,9 @@ interface StoryState {
   describeChange: (id: StoryVariant, text: string) => StoryFeedback;
   undo: (id: StoryVariant) => void;
   resetVariant: (id: StoryVariant) => void;
+  /** The last video made, for "Download everything". */
+  made: File | null;
+  setMade: (file: File | null) => void;
   /** Change options directly (title style, video start points), with undo. */
   setOptions: (id: StoryVariant, patch: Partial<StoryOptions>) => void;
   reset: () => void;
@@ -207,6 +210,8 @@ export const useStory = create<StoryState>((set, get) => ({
   variants: [],
   selected: null,
   feedback: null,
+  made: null,
+  setMade: (made) => set({ made }),
   setPhase: (phase) => set({ phase }),
   answer: (id, value) => set((s) => ({ answers: { ...s.answers, [id]: value } })),
   select: (id) => set({ selected: id, feedback: null }),
@@ -279,7 +284,8 @@ export const useStory = create<StoryState>((set, get) => ({
     }));
   },
 
-  reset: () => set({ phase: 'music', answers: {}, variants: [], selected: null, feedback: null }),
+  reset: () =>
+    set({ phase: 'music', answers: {}, variants: [], selected: null, feedback: null, made: null }),
 }));
 
 onStartOver(() => useStory.getState().reset());

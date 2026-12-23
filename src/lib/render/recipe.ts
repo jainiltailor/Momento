@@ -34,7 +34,13 @@ export interface Cell {
   caption?: string;
   /** A strip of washi tape across the top edge (scrapbook style). */
   tape?: boolean;
+  /** The photo's outline; a plain rectangle when not given. */
+  shape?: PhotoShape;
+  /** Dark photo-mount corners, as in an old album. */
+  corners?: boolean;
 }
+
+export type PhotoShape = 'rect' | 'rounded' | 'arch' | 'circle' | 'oval';
 
 export interface TextBlock {
   title: string;

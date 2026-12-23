@@ -1,0 +1,14 @@
+feat(m14): one upload, three tabs; album photo shapes
+
+- Overview after the upload: one shared "What's this for?", the three
+  outputs with their status (not started, ready, downloaded)
+- Tabs Overview, Post, Story and Album stay at the top on every module
+  screen; switching keeps each module's answers, options and edits
+- "Make all three": builds the post and album options with defaults and
+  the story too once its music is chosen (else opens Story with a note)
+- "Download everything": one ZIP with the chosen post's slides, the album
+  as a digital PDF and the story MP4 if it has been made
+- Module questions skip "What's this for?" when it was given on the overview
+- Album photos with character: rounded corners, window arches,
+  photo-mount corners and round insets, varied page by page; full-bleed
+  photos stay rectangular

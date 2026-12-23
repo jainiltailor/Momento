@@ -150,3 +150,43 @@ describe('album layouts', () => {
     expect(balanced!.pages.length).toBeLessThanOrEqual(34);
   });
 });
+
+describe('photo shapes', () => {
+  it('varies shapes on classic pages, keeps full-bleed photos rectangular', async () => {
+    const { shapeCells } = await import('./layouts.ts');
+    const cell = (id: string, x: number, y: number, w: number, h: number) => ({
+      itemId: id,
+      x,
+      y,
+      w,
+      h,
+      frame: 'shadow' as const,
+    });
+    const bleed = shapeCells('magazine', [cell('a', 0, 0, 1, 1)], 0.7);
+    expect(bleed[0]!.shape).toBeUndefined();
+    const kinds = new Set<string>();
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
+      const [c] = shapeCells('classic', [cell(id, 0.1, 0.1, 0.8, 0.7)], 0.7);
+      kinds.add(c!.shape ?? (c!.corners ? 'corners' : 'rect'));
+    }
+    expect(kinds.size).toBeGreaterThanOrEqual(2);
+    // A round inset is square on the page and stays inside its slot.
+    const three = [
+      cell('x0', 0, 0, 1, 0.5),
+      cell('x1', 0, 0.5, 0.5, 0.35),
+      cell('x2', 0.5, 0.5, 0.5, 0.35),
+    ];
+    for (const id of ['k', 'm', 'n', 'p']) {
+      const out = shapeCells(
+        'classic',
+        three.map((c, i) => ({ ...c, itemId: `${id}${i}` })),
+        0.7,
+      );
+      const round = out.find((c) => c.shape === 'circle');
+      if (round) {
+        expect(round.w * 0.7).toBeCloseTo(round.h);
+        expect(round.y).toBeGreaterThanOrEqual(0.5 - 1e-9);
+      }
+    }
+  });
+});

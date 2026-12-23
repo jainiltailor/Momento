@@ -4,13 +4,14 @@ import { isTouchDevice } from '../../lib/device.ts';
 import { ensureFonts } from '../../lib/render/fonts.ts';
 import { PhotoPicker } from '../media/PhotoPicker.tsx';
 import { sortByDate, useMedia } from '../media/store.ts';
-import { renderFull, type Variant } from '../output/outputStore.ts';
+import { type Variant } from '../output/outputStore.ts';
 import { chooseQuality } from '../output/quality.ts';
 import { GridPreview } from '../output/GridPreview.tsx';
 import { postCaption, themesFor } from './caption.ts';
 import './post.css';
 import { ReelPanel } from './ReelPanel.tsx';
-import { renderVideoSlide, videoOf } from './videoSlide.ts';
+import { videoOf } from './videoSlide.ts';
+import { postFiles } from './download.ts';
 import { VariantResults } from '../output/VariantResults.tsx';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
@@ -115,27 +116,7 @@ function PostDownload({ variant }: { variant: Variant }) {
   const render = async () => {
     setProgress('Preparing full quality…');
     try {
-      await ensureFonts();
-      // Photo slides become JPEGs; video slides become short MP4s at the same size.
-      const isVideo = variant.pages.map((p) => videoOf(p));
-      const stills = variant.pages.filter((_, i) => !isVideo[i]);
-      const blobs = await renderFull(stills, width, height, (d, t) =>
-        setProgress(`Rendering ${d} of ${t}…`),
-      );
-      const files: File[] = [];
-      let k = 0;
-      for (const [i, vid] of isVideo.entries()) {
-        const num = multi ? `-${String(i + 1).padStart(2, '0')}` : '';
-        if (vid) {
-          setProgress(`Making video slide ${i + 1}…`);
-          const blob = await renderVideoSlide(vid, width, height);
-          files.push(new File([blob], `${base}${num}.mp4`, { type: 'video/mp4' }));
-        } else {
-          files.push(new File([blobs[k]!], `${base}${num}.jpg`, { type: 'image/jpeg' }));
-          k += 1;
-        }
-      }
-      return files;
+      return await postFiles(variant, setProgress);
     } finally {
       setProgress(null);
     }

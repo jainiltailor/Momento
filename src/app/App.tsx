@@ -4,6 +4,7 @@ import { Header } from '../components/Header.tsx';
 import { AnalysisBadges, AnalysisStatus } from '../features/analysis/AnalysisStatus.tsx';
 import { startAnalysisSync } from '../features/analysis/store.ts';
 import { ChooseScreen } from '../features/create/ChooseScreen.tsx';
+import { ModuleTabs } from '../features/create/ModuleTabs.tsx';
 import { LibraryScreen } from '../features/media/LibraryScreen.tsx';
 import { useMedia } from '../features/media/store.ts';
 import { useLeaveWarning } from '../features/output/unsaved.ts';
@@ -80,6 +81,9 @@ export function App() {
         }
       />
       <div id="main" ref={mainRef} className="app-main">
+        {(screen === 'create' || screen === 'post' || screen === 'album' || screen === 'story') && (
+          <ModuleTabs current={screen} onGo={go} />
+        )}
         <ErrorBoundary key={screen} onReset={() => go(hasMedia ? 'create' : 'home')}>
           <Suspense fallback={<main className="screen muted">Loading…</main>}>
             {screen === 'home' && (

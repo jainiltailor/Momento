@@ -377,7 +377,7 @@ function cellsFor(
   }
   const rects = template.map((s) => s.slice(0, 4) as Rect);
   const fitted = fitToTemplate(photos, rects, aspect / span);
-  return rects.map(([x, y, w, h], i) => ({
+  const cells: Cell[] = rects.map(([x, y, w, h], i) => ({
     itemId: fitted[i]!.id,
     x,
     y: top + y * span,
@@ -385,6 +385,64 @@ function cellsFor(
     h: h * span,
     frame,
   }));
+  return shapeCells(o.style, cells, aspect);
+}
+
+function idHash(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+/** Make a cell square on the page (for a round photo), keeping its centre. */
+function squareCell(c: Cell, aspect: number): Cell {
+  const side = Math.min(c.w * aspect, c.h) * 0.94;
+  const w = side / aspect;
+  return { ...c, x: c.x + (c.w - w) / 2, y: c.y + (c.h - side) / 2, w, h: side };
+}
+
+/**
+ * Give photos a little character: rounded corners, window arches,
+ * photo-mount corners and round insets, varied from page to page but always
+ * the same for the same photos. Full-bleed photos stay rectangular.
+ */
+export function shapeCells(style: AlbumOptions['style'], cells: Cell[], aspect: number): Cell[] {
+  if (style === 'collage' || cells.length === 0) return cells;
+  const seed = idHash(cells[0]!.itemId);
+  const ratio = (c: Cell) => (c.w * aspect) / c.h;
+  const bleed = cells.length === 1 && cells[0]!.w >= 0.99 && cells[0]!.h >= 0.99;
+  if (bleed) return cells;
+  const out = cells.map((c) => ({ ...c }));
+  if (style === 'classic') {
+    if (out.length === 1) {
+      const c = out[0]!;
+      const pick = seed % 4;
+      if (pick === 1 && ratio(c) < 1.05) c.shape = 'arch';
+      else if (pick === 2) c.corners = true;
+      else c.shape = 'rounded';
+      return out;
+    }
+    const mounts = seed % 3 === 0;
+    for (const c of out) {
+      if (mounts) c.corners = true;
+      else c.shape = 'rounded';
+    }
+  } else {
+    // Magazine pages keep crisp rectangles, with an occasional round inset.
+    for (const c of out) c.shape = 'rect';
+  }
+  // With three or more photos, the smallest roughly square one becomes a round inset.
+  if (out.length >= 3 && seed % 2 === 0) {
+    let k = -1;
+    for (let i = 0; i < out.length; i += 1) {
+      const r = ratio(out[i]!);
+      if (r > 0.7 && r < 1.45 && (k < 0 || out[i]!.w * out[i]!.h < out[k]!.w * out[k]!.h)) k = i;
+    }
+    if (k >= 0) {
+      out[k] = { ...squareCell(out[k]!, aspect), shape: 'circle', corners: false };
+    }
+  }
+  return out;
 }
 
 function coverPage(ctx: BuildContext, ranked: readonly PhotoInfo[]): Page {

@@ -28,3 +28,84 @@
   border-radius: 99px;
   padding: 0.15rem 0.6rem;
 }
+
+.module-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 0.25rem;
+  max-width: var(--page-max, 1080px);
+  margin: 0 auto;
+  padding: 0.5rem var(--gutter, 1rem);
+  overflow-x: auto;
+  background: color-mix(in srgb, var(--bg, #fff) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.module-tab {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: 40px;
+  padding: 0.4rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.module-tab.is-current {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+.tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.tab-dot.is-ready {
+  background: var(--accent);
+}
+
+.tab-dot.is-saved {
+  background: #3a9d5d;
+}
+
+.module-status {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.module-status.is-ready {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.module-status.is-saved {
+  background: color-mix(in srgb, #3a9d5d 18%, var(--surface));
+}
+
+.create-context {
+  display: grid;
+  gap: 0.4rem;
+  margin: 1rem 0;
+}
+
+.create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}

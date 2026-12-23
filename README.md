@@ -42,7 +42,9 @@ video encoding, the share sheet and workers on secure pages.
    in total (whichever comes first); videos up to 10 minutes.
 2. Quality checks run on their own: blurry, dark, near-duplicate photos,
    faces, and each video's best moments.
-3. **Continue** → choose Insta post, E-album or Story video.
+3. **Continue** → the overview. Tabs for **Post · Story · Album** stay at the
+   top and keep your work as you switch. **Make all three** builds every tab
+   with sensible defaults; **Download everything** gives one ZIP.
 4. Answer a few quick questions. The first, **What's this for?**, is
    optional and shared by all three: a few words such as "Riya's 21st
    birthday in Goa" give titles, captions and fitting defaults.
@@ -226,6 +228,7 @@ never pushes. On Windows, run it from Git Bash.
 | 11. Instagram format fixes               | Done   |
 | 12. Reel templates                       | Done   |
 | 13. Carousel upgrade and face-safe crops | Done   |
+| 14. One upload, three tabs; photo shapes | Done   |
 
 ## Privacy
 

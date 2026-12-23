@@ -30,6 +30,9 @@ import './story.css';
 
 export function StoryScreen({ onBack }: { onBack: () => void }) {
   const { phase, setPhase, answer, variants, selected, select } = useStory();
+  const othersReady = useUnsaved(
+    (s) => s.pending.post !== undefined && s.pending.album !== undefined,
+  );
   useStory((s) => s.answers);
   useProject((s) => s.hints);
   const musicReady = useMusic((s) => s.status === 'ready');
@@ -45,6 +48,12 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
 
       {phase === 'music' && (
         <>
+          {othersReady && (
+            <p className="notice" role="status">
+              Your post and album are ready in their tabs. Choose a song, or No music, to make the
+              story.
+            </p>
+          )}
           <MusicStep />
           <div className="action-bar story-actions">
             <button type="button" className="btn btn-ghost" onClick={onBack}>
@@ -235,6 +244,7 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
         type: 'video/mp4',
       });
       setResult({ file, url: URL.createObjectURL(file), key });
+      useStory.getState().setMade(file);
     } catch (err) {
       if ((err as DOMException).name !== 'AbortError') {
         console.error(err);

@@ -142,13 +142,43 @@ async function drawCell(
     t.fillStyle = '#ccc';
     t.fillRect(0, 0, dw, dh);
   }
-  if (cell.frame === 'shadow') {
-    ctx.shadowColor = 'rgba(0,0,0,0.25)';
-    ctx.shadowBlur = W * 0.014;
-    ctx.shadowOffsetY = W * 0.005;
+  const shape = cell.shape ?? 'rect';
+  const x0 = -pw / 2;
+  const y0 = -ph / 2 + offY;
+  if (shape !== 'rect') {
+    // Shaped photos: the shadow follows the outline, then the photo is clipped to it.
+    shapePath(ctx, shape, x0, y0, pw, ph, W);
+    if (cell.frame === 'shadow') {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.25)';
+      ctx.shadowBlur = W * 0.014;
+      ctx.shadowOffsetY = W * 0.005;
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.clip();
+    ctx.drawImage(tmp as CanvasImageSource, x0, y0, pw, ph);
+    ctx.restore();
+    if (shape === 'circle' || shape === 'oval') {
+      // A thin light ring gives round photos a finished edge.
+      shapePath(ctx, shape, x0, y0, pw, ph, W);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = Math.max(1, W * 0.004);
+      ctx.stroke();
+    }
+  } else {
+    if (cell.frame === 'shadow') {
+      ctx.shadowColor = 'rgba(0,0,0,0.25)';
+      ctx.shadowBlur = W * 0.014;
+      ctx.shadowOffsetY = W * 0.005;
+    }
+    ctx.drawImage(tmp as CanvasImageSource, x0, y0, pw, ph);
   }
-  ctx.drawImage(tmp as CanvasImageSource, -pw / 2, -ph / 2 + offY, pw, ph);
   ctx.shadowColor = 'transparent';
+  if (cell.corners && (shape === 'rect' || shape === 'rounded'))
+    drawCorners(ctx, x0, y0, pw, ph, W);
   if (cell.tape) {
     // Washi tape: a translucent strip across the top edge, slightly askew.
     ctx.save();
@@ -160,6 +190,61 @@ async function drawCell(
     ctx.fillRect(-tw / 2, -th / 2, tw, th);
     ctx.restore();
   }
+  ctx.restore();
+}
+
+/** The outline of a shaped photo, as the current path. */
+function shapePath(
+  ctx: AnyContext2D,
+  shape: Exclude<NonNullable<Cell['shape']>, 'rect'>,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  W: number,
+) {
+  ctx.beginPath();
+  if (shape === 'circle') {
+    ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) / 2, 0, Math.PI * 2);
+  } else if (shape === 'oval') {
+    ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+  } else if (shape === 'arch') {
+    // A window arch: a half circle on top of a rectangle.
+    const r = Math.min(w / 2, h * 0.6);
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + r);
+    ctx.arc(x + w / 2, y + r, w / 2, Math.PI, 0);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
+  } else {
+    const r = Math.min(w, h, W) * 0.06;
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+}
+
+/** Photo-mount corners: small dark triangles holding each corner. */
+function drawCorners(ctx: AnyContext2D, x: number, y: number, w: number, h: number, W: number) {
+  const s = Math.min(w, h) * 0.12;
+  const inset = W * 0.002;
+  ctx.save();
+  ctx.fillStyle = 'rgba(38,34,40,0.9)';
+  const tri = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => {
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(cx, cy);
+    ctx.closePath();
+    ctx.fill();
+  };
+  tri(x - inset, y - inset, x + s, y - inset, x - inset, y + s);
+  tri(x + w + inset, y - inset, x + w - s, y - inset, x + w + inset, y + s);
+  tri(x - inset, y + h + inset, x + s, y + h + inset, x - inset, y + h - s);
+  tri(x + w + inset, y + h + inset, x + w - s, y + h + inset, x + w + inset, y + h - s);
   ctx.restore();
 }
 
