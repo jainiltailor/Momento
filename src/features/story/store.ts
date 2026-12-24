@@ -23,6 +23,7 @@ import {
   type TemplateId,
 } from './plan.ts';
 import { templateName, TEMPLATES } from './templates.ts';
+import { applyTimeline, type TimelineOp } from './timeline.ts';
 import { STORY_QUESTIONS, storyDefaults } from './questions.ts';
 
 export interface StoryVariantState {
@@ -33,6 +34,8 @@ export interface StoryVariantState {
   plan: StoryPlan;
   /** Earlier options, for Undo. Memory only. */
   history: StoryOptions[];
+  /** Options undone, for Redo. Cleared by any new change. */
+  future: StoryOptions[];
   original: StoryOptions;
 }
 
@@ -55,6 +58,9 @@ interface StoryState {
   edit: (id: StoryVariant, ops: TargetedOp[]) => void;
   describeChange: (id: StoryVariant, text: string) => StoryFeedback;
   undo: (id: StoryVariant) => void;
+  redo: (id: StoryVariant) => void;
+  /** A hand edit on the timeline, with undo. */
+  timelineEdit: (id: StoryVariant, op: TimelineOp) => void;
   resetVariant: (id: StoryVariant) => void;
   /** The last video made, for "Download everything". */
   made: File | null;
@@ -104,8 +110,15 @@ function storyMedia(items: readonly MediaItem[]): StoryMedia[] {
 function makePlan(options: StoryOptions): StoryPlan {
   const m = useMusic.getState();
   const clip = m.analysis ? musicClip(m.analysis, m.start, options.length, ENERGY_STEP) : null;
-  return buildPlan(storyMedia(storyItems()), clip, options);
+  const plan = buildPlan(storyMedia(storyItems()), clip, options);
+  if (!options.timeline?.length) return plan;
+  const durations: Record<string, number> = {};
+  for (const i of useMedia.getState().items) if (i.duration) durations[i.id] = i.duration;
+  return applyTimeline(plan, options.timeline, durations).plan;
 }
+
+/** Edits that re-make the cuts, so earlier timeline changes no longer line up. */
+const RECUTS = new Set(['pace', 'photoFirst', 'replacePhoto', 'removePhoto']);
 
 const MOOD_FOR_VIBE: Record<Vibe, LookMood> = {
   energetic: 'vibrant',
@@ -157,6 +170,12 @@ function applyStoryOps(options: StoryOptions, plan: StoryPlan, ops: readonly Tar
   const next: StoryOptions = { ...options, exclude: [...options.exclude] };
   const notes: string[] = [];
   const order = itemOrder(plan);
+  if (next.timeline?.length && ops.some((op) => RECUTS.has(op.type))) {
+    delete next.timeline;
+    notes.push(
+      'The cuts were re-made, so your timeline changes were cleared. Undo brings them back.',
+    );
+  }
   const at = (index: number) => (index === -1 ? order.at(-1) : order[index - 1]);
   for (const op of ops) {
     switch (op.type) {
@@ -223,7 +242,7 @@ export const useStory = create<StoryState>((set, get) => ({
     const plan = makePlan(options);
     set((s) => ({
       variants: s.variants.map((x) =>
-        x.id === id ? { ...x, options, plan, history: [...x.history, x.options] } : x,
+        x.id === id ? { ...x, options, plan, history: [...x.history, x.options], future: [] } : x,
       ),
       feedback: { unknown: [], notes },
     }));
@@ -237,12 +256,24 @@ export const useStory = create<StoryState>((set, get) => ({
     set((s) => ({
       variants: s.variants.map((x) =>
         x.id === id
-          ? { ...x, options, plan: makePlan(options), history: [...x.history, x.options] }
+          ? {
+              ...x,
+              options,
+              plan: makePlan(options),
+              history: [...x.history, x.options],
+              future: [],
+            }
           : x,
       ),
       feedback: null,
     }));
     useUnsaved.getState().mark('story', true);
+  },
+
+  timelineEdit(id, op) {
+    const v = get().variants.find((x) => x.id === id);
+    if (!v) return;
+    get().setOptions(id, { timeline: [...(v.options.timeline ?? []), op] });
   },
 
   describeChange(id, text) {
@@ -260,7 +291,33 @@ export const useStory = create<StoryState>((set, get) => ({
     set((s) => ({
       variants: s.variants.map((x) =>
         x.id === id
-          ? { ...x, options: prev, plan: makePlan(prev), history: x.history.slice(0, -1) }
+          ? {
+              ...x,
+              options: prev,
+              plan: makePlan(prev),
+              history: x.history.slice(0, -1),
+              future: [x.options, ...x.future],
+            }
+          : x,
+      ),
+      feedback: null,
+    }));
+  },
+
+  redo(id) {
+    const v = get().variants.find((x) => x.id === id);
+    const next = v?.future[0];
+    if (!v || !next) return;
+    set((s) => ({
+      variants: s.variants.map((x) =>
+        x.id === id
+          ? {
+              ...x,
+              options: next,
+              plan: makePlan(next),
+              history: [...x.history, x.options],
+              future: x.future.slice(1),
+            }
           : x,
       ),
       feedback: null,
@@ -277,6 +334,7 @@ export const useStory = create<StoryState>((set, get) => ({
               options: x.original,
               plan: makePlan(x.original),
               history: [...x.history, x.options],
+              future: [],
             }
           : x,
       ),
@@ -321,6 +379,7 @@ export function generateStories() {
       original: options,
       plan: makePlan(options),
       history: [],
+      future: [],
     };
   });
   useStory.setState({ variants, selected: null, phase: 'results', feedback: null });

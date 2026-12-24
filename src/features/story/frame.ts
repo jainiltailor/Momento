@@ -12,7 +12,8 @@ import { cropCutsFaces, faceAwareCrop, faceBox } from '../../lib/render/crop.ts'
 import { fontCss } from '../../lib/render/fonts.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import type { FaceBox } from '../analysis/faces.ts';
-import { TRANSITION_TIME, type Shot, type ShotItem, type StoryPlan } from './plan.ts';
+import { transitionTime } from './timeline.ts';
+import { type Shot, type ShotItem, type StoryPlan } from './plan.ts';
 
 export interface FrameSource {
   image: CanvasImageSource;
@@ -686,7 +687,7 @@ export function drawFrame(
   setFilter(true);
 
   const local = t - shot.start;
-  const tt = TRANSITION_TIME[shot.transition];
+  const tt = shot.transition === 'cut' ? 0 : transitionTime(shot);
   const raw = tt > 0 ? clamp01(local / tt) : 1;
   const q = ease(raw);
   const prev = plan.shots[index - 1];

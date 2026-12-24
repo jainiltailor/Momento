@@ -18,6 +18,7 @@ import { GridPreview } from '../output/GridPreview.tsx';
 import type { TitleStyle } from './plan.ts';
 import { STORY_QUESTIONS } from './questions.ts';
 import { StoryPreview } from './StoryPreview.tsx';
+import { Timeline } from './Timeline.tsx';
 import {
   currentStoryAnswers,
   itemOrder,
@@ -134,6 +135,7 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
                 musicStart={musicStart}
                 label={chosen.name}
                 large
+                clock
               />
               <div className="detail-side">
                 <StoryRender variant={chosen} />
@@ -141,6 +143,7 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
               </div>
             </section>
           )}
+          {chosen && <Timeline variant={chosen} />}
         </>
       )}
     </main>
@@ -370,7 +373,7 @@ const MOODS: Array<[LookMood, string]> = [
 ];
 
 function StoryEdit({ variant }: { variant: StoryVariantState }) {
-  const { edit, describeChange, undo, resetVariant, feedback, setOptions } = useStory();
+  const { edit, describeChange, undo, redo, resetVariant, feedback, setOptions } = useStory();
   const [request, setRequest] = useState('');
   const o = variant.options;
   const run = (op: Parameters<typeof edit>[1][number]) => edit(variant.id, [op]);
@@ -391,6 +394,14 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
             onClick={() => undo(variant.id)}
           >
             Undo
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!variant.future.length}
+            onClick={() => redo(variant.id)}
+          >
+            Redo
           </button>
           <button
             type="button"

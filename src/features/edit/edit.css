@@ -44,7 +44,8 @@
 }
 
 .edit-panel input,
-.edit-panel select {
+.edit-panel select,
+.tl-controls select {
   min-height: 40px;
   padding: 0.4rem 0.7rem;
   border-radius: var(--radius-sm);

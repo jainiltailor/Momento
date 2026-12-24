@@ -31,6 +31,11 @@ three. Nothing is uploaded to a server and nothing is stored.
   strips and title words that pop in on the beat.
 - Text stays inside Instagram's safe zone, with an "app buttons" overlay to
   check it. Also makes a cover image for the reel.
+- **Timeline**: the song's loudness, sections and beats above the shots.
+  Drag a cut (it snaps to the nearest beat), drag shots to reorder them,
+  pick each shot's transition and its length, set where a video clip plays
+  from, and remove shots. Undo and Redo (Ctrl+Z, Ctrl+Shift+Z) cover every
+  change.
 
 **E-album**
 
@@ -288,6 +293,7 @@ never pushes. On Windows, run it from Git Bash.
 | 14. One upload, three tabs; photo shapes | Done   |
 | 15. Album designs and print              | Done   |
 | 16. README and docs refresh              | Done   |
+| 17. Story timeline                       | Done   |
 
 ## Privacy details
 

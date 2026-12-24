@@ -7,6 +7,7 @@ import type { Vibe } from '../context/context.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import type { SectionKind } from '../music/structure.ts';
 import { applyTemplate } from './templates.ts';
+import type { TimelineOp } from './timeline.ts';
 
 export type StoryVariant = 'beat' | 'cinematic' | 'montage';
 export type Transition =
@@ -117,6 +118,8 @@ export interface StoryOptions {
   titleStyle?: TitleStyle;
   /** Edits: where each video starts, seconds, by item id. */
   trims?: Record<string, number>;
+  /** Hand edits from the timeline, replayed on the plan in order (see timeline.ts). */
+  timeline?: TimelineOp[];
 }
 
 export interface ShotItem {
@@ -159,6 +162,8 @@ export interface Shot {
   label?: string;
   /** Video speed across the shot, from start to end (1 = normal, 0.35 = slow motion). */
   ramp?: { from: number; to: number };
+  /** Timeline edits: seconds the transition takes, instead of the default. */
+  transitionTime?: number;
 }
 
 export interface StoryPlan {
@@ -175,6 +180,14 @@ export interface StoryPlan {
     style?: TitleStyle;
   };
   mood: LookMood;
+  /** The music under the plan, for the timeline: beats, loudness and sections. */
+  music?: {
+    beats: number[];
+    downbeats: number[];
+    energy: number[];
+    energyStep: number;
+    sections: Array<{ start: number; end: number; kind: SectionKind }>;
+  };
 }
 
 export const VARIANT_INFO: Record<StoryVariant, { name: string; description: string }> = {
@@ -717,7 +730,18 @@ export function buildPlan(
           ...(beats.length ? { beats: beats.filter((b) => b < Math.max(2.5, shots[0]!.end)) } : {}),
         }
       : undefined;
-  return applyTemplate({ duration, shots, title, mood: o.mood }, media, music, o);
+  const plan = applyTemplate({ duration, shots, title, mood: o.mood }, media, music, o);
+  return music ? { ...plan, music: musicInfo(music) } : plan;
+}
+
+function musicInfo(m: MusicClip): NonNullable<StoryPlan['music']> {
+  return {
+    beats: m.beats,
+    downbeats: m.downbeats,
+    energy: m.energy,
+    energyStep: m.energyStep,
+    sections: m.sections ?? [],
+  };
 }
 
 /** The music clip for a plan, relative to the chosen start. */

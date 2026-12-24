@@ -122,3 +122,241 @@
 .trim-row input {
   width: 100%;
 }
+
+/* Timeline */
+.timeline {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.tl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.tl-head h3 {
+  margin: 0;
+}
+.tl-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.tl-snap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+.tl-hint {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.tl-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  padding: 0 0 0.4rem;
+}
+.tl-track {
+  position: relative;
+  min-height: 150px;
+  user-select: none;
+}
+.tl-ruler {
+  position: relative;
+  height: 20px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.tl-ruler span {
+  position: absolute;
+  top: 3px;
+  font-size: 0.7rem;
+  color: var(--ink-2);
+  transform: translateX(3px);
+  border-left: 1px solid var(--line);
+  padding-left: 2px;
+  line-height: 1;
+}
+.tl-music {
+  position: relative;
+  height: 48px;
+  cursor: pointer;
+}
+.tl-section {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-right: 1px dashed var(--line);
+}
+.tl-section span {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+.tl-section.is-chorus,
+.tl-section.is-drop {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.tl-section.is-build {
+  background: color-mix(in srgb, var(--accent-2) 14%, transparent);
+}
+.tl-wave {
+  position: absolute;
+  left: 0;
+  top: 10px;
+  fill: color-mix(in srgb, var(--ink-2) 45%, transparent);
+  pointer-events: none;
+}
+.tl-beat {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 7px;
+  background: var(--ink-2);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.tl-beat.is-down {
+  height: 13px;
+  opacity: 0.9;
+}
+.tl-shots {
+  position: relative;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  height: 70px;
+}
+.tl-shot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0 1px;
+  box-sizing: border-box;
+}
+.tl-shot-btn {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--surface) center / cover no-repeat;
+  color: #fff;
+  cursor: grab;
+  overflow: hidden;
+  padding: 0;
+}
+.tl-shot.is-picked .tl-shot-btn {
+  border-color: var(--accent);
+}
+.tl-shot.is-drop .tl-shot-btn {
+  outline: 3px dashed var(--accent-2);
+  outline-offset: -3px;
+}
+.tl-num {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.tl-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.7rem;
+  color: var(--ink);
+  padding: 2px;
+  overflow: hidden;
+}
+.tl-trans {
+  position: absolute;
+  top: 0;
+  left: 1px;
+  height: 8px;
+  border-radius: 6px 0 4px 0;
+  background: linear-gradient(90deg, var(--accent-2), transparent);
+  pointer-events: none;
+}
+.tl-cut {
+  position: absolute;
+  top: 74px;
+  height: 74px;
+  width: 14px;
+  margin-left: -7px;
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 2;
+}
+.tl-cut::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  bottom: 4px;
+  width: 4px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.tl-cut:hover::after,
+.tl-cut:focus-visible::after,
+.tl-cut.is-dragging::after {
+  background: var(--accent);
+}
+.tl-cut-time {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 4px;
+  padding: 1px 4px;
+  white-space: nowrap;
+}
+.tl-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 3;
+}
+.tl-inspector {
+  display: grid;
+  gap: 0.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+.tl-info {
+  margin: 0;
+}
+.tl-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.6rem;
+}
+.tl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}

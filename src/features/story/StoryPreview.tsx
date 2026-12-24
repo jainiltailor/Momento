@@ -14,6 +14,7 @@ import {
 import type { Shot, ShotItem } from './plan.ts';
 import { gradeForStory } from './grade.ts';
 import type { StoryPlan } from './plan.ts';
+import { useStoryClock } from './clock.ts';
 
 const PREVIEW_W = 360;
 const PREVIEW_H = 640;
@@ -25,6 +26,8 @@ interface StoryPreviewProps {
   label: string;
   /** Start playing as soon as it's ready (for the selected option). */
   large?: boolean;
+  /** Share the play position with the timeline. */
+  clock?: boolean;
 }
 
 /**
@@ -37,6 +40,7 @@ export function StoryPreview({
   musicStart,
   label,
   large = false,
+  clock = false,
 }: StoryPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -46,6 +50,26 @@ export function StoryPreview({
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [showSafe, setShowSafe] = useState(false);
+  const playingRef = useRef(false);
+  useEffect(() => {
+    playingRef.current = playing;
+  }, [playing]);
+
+  // The timeline asked for a jump: go there, and keep playing if it was.
+  useEffect(() => {
+    if (!clock) return;
+    return useStoryClock.subscribe((state, prev) => {
+      if (!state.seek || state.seek.seq === prev.seek?.seq) return;
+      const was = playingRef.current;
+      setPlaying(false);
+      setTime(Math.max(0, Math.min(state.seek.time, plan.duration - 0.01)));
+      if (was) requestAnimationFrame(() => setPlaying(true));
+    });
+  }, [clock, plan.duration]);
+
+  useEffect(() => {
+    if (clock) useStoryClock.getState().report(time);
+  }, [clock, time]);
 
   // Load what this plan shows.
   useEffect(() => {

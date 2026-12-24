@@ -1,0 +1,14 @@
+feat(m17): story timeline with beat snapping, reordering, transitions and redo
+
+- Timeline under the selected story: song sections, loudness and beats on
+  top, shot thumbnails underneath, a playhead that follows the preview
+- Drag a cut to move it; it snaps to the nearest beat (Shift or the
+  checkbox to place it freely); arrow keys move a focused cut beat by beat
+- Drag a shot onto another to move it there; Earlier, Later, Swap with
+  next and Remove shot in the shot panel; Delete removes a focused shot
+- Each shot's transition and its length; video clips can be set to play
+  from any point, and lengthened clips start earlier so they never freeze
+- Hand edits are kept as steps replayed on the plan; Undo and Redo
+  (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y) for every story change
+- Pace and photo edits that re-make the cuts clear timeline steps, with a
+  note (Undo brings them back)
