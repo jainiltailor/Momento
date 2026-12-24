@@ -1,24 +1,74 @@
 # Momento
 
-Turn photos and videos into three things worth keeping, all inside the browser:
+Turn your photos, videos and favourite song into Instagram posts, a story
+reel and a printable photo album, all in the browser. One upload makes all
+three. Nothing is uploaded to a server and nothing is stored.
 
-- **Story video**: a 15 to 90-second 9:16 MP4 cut to the beat of your own music,
-  from the best part of the whole song, with modern animated edits and reel
-  formats (photo dump, Wrapped, slow motion, glitch and hype, minimal, then and now).
-- **Insta post**: a single photo, a carousel of up to 20 (with video slides), a
-  seamless carousel, or a collage of up to 9, in 3:4, 4:5, square or landscape;
-  caption ideas, the best part of a song to pick, and the carousel as a reel.
-- **E-album**: a classic, collage or magazine-style album as a print-ready PDF,
-  with designs (wedding, travel journal, baby, birthday, graduation, minimal,
-  film), photo-book sizes, chapter pages, two-page spreads and a flipbook video.
+## What it makes
 
-Nothing is uploaded and nothing is stored. Media is processed on the device,
-kept in memory only, and cleared on refresh, on close or with Start over.
-Outputs are download-only.
+**Insta posts**
+
+- A single photo, a carousel of up to 20 slides, a collage of up to 9
+  photos, or a **seamless carousel**: one picture that flows across the
+  slides as you swipe (a panorama, a polaroid strip or panels).
+- Shapes Instagram uses today: 3:4 (the default, which fills the profile
+  grid), 4:5, square and landscape, with a profile-grid preview.
+- **Video slides**: your best clips as short MP4 slides in a carousel.
+- **Caption ideas** with 3–5 hashtags, written from what the photos show.
+- **Music and reel**: which part of your song to pick in Instagram's music
+  picker, and the same slides as a 9:16 reel cut to that song.
+
+**Story video**
+
+- A 15, 30, 60 or 90-second 9:16 MP4 cut to the beat of your own music.
+- It looks at the **whole song** (intro, verse, chorus, drop, bridge) and
+  suggests the best part, saying why ("Builds into the chorus at 0:48").
+- **Reel formats**: Photo dump, Wrapped (month by month or day by day, with
+  totals), Slow-motion moment, Glitch & hype, Minimal, and Then & now, or
+  Auto for three styles from your vibe.
+- **Modern edits**: whip pans, zoom punches, glitches, shutters, light
+  leaks, page wipes, beat pulses, shake on the drop, polaroid stacks, split
+  strips and title words that pop in on the beat.
+- Text stays inside Instagram's safe zone, with an "app buttons" overlay to
+  check it. Also makes a cover image for the reel.
+
+**E-album**
+
+- Classic, collage/scrapbook or magazine style, as a print PDF (300 DPI
+  with 3 mm bleed), a digital PDF or page images.
+- **Designs**: Wedding, Travel journal, Baby's first year, Birthday,
+  Graduation, Minimal white and Film, each with its own paper, type, frames
+  and small decorations.
+- **Smart captions** from what each page shows, photos in rounded, arched,
+  round and mounted frames, optional chapter pages per day, and two-page
+  spreads.
+- A4, A3, A5, squares and photo-book sizes (20 × 20 cm, 8 × 8 in,
+  8.5 × 11 in, 12 × 12 in).
+- A **flipbook video** of the pages turning, for sharing.
+
+**For all three**
+
+- One shared "What's this for?" box ("Riya's 21st birthday in Goa") that
+  sets titles, captions, mood and designs.
+- Three options for every output; change anything with the controls or in
+  your own words ("handwritten font, a bit warmer", "use photo 3 first").
+- **Face-safe crops**: heads and faces are never cut off. When a crop would
+  cut someone, the whole photo is shown on a soft background.
+- Quality checks skip blurry, dark and near-duplicate photos and find each
+  video's best moments.
+- 2K–4K output, with a notice if your photos are too small for that.
+
+## Privacy
+
+Media is processed on the device, kept in memory only, and cleared on
+refresh, on close or with Start over. There are no accounts, no analytics,
+no local storage and no third-party scripts. Outputs are download-only;
+nothing is posted for you.
 
 ## Requirements
 
-- Node.js 22.12 or newer (see `.nvmrc`), npm 10 or newer
+- Node.js 22.22 or newer, or Node 24 LTS (older 22.x versions work but show
+  engine warnings from the test tools), npm 10 or newer
 - .NET SDK 10, for the optional Google Photos server and its tests
 - A modern browser. Chrome and Edge are the best tested; Safari and Firefox
   are supported (see Browser support)
@@ -44,12 +94,12 @@ video encoding, the share sheet and workers on secure pages.
    in total (whichever comes first); videos up to 10 minutes.
 2. Quality checks run on their own: blurry, dark, near-duplicate photos,
    faces, and each video's best moments.
-3. **Continue** → the overview. Tabs for **Post · Story · Album** stay at the
-   top and keep your work as you switch. **Make all three** builds every tab
-   with sensible defaults; **Download everything** gives one ZIP.
-4. Answer a few quick questions. The first, **What's this for?**, is
-   optional and shared by all three: a few words such as "Riya's 21st
-   birthday in Goa" give titles, captions and fitting defaults.
+3. **Continue** → the overview. Fill in the optional **What's this for?**
+   once; all three outputs use it. Tabs for **Post · Story · Album** stay at
+   the top and keep your work as you switch. **Make all three** builds every
+   tab with sensible defaults; **Download everything** gives one ZIP.
+4. In a tab, answer a few quick questions (format, shape, design…) or skip
+   straight to the results. The story asks for its song and length first.
 5. Pick one of **three options**, change anything with the controls or in
    your own words ("handwritten font, a bit warmer", "use photo 3 first",
    "on page 2 make it black and white", "faster cuts"), then download.
@@ -148,13 +198,15 @@ src/
   features/media/     Picking files and folders, limits, metadata, thumbnails
   features/analysis/  Quality scores, near-duplicates, faces, video moments, device check
   features/context/   Reads the optional "What's this for?" text
+  features/create/    Overview, tabs, "Make all three", "Download everything"
+  features/captions/  Smart captions and themes from what photos show
   features/wizard/    Preference wizard shared by all modules
   features/edit/      Change requests in plain words, and edit controls
   features/output/    Variations, previews, undo, downloads, quality choice
-  features/post/      Insta post module
-  features/album/     E-album module: layouts, print and digital PDF
-  features/music/     Song decoding, BPM, beats, sections, best 30 seconds
-  features/story/     Story video: cut plan, live preview, audio mix, MP4 encoding
+  features/post/      Insta post: layouts, seamless carousels, captions, video slides, reel
+  features/album/     E-album: layouts, designs, print and digital PDF, flipbook
+  features/music/     Song decoding, BPM, beats, sections, best part per length
+  features/story/     Story video: cut plan, templates, effects, preview, audio, MP4
   features/google/    Google Photos picker flow (talks to the local server)
   lib/render/         Recipes, face-aware crops, looks (filters), text, page rendering
   lib/                Small shared helpers (canvas, downloads, formatting, ids)
@@ -191,6 +243,9 @@ Safari on iPhone and iPad can't draw canvases over about 16.7 million pixels.
   mode. Continue with an account listed as a test user.
 - **`run.sh` stops at "dotnet"**: install the .NET 10 SDK (needed from
   milestone 7).
+- **`npm ci` fails with `EPERM ... rolldown-binding`** (Windows): a dev
+  server is still running and holds the file open. Stop `npm run dev`
+  (Ctrl+C) or close the editor's terminal, then run the command again.
 
 ## Milestone workflow
 
@@ -232,8 +287,9 @@ never pushes. On Windows, run it from Git Bash.
 | 13. Carousel upgrade and face-safe crops | Done   |
 | 14. One upload, three tabs; photo shapes | Done   |
 | 15. Album designs and print              | Done   |
+| 16. README and docs refresh              | Done   |
 
-## Privacy
+## Privacy details
 
 - Media never leaves the device and is kept only in memory for the open tab.
   Edits are kept in memory too, as small recipes.

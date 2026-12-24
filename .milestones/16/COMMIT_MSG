@@ -1,0 +1,8 @@
+docs(m16): refresh README for milestones 9-15
+
+- New overview of everything Momento makes: posts (seamless carousels,
+  video slides, captions, reels), story (whole-song analysis, reel
+  formats, modern edits, safe zones, cover), album (designs, smart
+  captions, shapes, chapters, spreads, photo-book sizes, flipbook)
+- Updated how-to for the overview and tabs, folder map, Node version note
+  and a Windows EPERM tip; package description updated

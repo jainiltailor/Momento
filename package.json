@@ -2,7 +2,7 @@
   "name": "momento",
   "private": true,
   "version": "0.1.0",
-  "description": "Turn your photos and videos into Insta stories, Insta posts and printable e-albums, all in your browser.",
+  "description": "Photos, videos and a song in; Insta posts, a beat-synced story reel and a printable album out. Runs entirely in the browser.",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
