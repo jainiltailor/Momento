@@ -1,5 +1,5 @@
 import { PDFDocument } from 'pdf-lib';
-import { canvasToBlob } from '../../lib/canvas.ts';
+import { canvasToBlob, releaseCanvas } from '../../lib/canvas.ts';
 import { renderPage } from '../../lib/render/compose.ts';
 import type { Page } from '../../lib/render/recipe.ts';
 import { SourceCache } from '../../lib/render/sources.ts';
@@ -98,6 +98,7 @@ export async function buildAlbumPdf(
         lookup,
       );
       const jpg = await canvasToBlob(canvas, 'image/jpeg', QUALITY[mode]);
+      releaseCanvas(canvas);
       const image = await doc.embedJpg(new Uint8Array(await jpg.arrayBuffer()));
       const pdfPage = doc.addPage([mmToPt(w), mmToPt(h)]);
       pdfPage.drawImage(image, {

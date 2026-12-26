@@ -2,7 +2,13 @@
  * Drawing with a subject mask: keep the person (or pet) and change what's
  * behind them, or lift them out as a sticker.
  */
-import { alphaContext2d, context2d, createCanvas, type AnyCanvas } from '../canvas.ts';
+import {
+  alphaContext2d,
+  context2d,
+  createCanvas,
+  releaseCanvas,
+  type AnyCanvas,
+} from '../canvas.ts';
 import type { Mask } from '../../features/cutout/cutout.worker.ts';
 import { maskBounds } from '../../features/cutout/mask.ts';
 
@@ -83,6 +89,7 @@ export function swapBackground(
     context2d(small).drawImage(photo as CanvasImageSource, 0, 0, small.width, small.height);
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(small as CanvasImageSource, 0, 0, w, h);
+    releaseCanvas(small);
   } else if (mode === 'color') {
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, w, h);
@@ -125,5 +132,7 @@ export function stickerOf(
     ctx.drawImage(white as CanvasImageSource, pad + Math.cos(a) * r, pad + Math.sin(a) * r);
   ctx.shadowColor = 'transparent';
   ctx.drawImage(layer as CanvasImageSource, pad, pad);
+  releaseCanvas(white);
+  releaseCanvas(layer);
   return out;
 }

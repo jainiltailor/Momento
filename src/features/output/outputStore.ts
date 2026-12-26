@@ -1,7 +1,7 @@
 import { lowMemoryDevice } from '../../lib/device.ts';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
-import { canvasToBlob } from '../../lib/canvas.ts';
+import { canvasToBlob, releaseCanvas } from '../../lib/canvas.ts';
 import { renderPage } from '../../lib/render/compose.ts';
 import type { Page } from '../../lib/render/recipe.ts';
 import { SourceCache } from '../../lib/render/sources.ts';
@@ -107,7 +107,9 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
           let url = old.get(key) ?? fresh.get(key);
           if (!url) {
             const canvas = await renderPage(page, size.width, size.height, lookup);
-            url = URL.createObjectURL(await canvasToBlob(canvas, 'image/jpeg', 0.85));
+            const blob = await canvasToBlob(canvas, 'image/jpeg', 0.85);
+            releaseCanvas(canvas);
+            url = URL.createObjectURL(blob);
             made.push(url);
           }
           fresh.set(key, url);
@@ -280,7 +282,9 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
           typeof config.previewSize === 'function' ? config.previewSize() : config.previewSize;
         const height = Math.round((width * size.height) / size.width);
         const canvas = await renderPage(page, width, height, lookup);
-        return URL.createObjectURL(await canvasToBlob(canvas, 'image/jpeg', 0.9));
+        const blob = await canvasToBlob(canvas, 'image/jpeg', 0.9);
+        releaseCanvas(canvas);
+        return URL.createObjectURL(blob);
       },
 
       reset() {
@@ -322,6 +326,7 @@ export async function renderFull(
     for (const [i, page] of pages.entries()) {
       const canvas = await renderPage(page, width, height, lookup);
       out.push(await canvasToBlob(canvas, type, quality));
+      releaseCanvas(canvas);
       onProgress?.(i + 1, pages.length);
     }
     return out;
