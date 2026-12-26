@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx';
 import { Header } from '../components/Header.tsx';
 import { AnalysisBadges, AnalysisStatus } from '../features/analysis/AnalysisStatus.tsx';
 import { startAnalysisSync } from '../features/analysis/store.ts';
 import { ChooseScreen } from '../features/create/ChooseScreen.tsx';
+import { isIosBrowser, useInstall } from './install.ts';
 import { ModuleTabs } from '../features/create/ModuleTabs.tsx';
 import { LibraryScreen } from '../features/media/LibraryScreen.tsx';
 import { useMedia } from '../features/media/store.ts';
@@ -11,6 +12,7 @@ import { useLeaveWarning } from '../features/output/unsaved.ts';
 import { HomeScreen } from './HomeScreen.tsx';
 import { useScreen } from './screens.ts';
 import { startOver } from './session.ts';
+import { Toasts } from './Toasts.tsx';
 
 // The output modules are loaded on first use, keeping the first load small.
 const PostScreen = lazy(() =>
@@ -19,9 +21,64 @@ const PostScreen = lazy(() =>
 const AlbumScreen = lazy(() =>
   import('../features/album/AlbumScreen.tsx').then((m) => ({ default: m.AlbumScreen })),
 );
+const ImageScreen = lazy(() =>
+  import('../features/image/ImageScreen.tsx').then((m) => ({ default: m.ImageScreen })),
+);
 const StoryScreen = lazy(() =>
   import('../features/story/StoryScreen.tsx').then((m) => ({ default: m.StoryScreen })),
 );
+
+/**
+ * Shown when the browser offers to install Momento as an app (Android,
+ * desktop Chrome and Edge). iPhones have no install prompt, so there the
+ * button explains Share > Add to Home Screen.
+ */
+function InstallButton() {
+  const { prompt, installed, install } = useInstall();
+  const [ios] = useState(isIosBrowser);
+  const dialog = useRef<HTMLDialogElement>(null);
+  if (installed) return null;
+  if (prompt)
+    return (
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost"
+        onClick={() => void install()}
+        title="Opens in its own window and works offline after the first use"
+      >
+        Install app
+      </button>
+    );
+  if (!ios) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost"
+        onClick={() => dialog.current?.showModal()}
+      >
+        Add to Home Screen
+      </button>
+      <dialog ref={dialog} className="ios-install card" aria-labelledby="ios-install-title">
+        <h2 id="ios-install-title">Add Momento to your Home Screen</h2>
+        <ol>
+          <li>
+            In Safari, tap the <strong>Share</strong> button (the square with an arrow, at the
+            bottom or top of the screen).
+          </li>
+          <li>
+            Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.
+          </li>
+          <li>Open Momento from its new icon: it fills the screen and works offline.</li>
+        </ol>
+        <p className="muted">In Chrome on iPhone, the Share button is in the address bar.</p>
+        <button type="button" className="btn btn-primary" onClick={() => dialog.current?.close()}>
+          Got it
+        </button>
+      </dialog>
+    </>
+  );
+}
 
 export function App() {
   const screen = useScreen((s) => s.screen);
@@ -73,17 +130,22 @@ export function App() {
       <Header
         onHome={() => go('home')}
         right={
-          hasMedia && (
-            <button type="button" className="btn btn-sm" onClick={confirmStartOver}>
-              Start over
-            </button>
-          )
+          <>
+            <InstallButton />
+            {hasMedia && (
+              <button type="button" className="btn btn-sm" onClick={confirmStartOver}>
+                Start over
+              </button>
+            )}
+          </>
         }
       />
       <div id="main" ref={mainRef} className="app-main">
-        {(screen === 'create' || screen === 'post' || screen === 'album' || screen === 'story') && (
-          <ModuleTabs current={screen} onGo={go} />
-        )}
+        {(screen === 'create' ||
+          screen === 'post' ||
+          screen === 'album' ||
+          screen === 'story' ||
+          screen === 'image') && <ModuleTabs current={screen} onGo={go} />}
         <ErrorBoundary key={screen} onReset={() => go(hasMedia ? 'create' : 'home')}>
           <Suspense fallback={<main className="screen muted">Loading…</main>}>
             {screen === 'home' && (
@@ -111,9 +173,11 @@ export function App() {
             {screen === 'post' && <PostScreen onBack={() => go('create')} />}
             {screen === 'album' && <AlbumScreen onBack={() => go('create')} />}
             {screen === 'story' && <StoryScreen onBack={() => go('create')} />}
+            {screen === 'image' && <ImageScreen onBack={() => go('create')} />}
           </Suspense>
         </ErrorBoundary>
       </div>
+      <Toasts />
       <footer className="app-footer">
         <p>Momento runs entirely in your browser. No uploads, no storage, no tracking.</p>
       </footer>

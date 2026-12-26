@@ -1,4 +1,5 @@
 import type { FaceBox } from '../../features/analysis/faces.ts';
+import type { CellCrop } from './recipe.ts';
 
 export interface CropRect {
   sx: number;
@@ -90,4 +91,43 @@ export function facesInCrop(faces: readonly FaceBox[], srcW: number, srcH: numbe
       h: (f.h * srcH) / crop.sh,
     }))
     .filter((f) => f.x + f.w > 0 && f.x < 1 && f.y + f.h > 0 && f.y < 1);
+}
+
+/** A crop chosen by hand: the largest crop of the aspect, zoomed and centred on `crop`, kept inside the photo. */
+export function manualCrop(srcW: number, srcH: number, aspect: number, crop: CellCrop): CropRect {
+  let sw = srcW;
+  let sh = srcW / aspect;
+  if (sh > srcH) {
+    sh = srcH;
+    sw = srcH * aspect;
+  }
+  const z = Math.min(5, Math.max(1, crop.zoom));
+  sw /= z;
+  sh /= z;
+  const sx = Math.min(srcW - sw, Math.max(0, crop.x * srcW - sw / 2));
+  const sy = Math.min(srcH - sh, Math.max(0, crop.y * srcH - sh / 2));
+  return { sx, sy, sw, sh };
+}
+
+/** The hand crop that matches what the automatic crop shows, as a starting point. */
+export function cropToCellCrop(srcW: number, srcH: number, c: CropRect, zoom = 1): CellCrop {
+  return { x: (c.sx + c.sw / 2) / srcW, y: (c.sy + c.sh / 2) / srcH, zoom };
+}
+
+/** True when a crop cuts through a face (more than 15% of it is outside). */
+export function rectCutsFaces(
+  srcW: number,
+  srcH: number,
+  c: CropRect,
+  faces: readonly FaceBox[] | null | undefined,
+): boolean {
+  if (!faces || faces.length === 0) return false;
+  const tol = 0.15;
+  return faces.some((f) => {
+    const x0 = (f.x + f.w * tol) * srcW;
+    const x1 = (f.x + f.w * (1 - tol)) * srcW;
+    const y0 = (f.y + f.h * tol) * srcH;
+    const y1 = (f.y + f.h * (1 - tol)) * srcH;
+    return x0 < c.sx || x1 > c.sx + c.sw || y0 < c.sy || y1 > c.sy + c.sh;
+  });
 }

@@ -9,7 +9,8 @@
   margin: 0;
 }
 
-.caption-ideas ul {
+.caption-ideas ul,
+.caption-ideas ol {
   display: grid;
   gap: 0.5rem;
   margin: 0;
@@ -30,6 +31,20 @@
 .caption-ideas p {
   margin: 0;
   font-size: 0.92rem;
+}
+
+.caption-ideas .caption-hint {
+  font-size: 0.85rem;
+}
+
+.slide-captions li {
+  counter-increment: slide;
+}
+
+.slide-captions li p::before {
+  content: counter(slide) '. ';
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .caption-tags {

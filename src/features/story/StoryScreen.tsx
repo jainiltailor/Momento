@@ -1,3 +1,4 @@
+import { EditGroups } from '../edit/EditGroups.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { canShareFiles, downloadBlob, shareFiles, slugify } from '../../lib/download.ts';
 import { isTouchDevice } from '../../lib/device.ts';
@@ -15,22 +16,35 @@ import { Wizard } from '../wizard/Wizard.tsx';
 import { decodeAudio, mixAudio } from './audio.ts';
 import { canUseWebCodecs, encodeStory, renderCover, type EncodeProgress } from './encode.ts';
 import { GridPreview } from '../output/GridPreview.tsx';
-import type { TitleStyle } from './plan.ts';
+import type { Platform, TitleStyle } from './plan.ts';
 import { STORY_QUESTIONS } from './questions.ts';
 import { StoryPreview } from './StoryPreview.tsx';
 import { Timeline } from './Timeline.tsx';
+import { SpeechPanel } from './SpeechPanel.tsx';
+import { VideoBgPanel } from './VideoBgPanel.tsx';
 import {
   currentStoryAnswers,
   itemOrder,
   generateStories,
+  moreLikeStory,
+  repaceStories,
+  shuffleStory,
   storyQuality,
   useStory,
   type StoryVariantState,
 } from './store.ts';
+import { ReferenceBox } from '../reference/ReferenceBox.tsx';
 import './story.css';
+import { InstagramSongCard } from '../music/InstagramSongCard.tsx';
+import { BottomSheet, CarouselCount, carouselKeys } from '../output/ResultsChrome.tsx';
+import { PHONE, useMatchMedia } from '../../lib/useMatchMedia.ts';
+import { KindBadge, KindFilter } from '../kinds/KindFilter.tsx';
+import { useKinds, visibleByKind } from '../kinds/kinds.ts';
 
 export function StoryScreen({ onBack }: { onBack: () => void }) {
   const { phase, setPhase, answer, variants, selected, select } = useStory();
+  const phone = useMatchMedia(PHONE);
+  const [sheet, setSheet] = useState(false);
   const othersReady = useUnsaved(
     (s) => s.pending.post !== undefined && s.pending.album !== undefined,
   );
@@ -97,35 +111,17 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
           {variants[0]?.plan.shots.length === 0 ? (
             <p className="muted">No photos or videos to use. Add some to the library first.</p>
           ) : (
-            <ul className="variant-grid story-grid" aria-label="Options">
-              {variants.map((v) => (
-                <li
-                  key={v.id}
-                  className={`variant-card card${v.id === selected ? ' is-selected' : ''}`}
-                >
-                  <StoryPreview
-                    plan={v.plan}
-                    musicUrl={musicUrl}
-                    musicStart={musicStart}
-                    label={v.name}
-                  />
-                  <div className="story-card-text">
-                    <span className="variant-name">{v.name}</span>
-                    <span className="variant-desc muted">
-                      {v.description} {v.plan.shots.length} shots.
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-sm variant-choose"
-                      aria-pressed={v.id === selected}
-                      onClick={() => select(v.id)}
-                    >
-                      {v.id === selected ? 'Selected' : 'Choose this'}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ReferenceBox />
+              <SongParts />
+              <OptionCarousel
+                variants={variants}
+                selected={selected}
+                onSelect={select}
+                musicUrl={musicUrl}
+                musicStart={musicStart}
+              />
+            </>
           )}
           {chosen && (
             <section className="variant-detail" aria-label={`${chosen.name}, selected`}>
@@ -139,7 +135,31 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
               />
               <div className="detail-side">
                 <StoryRender variant={chosen} />
-                <StoryEdit variant={chosen} />
+                {phone ? (
+                  <BottomSheet
+                    title="Make changes"
+                    open={sheet}
+                    onOpenChange={setSheet}
+                    action={
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          setSheet(false);
+                          document
+                            .querySelector('.download-panel')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }}
+                      >
+                        Make video
+                      </button>
+                    }
+                  >
+                    <StoryEdit variant={chosen} />
+                  </BottomSheet>
+                ) : (
+                  <StoryEdit variant={chosen} />
+                )}
               </div>
             </section>
           )}
@@ -150,11 +170,175 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
+/** Try another part of the song: every option re-times to it, keeping its settings. */
+function SongParts() {
+  const analysis = useMusic((s) => s.analysis);
+  const length = useMusic((s) => s.length);
+  const start = useMusic((s) => s.start);
+  if (!analysis) return null;
+  const parts = (analysis.clips[length]?.suggestions ?? analysis.suggestions).slice(0, 4);
+  if (parts.length < 2) return null;
+  const mmss = (t: number) =>
+    `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  return (
+    <div className="song-parts" role="group" aria-label="Part of the song">
+      <span className="muted">Part of the song:</span>
+      {parts.map((p) => (
+        <button
+          key={p.start}
+          type="button"
+          className={`chip${Math.abs(p.start - start) < 0.3 ? ' is-on' : ''}`}
+          aria-pressed={Math.abs(p.start - start) < 0.3}
+          title={p.reason}
+          onClick={() => repaceStories(p.start)}
+        >
+          {p.label} · {mmss(p.start)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Mounts a live preview only when its card scrolls into view, so many options stay light. */
+function LazyPreview(props: Parameters<typeof StoryPreview>[0]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (seen || !ref.current) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setSeen(true);
+      },
+      { rootMargin: '200px' },
+    );
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [seen]);
+  return (
+    <div ref={ref} className="lazy-preview">
+      {seen ? <StoryPreview {...props} /> : <div className="story-preview placeholder" />}
+    </div>
+  );
+}
+
+function OptionCarousel({
+  variants,
+  selected,
+  onSelect,
+  musicUrl,
+  musicStart,
+}: {
+  variants: StoryVariantState[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  musicUrl: string | null;
+  musicStart: number;
+}) {
+  const track = useRef<HTMLUListElement>(null);
+  const phone = useMatchMedia(PHONE);
+  const kindsOn = useKinds((k) => k.on);
+  const all = variants;
+  variants = visibleByKind(all, kindsOn);
+  const scroll = (dir: number) => {
+    const el = track.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: 'smooth' });
+  };
+  return (
+    <div className="story-carousel">
+      <KindFilter items={all} />
+      <div className="carousel-head">
+        <p className="muted">
+          {variants.length} options, best first. Swipe or use the arrows to see more.
+        </p>
+        <div className="carousel-arrows">
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-label="Earlier options"
+            onClick={() => scroll(-1)}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-label="More options"
+            onClick={() => scroll(1)}
+          >
+            ›
+          </button>
+        </div>
+      </div>
+      <ul
+        ref={track}
+        className="variant-grid story-grid carousel-track"
+        aria-label="Options"
+        onKeyDown={carouselKeys}
+      >
+        {variants.map((v, k) => (
+          <li key={v.id} className={`variant-card card${v.id === selected ? ' is-selected' : ''}`}>
+            {k < 3 ? (
+              <StoryPreview
+                plan={v.plan}
+                musicUrl={musicUrl}
+                musicStart={musicStart}
+                label={v.name}
+              />
+            ) : (
+              <LazyPreview
+                plan={v.plan}
+                musicUrl={musicUrl}
+                musicStart={musicStart}
+                label={v.name}
+              />
+            )}
+            <div className="story-card-text">
+              <span className="variant-name">{v.name}</span>
+              <KindBadge kind={v.kind} />
+              <span className="variant-desc muted">
+                {v.description} {v.plan.shots.length} shots.
+              </span>
+              <div className="card-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm variant-choose"
+                  aria-pressed={v.id === selected}
+                  onClick={() => onSelect(v.id)}
+                >
+                  {v.id === selected ? 'Selected' : 'Choose this'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => shuffleStory(v.id)}
+                  aria-label={`Shuffle ${v.name}`}
+                >
+                  Shuffle
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => moreLikeStory(v.id)}
+                  aria-label={`More like ${v.name}`}
+                >
+                  More like this
+                </button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {phone && variants.length > 1 && <CarouselCount list={track} count={variants.length} />}
+    </div>
+  );
+}
+
 function StoryRender({ variant }: { variant: StoryVariantState }) {
   const device = useAnalysis((s) => s.tier);
   const auto = storyQuality(variant.plan, device);
   // Users can choose a lower quality on slow or low-memory devices.
   const [override, setOverride] = useState<Tier | null>(null);
+  const [sizeNote, setSizeNote] = useState<string | null>(null);
   const quality = override
     ? { ...auto, tier: override, ...STORY_SIZE[override], notice: null }
     : auto;
@@ -166,7 +350,19 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
   const [result, setResult] = useState<{ file: File; url: string; key: string } | null>(null);
   const cancelled = useRef(false);
   const title = useProject((s) => s.hints.title);
-  const key = JSON.stringify(variant.options) + quality.tier;
+  const hasSong = !!useMusic((s) => s.file);
+  const [withSong, setWithSong] = useState(true);
+  const tapped = useMusic((s) => s.tapped);
+  const songFile = useMusic((s) => s.file?.name ?? '');
+  const songStart = useMusic((s) => s.start);
+  const songLength = useMusic((s) => s.length);
+  // Made without sound but timed to a song: show how to add it in Instagram.
+  const igSong = tapped
+    ? { song: tapped.song, start: tapped.igStart }
+    : hasSong && !withSong
+      ? { song: songFile.replace(/\.[^.]+$/, ''), start: songStart }
+      : null;
+  const key = JSON.stringify(variant.options) + quality.tier + (withSong ? '' : '|silent');
   const fresh = result && result.key === key ? result : null;
   const [cover, setCover] = useState<{ file: File; url: string; key: string } | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -213,10 +409,16 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
     const release = await keepAwake();
     try {
       const music = useMusic.getState();
-      const clipAudio = currentStoryAnswers().clipAudio === 'blend';
+      // Speech captions need the voices they show.
+      const clipAudio = currentStoryAnswers().clipAudio === 'blend' || !!variant.options.speech;
       const webcodecs = await canUseWebCodecs(quality.width, quality.height);
       const size = webcodecs ? quality : { width: 720, height: 1280 };
-      const musicBuffer = music.file ? await decodeAudio(music.file) : null;
+      setSizeNote(
+        webcodecs || quality.width <= 720
+          ? null
+          : `This browser couldn't make ${quality.width}×${quality.height}, so the video is 720×1280. Chrome or Edge on a computer can make 2K and 4K.`,
+      );
+      const musicBuffer = music.file && withSong ? await decodeAudio(music.file) : null;
       const clips = new Map<string, AudioBuffer>();
       if (clipAudio) {
         const items = useMedia.getState().items;
@@ -243,7 +445,9 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
         isCancelled: () => cancelled.current,
       });
       if (result) URL.revokeObjectURL(result.url);
-      const file = new File([blob], `${slugify(title || 'momento-story')}.mp4`, {
+      const where = variant.options.platform;
+      const suffix = where && where !== 'instagram' ? `-${where}` : '';
+      const file = new File([blob], `${slugify(title || 'momento-story')}${suffix}.mp4`, {
         type: 'video/mp4',
       });
       setResult({ file, url: URL.createObjectURL(file), key });
@@ -283,6 +487,28 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
         {variant.plan.duration.toFixed(0)} s, {quality.width}×{quality.height}, MP4.
       </p>
       {quality.notice && <p className="quality-notice">{quality.notice}</p>}
+      {sizeNote && <p className="quality-notice">{sizeNote}</p>}
+      {!progress && (
+        <label className="edit-row">
+          <span>Made for</span>
+          <select
+            value={variant.options.platform ?? 'instagram'}
+            onChange={(e) =>
+              useStory.getState().setOptions(variant.id, { platform: e.target.value as Platform })
+            }
+          >
+            <option value="instagram">Instagram Reels and Stories</option>
+            <option value="tiktok">TikTok</option>
+            <option value="shorts">YouTube Shorts</option>
+            <option value="whatsapp">WhatsApp Status</option>
+          </select>
+        </label>
+      )}
+      {!progress && PLATFORM_TIP[variant.options.platform ?? 'instagram'] && (
+        <p className="muted platform-tip">
+          {PLATFORM_TIP[variant.options.platform ?? 'instagram']}
+        </p>
+      )}
       {tiers.length > 1 && !progress && (
         <label className="edit-row">
           <span>Quality</span>
@@ -296,6 +522,24 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
           </select>
         </label>
       )}
+      {hasSong && !progress && (
+        <div className="rights-note">
+          <label className="pe-check">
+            <input
+              type="checkbox"
+              checked={withSong}
+              onChange={(e) => setWithSong(e.target.checked)}
+            />
+            Put the song in the video file
+          </label>
+          <p className="muted">
+            Instagram, TikTok and YouTube can mute a video, or show it to fewer people, if it uses a
+            song the poster has no rights to. If you're not sure, untick this: the cuts still follow
+            the song, and you add the same part of it from the app's own music library when you
+            post.
+          </p>
+        </div>
+      )}
       {!fresh && !progress && (
         <div className="download-actions">
           <button type="button" className="btn btn-primary" onClick={() => void make()}>
@@ -306,11 +550,13 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
       {progress && (
         <div className="analysis-progress" aria-live="polite">
           <span>
-            {progress.stage === 'preparing'
-              ? 'Getting photos and videos ready…'
-              : progress.stage === 'rendering'
-                ? `Rendering… ${pct}%`
-                : 'Finishing…'}
+            {progress.stage === 'waiting'
+              ? 'Waiting for the other video to finish…'
+              : progress.stage === 'preparing'
+                ? 'Getting photos and videos ready…'
+                : progress.stage === 'rendering'
+                  ? `Rendering… ${pct}%`
+                  : 'Finishing…'}
           </span>
           <div className="meter-track">
             <div
@@ -335,6 +581,9 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
               {isTouchDevice() ? 'Save to gallery' : 'Download MP4'}
             </button>
           </div>
+          {igSong && (
+            <InstagramSongCard song={igSong.song} start={igSong.start} length={songLength} />
+          )}
         </>
       )}
       {result && !fresh && !progress && (
@@ -460,86 +709,197 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
           </div>
         )}
       </div>
-      <div className="edit-grid">
-        <TitleFields
-          key={`${variant.id}|${o.title}|${o.subtitle}`}
-          title={o.text === 'none' ? '' : o.title}
-          subtitle={o.text === 'none' ? '' : o.subtitle}
-          onCommit={(title, subtitle) => {
-            const ops = [];
-            if (title !== o.title) ops.push({ type: 'title' as const, value: title });
-            if (subtitle !== o.subtitle) ops.push({ type: 'subtitle' as const, value: subtitle });
-            if (ops.length) edit(variant.id, ops);
-          }}
-        />
-        <label className="edit-field">
-          <span>Font</span>
-          <select
-            value={o.font}
-            onChange={(e) => run({ type: 'font', font: e.target.value as FontId })}
-          >
-            {(Object.keys(FONT_LABEL) as FontId[]).map((f) => (
-              <option key={f} value={f}>
-                {FONT_LABEL[f]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="edit-field">
-          <span>Title style</span>
-          <select
-            value={variant.plan.title?.style ?? 'pop'}
-            onChange={(e) => setOptions(variant.id, { titleStyle: e.target.value as TitleStyle })}
-          >
-            {TITLE_STYLES.map(([v, label]) => (
-              <option key={v} value={v}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="edit-field">
-          <span>Look</span>
-          <select
-            value={o.mood}
-            onChange={(e) => run({ type: 'mood', mood: e.target.value as LookMood })}
-          >
-            {MOODS.map(([m, label]) => (
-              <option key={m} value={m}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="edit-field">
-          <span>Pace</span>
-          <div className="segmented">
-            <button type="button" onClick={() => run({ type: 'pace', factor: 0.75 })}>
-              Slower
-            </button>
-            <button type="button" onClick={() => run({ type: 'pace', factor: 1.35 })}>
-              Faster
-            </button>
+      <EditGroups>
+        <fieldset className="edit-group" data-group="Text">
+          <legend>Text</legend>
+          <div className="edit-grid">
+            <TitleFields
+              key={`${variant.id}|${o.title}|${o.subtitle}`}
+              title={o.text === 'none' ? '' : o.title}
+              subtitle={o.text === 'none' ? '' : o.subtitle}
+              onCommit={(title, subtitle) => {
+                const ops = [];
+                if (title !== o.title) ops.push({ type: 'title' as const, value: title });
+                if (subtitle !== o.subtitle)
+                  ops.push({ type: 'subtitle' as const, value: subtitle });
+                if (ops.length) edit(variant.id, ops);
+              }}
+            />
+            <label className="edit-field">
+              <span>Font</span>
+              <select
+                value={o.font}
+                onChange={(e) => run({ type: 'font', font: e.target.value as FontId })}
+              >
+                {(Object.keys(FONT_LABEL) as FontId[]).map((f) => (
+                  <option key={f} value={f}>
+                    {FONT_LABEL[f]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="edit-field">
+              <span>Title style</span>
+              <select
+                value={variant.plan.title?.style ?? 'pop'}
+                onChange={(e) =>
+                  setOptions(variant.id, { titleStyle: e.target.value as TitleStyle })
+                }
+              >
+                {TITLE_STYLES.map(([v, label]) => (
+                  <option key={v} value={v}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="edit-field">
+              <span>Text</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={o.text === 'none' ? 'is-on' : ''}
+                  onClick={() => run({ type: 'removeText' })}
+                >
+                  Off
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="edit-field">
-          <span>Text</span>
-          <div className="segmented">
-            <button
-              type="button"
-              className={o.text === 'none' ? 'is-on' : ''}
-              onClick={() => run({ type: 'removeText' })}
-            >
-              Off
-            </button>
+        </fieldset>
+        <fieldset className="edit-group" data-group="Look">
+          <legend>Look</legend>
+          <div className="edit-grid">
+            <label className="edit-field">
+              <span>Look</span>
+              <select
+                value={o.mood}
+                onChange={(e) => run({ type: 'mood', mood: e.target.value as LookMood })}
+              >
+                {MOODS.map(([m, label]) => (
+                  <option key={m} value={m}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="edit-field">
+              <span>Sound effects</span>
+              <select
+                value={String(o.sfx ?? 0)}
+                onChange={(e) =>
+                  setOptions(variant.id, { sfx: Number(e.target.value) || undefined })
+                }
+              >
+                <option value="0">Off</option>
+                <option value="0.35">Soft</option>
+                <option value="0.7">Normal</option>
+                <option value="1">Loud</option>
+              </select>
+            </label>
           </div>
-        </div>
-      </div>
+        </fieldset>
+        <fieldset className="edit-group" data-group="Pace">
+          <legend>Pace</legend>
+          <div className="edit-grid">
+            <div className="edit-field">
+              <span>Pace</span>
+              <div className="segmented">
+                <button type="button" onClick={() => run({ type: 'pace', factor: 0.75 })}>
+                  Slower
+                </button>
+                <button type="button" onClick={() => run({ type: 'pace', factor: 1.35 })}>
+                  Faster
+                </button>
+              </div>
+            </div>
+            <div className="edit-field">
+              <span>Length</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={o.length <= 12 ? 'is-on' : ''}
+                  title="7 to 15 seconds keeps the most viewers watching to the end"
+                  onClick={() =>
+                    setOptions(variant.id, { length: Math.min(10, variant.original.length) })
+                  }
+                >
+                  Short (10 s)
+                </button>
+                <button
+                  type="button"
+                  className={o.length === variant.original.length ? 'is-on' : ''}
+                  onClick={() => setOptions(variant.id, { length: variant.original.length })}
+                >
+                  Full ({Math.round(variant.original.length)} s)
+                </button>
+              </div>
+            </div>
+            <div className="edit-field">
+              <span>Opening</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={o.hook !== false ? 'is-on' : ''}
+                  aria-pressed={o.hook !== false}
+                  title="Open on your strongest photo or clip, to stop the scroll"
+                  onClick={() => setOptions(variant.id, { hook: o.hook === false })}
+                >
+                  Best moment first
+                </button>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset className="edit-group" data-group="Ending">
+          <legend>Ending</legend>
+          <div className="edit-grid">
+            <div className="edit-field">
+              <span>Ending</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={o.loop ? 'is-on' : ''}
+                  aria-pressed={!!o.loop}
+                  title="The last moment matches the first, so it plays round without a jump"
+                  onClick={() => setOptions(variant.id, { loop: !o.loop })}
+                >
+                  Loop to start
+                </button>
+                <button
+                  type="button"
+                  className={o.endCard ? 'is-on' : ''}
+                  aria-pressed={!!o.endCard}
+                  onClick={() =>
+                    setOptions(variant.id, {
+                      endCard: o.endCard ? undefined : o.title.trim() || 'thanks for watching',
+                    })
+                  }
+                >
+                  Closing card
+                </button>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+      </EditGroups>
+      <LiveToggle variant={variant} />
       <VideoTrims variant={variant} onTrim={(trims) => setOptions(variant.id, { trims })} />
+      <SpeechPanel variant={variant} />
+      <VideoBgPanel variant={variant} />
       <p className="muted edit-privacy">Changes are kept only while this page is open.</p>
     </section>
   );
 }
+
+/** What changes for each app. Text placement follows its safe zone everywhere. */
+const PLATFORM_TIP: Record<Platform, string> = {
+  instagram: '',
+  tiktok: "Text keeps clear of TikTok's caption and its buttons down the right.",
+  shorts: 'Text keeps clear of the Shorts buttons on the right and the channel name below.',
+  whatsapp:
+    'WhatsApp Status takes videos up to 90 seconds and shows them at 720p, so 720p is plenty and quicker to make.',
+};
 
 const TITLE_STYLES: Array<[TitleStyle, string]> = [
   ['pop', 'Words pop in'],
@@ -547,7 +907,26 @@ const TITLE_STYLES: Array<[TitleStyle, string]> = [
   ['slide', 'Slide up'],
   ['boxed', 'Sticker boxes'],
   ['clean', 'Clean and small'],
+  ['neon', 'Neon sign'],
+  ['wave', 'Letters wave in'],
 ];
+
+/** Live and Motion Photos: play their short clip, or use the still. */
+function LiveToggle({ variant }: { variant: StoryVariantState }) {
+  const count = useMedia((s) => s.items.filter((i) => i.live).length);
+  const setOptions = useStory((s) => s.setOptions);
+  if (count === 0) return null;
+  return (
+    <label className="pe-check live-toggle">
+      <input
+        type="checkbox"
+        checked={variant.options.live !== false}
+        onChange={(e) => setOptions(variant.id, { live: e.target.checked })}
+      />
+      Play {count === 1 ? 'the Live Photo' : `the ${count} Live and Motion Photos`} as short clips
+    </label>
+  );
+}
 
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 

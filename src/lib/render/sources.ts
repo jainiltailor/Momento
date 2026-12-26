@@ -1,10 +1,13 @@
 import { decodeScaled } from '../../features/analysis/decode.ts';
 import type { FaceBox } from '../../features/analysis/faces.ts';
 import type { MediaItem } from '../../features/media/types.ts';
+import type { Mask } from '../../features/cutout/cutout.worker.ts';
 
 export interface RenderSource {
   bitmap: ImageBitmap;
   faces: FaceBox[] | null;
+  /** The subject's mask, when one was made (see features/cutout). */
+  mask?: Mask;
 }
 
 /**

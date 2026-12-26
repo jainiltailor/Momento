@@ -1,0 +1,18 @@
+feat(m29): music without a library - tap the beat, free songs, add it in Instagram
+
+- Tap the beat: no song file needed. Tap along 8+ times (median gap,
+  half/double time folded to 70-180 BPM, a 2 s pause starts again) or
+  type the BPM; optional song name, where to start it in Instagram and
+  when the big moment comes. The story is cut to that beat grid (with
+  a build and a drop when given) and made without sound
+- Find a free song: mood (Happy, Chill, Romantic, Epic, Travel, Party)
+  and pace chips open searches on Pixabay Music (no credit needed),
+  Free Music Archive (per-track Creative Commons licences) and the
+  YouTube Audio Library (YouTube sign-in). Links only; nothing is
+  downloaded by Momento. A note on crediting tracks
+- Add the song in Instagram: with a silent video (tapped beat, or a
+  song file with "Put the song in the video file" off), a card under the
+  finished video gives the song name, the start time (e.g. 0:42) and
+  the length, so the cuts land on the beat
+- Own song files work as before
+- Card headers keep their buttons on one line on phones

@@ -346,3 +346,22 @@
 .lightbox-bar .btn-ghost {
   color: #fff;
 }
+
+/* M36: more album options in a sideways carousel */
+.variant-grid.variant-carousel {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+}
+.variant-carousel > li {
+  flex: 0 0 min(300px, 78vw);
+  scroll-snap-align: start;
+}
+.variant-shuffle {
+  margin: 0 0.8rem 0.8rem;
+}
+.carousel-note {
+  margin: 0 0 0.25rem;
+}

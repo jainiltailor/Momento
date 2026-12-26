@@ -20,7 +20,8 @@ export type Occasion =
 export type Mood = 'clean' | 'vibrant' | 'vintage' | 'pastel';
 export type AlbumStyle = 'classic' | 'collage' | 'magazine';
 export type Vibe = 'energetic' | 'cinematic' | 'emotional';
-export type ThemeColor = 'white' | 'cream' | 'dark' | 'pastel';
+export type ThemeColor =
+  'white' | 'cream' | 'dark' | 'pastel' | 'kraft' | 'blush' | 'sage' | 'navy';
 
 export interface ContextHints {
   occasion: Occasion;

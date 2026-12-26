@@ -6,6 +6,37 @@ three. Nothing is uploaded to a server and nothing is stored.
 
 ## What it makes
 
+Every tab shows three kinds of option, each with a badge: **Suggested**
+(made for your photos), **Trending** (popular Instagram formats that fit
+what you wrote, from a dated, built-in trend pack) and **Your reference**
+(copied from a reel you upload). A filter shows All or any mix.
+
+Four tabs share one upload: Story video, Story image, E-album and Post.
+
+**Story image**
+
+- Up to 9 photos on one 9:16 story (1080 × 1920, 2K or 4K, PNG or JPEG),
+  with words kept clear of Instagram's name bar and reply box.
+- 30+ templates: grids for 2 to 9 photos, a photo dump, a polaroid pile,
+  scrapbook and torn paper, film strip and photo booth, magazine cover,
+  postcard, ticket, arches, circles, quote, notes, date page, birthday,
+  countdown and "this or that".
+- Tell it how many photos you want, or let it suggest. The first three
+  options are the best fits for that number and your occasion, and more
+  follow in a carousel. Shuffle remakes an option with the photos moved
+  round. Backgrounds take their colour from your photos.
+- **Cut-out stories** (with the free cut-out model): you cut out with a
+  white sticker edge, the title tucked behind you, or stepping out of a
+  phone screen.
+- **Story sets** of 2 to 5 frames as a ZIP, including a seamless set where
+  photos cross from one frame to the next, and **highlight covers**.
+- A preview with Instagram's name bar, reply box and sticker space marked.
+- Change it like a post: describe a change in words, edit by hand (swap,
+  move and crop photos, text and stickers), with Undo and Redo.
+- **Make it move**: a 5 to 7 second 9:16 MP4 with a push-in, pull-out or
+  pan and your song (sets get about 2.5 s a frame). Download the video, or
+  the image and video together in a ZIP.
+
 **Insta posts**
 
 - A single photo, a carousel of up to 20 slides, a collage of up to 9
@@ -15,6 +46,8 @@ three. Nothing is uploaded to a server and nothing is stored.
   grid), 4:5, square and landscape, with a profile-grid preview.
 - **Video slides**: your best clips as short MP4 slides in a carousel.
 - **Caption ideas** with 3–5 hashtags, written from what the photos show.
+- **A caption for each slide**, to paste under each one in Instagram, and a
+  `captions.txt` in the ZIP with the caption, hashtags and slide lines.
 - **Music and reel**: which part of your song to pick in Instagram's music
   picker, and the same slides as a 9:16 reel cut to that song.
 
@@ -24,13 +57,54 @@ three. Nothing is uploaded to a server and nothing is stored.
 - It looks at the **whole song** (intro, verse, chorus, drop, bridge) and
   suggests the best part, saying why ("Builds into the chorus at 0:48").
 - **Reel formats**: Photo dump, Wrapped (month by month or day by day, with
-  totals), Slow-motion moment, Glitch & hype, Minimal, and Then & now, or
-  Auto for three styles from your vibe.
+  totals), Slow-motion moment, Glitch & hype, Minimal, Then & now,
+  Velocity edit and Mini vlog. Left on Auto, the three options are chosen
+  to fit your photos, videos and song, each with a reason ("3 clips and a
+  fast song: rush in, land slow").
+- **Music rights**: a note before making the video, and the choice to leave
+  the song out of the file (the cuts still follow it) so you can add it
+  from the app's own music library.
 - **Modern edits**: whip pans, zoom punches, glitches, shutters, light
   leaks, page wipes, beat pulses, shake on the drop, polaroid stacks, split
   strips and title words that pop in on the beat.
+- **Captions from speech**: finds what people say in your videos, on the
+  device (Whisper), in English, Hindi, Gujarati and 9 more languages, and
+  shows it word by word in 5 styles (pop, karaoke, boxed, clean, bold).
+  Fix any word by typing.
+- **Sound effects** made on the device: whooshes on fast transitions,
+  shutter clicks, a boom on the drop, pops on title cards and a riser into
+  the chorus, at soft, normal or loud.
+- **Live Photos and Motion Photos** play as short clips (iPhone photo +
+  .MOV pairs, and Android JPEGs with a video inside).
+- **Made for** Instagram, TikTok, YouTube Shorts or WhatsApp Status: text
+  keeps to each app's safe zone, with its buttons in the preview overlay.
 - Text stays inside Instagram's safe zone, with an "app buttons" overlay to
   check it. Also makes a cover image for the reel.
+- **Designs**: 28 hand-made reel templates (Travel title reveal, Cut-out
+  reveal, Recap, POV, Countdown, Day by day, Polaroid drop, Film strip,
+  Magazine cover, Cinematic, Flash montage, VHS tape, Sticker pop, 3D
+  photos, Wedding film, Birthday bash, Neon night, Hype drop, Foodie diary,
+  Pet cam, Festival lights and more), each timed in beats so it fits any
+  song. Up to 12 options to swipe through, best first, with **Shuffle**,
+  **More like this** and **Part of the song**.
+- **Effects**: flash ripple, stretch, vertical whips, blink, snap zoom,
+  film burn, RGB split and shape reveals (circle, heart, arch, letters);
+  black and white into colour, exposure settling, beat shake; light leaks,
+  VHS lines, dust, bokeh and a light bar at the end. Heavy ones run on the
+  GPU through WebGL, with a plain-canvas fallback.
+- **Kinetic text**: titles build letter by letter on the beat (blur-in,
+  drop, pop, typewriter, slide, rise, flip, wave), accent words in gold,
+  highlight bars, text that stays above transitions or sits behind the
+  subject; Tall display and Typewriter fonts.
+- **Subject effects**: the subject holds still while photos flick past
+  behind it, sticker pops with a white edge, depth (parallax), freeze and
+  lift, and match cuts.
+- **Hook and payoff**: opens on your best moment; Short (10 s), Loop to
+  start and Closing card.
+- **Like your reference**: drop in a saved or screen-recorded reel you like
+  and get a fourth option that copies its edit (cuts, transitions, moves,
+  text, look) with your photos and song. Read on the device; none of its
+  footage, words or song is used.
 - **Timeline**: the song's loudness, sections and beats above the shots.
   Drag a cut (it snaps to the nearest beat), drag shots to reorder them,
   pick each shot's transition and its length, set where a video clip plays
@@ -42,21 +116,68 @@ three. Nothing is uploaded to a server and nothing is stored.
 - Classic, collage/scrapbook or magazine style, as a print PDF (300 DPI
   with 3 mm bleed), a digital PDF or page images.
 - **Designs**: Wedding, Travel journal, Baby's first year, Birthday,
-  Graduation, Minimal white and Film, each with its own paper, type, frames
-  and small decorations.
+  Graduation, Minimal white, Film, Festival of lights, Winter holidays,
+  Pets, Scrapbook and Summer days, each with its own paper, type, frames
+  and small decorations (rangoli corners, snow, paw prints, doodles,
+  waves…). Eight page colours and six paper textures for your own style.
+- **Stickers** for posts and albums: emoji, drawn shapes, tape and a date
+  stamp.
 - **Smart captions** from what each page shows, photos in rounded, arched,
   round and mounted frames, optional chapter pages per day, and two-page
   spreads.
 - A4, A3, A5, squares and photo-book sizes (20 × 20 cm, 8 × 8 in,
   8.5 × 11 in, 12 × 12 in).
+- **Chapter stories**: a divider for each day with a few lines about it,
+  written from the photos and your "What's this for?" answer.
 - A **flipbook video** of the pages turning, for sharing.
+- **Layout library**: 100+ layouts for 1 to 9 photos (grids, hero and
+  thumbnails, film strips, mosaics, magazine pages, scrapbook clusters),
+  chosen for each page's photos and kept to one family through the book.
+- **Layered pages**: generated patterns (floral, paisley, mandala, confetti,
+  gingham, terrazzo, waves…), colour washes, softened photo backgrounds,
+  and washi tape, torn paper, tags and doodles over the photos; subjects
+  that step out of their frame. "Plain pages" turns it off.
+- **Special pages**: By the numbers, a route map from your photos'
+  locations (drawn, no map service), quote pages, a Notes & wishes page and
+  full-bleed chapter openers.
+- **E-album**: one HTML file that turns its pages like a book, with your
+  song, offline.
+- Up to 8 album looks to scroll through, each with **Shuffle layouts**.
 
 **For all three**
 
+- **People and search**: "Find people" groups faces on the device
+  (face-api, MIT) so you can name people, merge or hide them, and tap faces
+  to use only their photos. Or describe what you want ("the beach day",
+  "Riya in the evening", "day 2 videos"). Albums can have a chapter for
+  each person.
+- **Options that fit**: unless you pick a format or design, the three post
+  options mix kinds (carousel, collage, seamless, single) and the three
+  albums mix designs, chosen from the photos and the occasion.
+- **Templates**: save your choices as a small file to share, or use one a
+  friend sent. Settings only: never photos, names or titles.
+- **Grid planner**: add your recent posts (kept on the page only) to see
+  how the new post fits, try each option and drag tiles to reorder.
 - One shared "What's this for?" box ("Riya's 21st birthday in Goa") that
   sets titles, captions, mood and designs.
 - Three options for every output; change anything with the controls or in
-  your own words ("handwritten font, a bit warmer", "use photo 3 first").
+  your own words ("handwritten font, a bit warmer", "use photo 3 first",
+  "swap photo 2 and 4", "make the photos round", "delete page 4", "move
+  slide 3 to the start", 'add text "Happy birthday!"', "zoom in on photo
+  1").
+- **Edit by hand** (posts and albums): drag photos onto each other to swap
+  them, even across pages; drag in unused photos; crop by dragging and
+  zooming (with a warning if a crop cuts a face); change a page's layout,
+  photo shape and frame; drag and retype the title; add text boxes with
+  font, colour, size, tilt and a background; reorder and remove pages.
+  Undo and Redo cover every change.
+- **Cut-outs** (MODNet, on the device): blur or replace what's behind a
+  person, put the title behind them, or make a sticker of them with a
+  white outline. Remove small things from a photo by painting over them.
+  Show a whole photo with a blurred, mirrored or stretched surround. Blur
+  or replace the background of people in videos (green screen).
+- **Every shape** in one ZIP: the same post at 3:4, 4:5, square and
+  landscape, cropped again for each.
 - **Face-safe crops**: heads and faces are never cut off. When a crop would
   cut someone, the whole photo is shown on a soft background.
 - Quality checks skip blurry, dark and near-duplicate photos and find each
@@ -119,12 +240,24 @@ video encoding, the share sheet and workers on secure pages.
 - downloads the face model (about 230 KB) and a small image classifier
   (EfficientNet-Lite0, about 18 MB) into `public/models/`. The classifier
   recognises what's in each photo (a beach, a dog, food…) so album pages
-  get fitting captions.
+  get fitting captions;
+- copies the ONNX runtime into `public/ort/` and downloads Whisper base
+  (MIT licence, quantised, about 75 MB) into `public/models/whisper-base/`
+  for speech captions. It runs in the browser through Transformers.js;
+- downloads MODNet (Apache 2.0, quantised, about 7 MB) into
+  `public/models/modnet/` for cut-outs;
+- copies three small face-api models (MIT, from its npm package, about
+  7 MB) into `public/models/faceapi/` for "Find people";
+- optionally downloads BiRefNet lite (MIT, about 115 MB) into
+  `public/models/birefnet/` for sharper story cut-outs of any subject.
+  Without it, the subject is found by what stands out from the photo's
+  edges.
 
-All three folders are git-ignored. If a download fails (for example
-offline), the app still works: without the face model there is no face
-detection, and without the classifier captions come from colours and
-time of day. Retry with `npm run setup:models`.
+All these folders are git-ignored, and everything is free and open source.
+If a download fails (for example offline), the app still works: without
+the face model there is no face detection, without the classifier captions
+come from colours and time of day, and without Whisper the speech captions
+panel says how to install it. Retry with `npm run setup:models`.
 
 ## Google Photos (optional)
 
@@ -203,11 +336,12 @@ src/
   features/media/     Picking files and folders, limits, metadata, thumbnails
   features/analysis/  Quality scores, near-duplicates, faces, video moments, device check
   features/context/   Reads the optional "What's this for?" text
-  features/create/    Overview, tabs, "Make all three", "Download everything"
+  features/create/    Overview, tabs, "Make all four", "Download everything"
   features/captions/  Smart captions and themes from what photos show
   features/wizard/    Preference wizard shared by all modules
   features/edit/      Change requests in plain words, and edit controls
   features/output/    Variations, previews, undo, downloads, quality choice
+  features/image/     Story image: 9:16 templates, suggestions by photo count, photo colours
   features/post/      Insta post: layouts, seamless carousels, captions, video slides, reel
   features/album/     E-album: layouts, designs, print and digital PDF, flipbook
   features/music/     Song decoding, BPM, beats, sections, best part per length
@@ -274,26 +408,45 @@ It copies the files in, runs `npm ci`, lint, typecheck, tests, build and
 (from milestone 7) `dotnet test`, then commits and tags `milestone-N`. It
 never pushes. On Windows, run it from Git Bash.
 
-| Milestone                                | Status |
-| ---------------------------------------- | ------ |
-| 0. Project setup                         | Done   |
-| 1. Media ingestion                       | Done   |
-| 2. Media analysis                        | Done   |
-| 3. Wizard, context, edits and Insta post | Done   |
-| 4. E-album                               | Done   |
-| 5. Music analysis                        | Done   |
-| 6. Story video                           | Done   |
-| 7. Google Photos                         | Done   |
-| 8. Polish and hardening                  | Done   |
-| 9. Album captions and book preview       | Done   |
-| 10. Song structure and modern edits      | Done   |
-| 11. Instagram format fixes               | Done   |
-| 12. Reel templates                       | Done   |
-| 13. Carousel upgrade and face-safe crops | Done   |
-| 14. One upload, three tabs; photo shapes | Done   |
-| 15. Album designs and print              | Done   |
-| 16. README and docs refresh              | Done   |
-| 17. Story timeline                       | Done   |
+| Milestone                                                    | Status |
+| ------------------------------------------------------------ | ------ |
+| 0. Project setup                                             | Done   |
+| 1. Media ingestion                                           | Done   |
+| 2. Media analysis                                            | Done   |
+| 3. Wizard, context, edits and Insta post                     | Done   |
+| 4. E-album                                                   | Done   |
+| 5. Music analysis                                            | Done   |
+| 6. Story video                                               | Done   |
+| 7. Google Photos                                             | Done   |
+| 8. Polish and hardening                                      | Done   |
+| 9. Album captions and book preview                           | Done   |
+| 10. Song structure and modern edits                          | Done   |
+| 11. Instagram format fixes                                   | Done   |
+| 12. Reel templates                                           | Done   |
+| 13. Carousel upgrade and face-safe crops                     | Done   |
+| 14. One upload, three tabs; photo shapes                     | Done   |
+| 15. Album designs and print                                  | Done   |
+| 16. README and docs refresh                                  | Done   |
+| 17. Story timeline                                           | Done   |
+| 18. Edit posts and albums by hand                            | Done   |
+| 19. Speech captions and words                                | Done   |
+| 20. People and search                                        | Done   |
+| 21. Cut-outs and resizing                                    | Done   |
+| 22. Stickers, sound effects and designs                      | Done   |
+| 23. More inputs and platforms                                | Done   |
+| 24. Trends, templates and smart options                      | Done   |
+| 25–36. Story designs, effects, cut-outs, album art and looks | Done   |
+| 37. Landing page                                             | Done   |
+| 38. App-wide look                                            | Done   |
+| 39. Story image                                              | Done   |
+
+## Install and offline
+
+In Chrome or Edge, **Install app** in the header puts Momento in its own
+window. A small service worker keeps the app's code, fonts and models, so
+it opens and works offline after it has been used once (Google Photos
+needs the internet). It never stores photos, videos, songs or anything you
+make; those stay in the page's memory as before.
 
 ## Privacy details
 

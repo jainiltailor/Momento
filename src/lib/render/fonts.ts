@@ -1,5 +1,7 @@
 import '@fontsource-variable/caveat';
 import '@fontsource-variable/fraunces/wght-italic.css';
+import '@fontsource/bebas-neue';
+import '@fontsource/space-mono';
 import type { FontId } from './recipe.ts';
 
 export const FONT_FAMILY: Record<FontId, string> = {
@@ -7,6 +9,8 @@ export const FONT_FAMILY: Record<FontId, string> = {
   serif: '"Fraunces Variable", "Fraunces", Georgia, serif',
   script: '"Caveat Variable", "Caveat", "Segoe Script", cursive',
   bold: '"Inter Variable", "Inter", system-ui, sans-serif',
+  display: '"Bebas Neue", "Inter Variable", Impact, sans-serif',
+  mono: '"Space Mono", ui-monospace, monospace',
 };
 
 export const FONT_WEIGHT: Record<FontId, number> = {
@@ -14,6 +18,8 @@ export const FONT_WEIGHT: Record<FontId, number> = {
   serif: 600,
   script: 600,
   bold: 800,
+  display: 400,
+  mono: 400,
 };
 
 export const FONT_LABEL: Record<FontId, string> = {
@@ -21,6 +27,8 @@ export const FONT_LABEL: Record<FontId, string> = {
   serif: 'Classic serif',
   script: 'Handwritten',
   bold: 'Bold',
+  display: 'Tall display',
+  mono: 'Typewriter',
 };
 
 let ready: Promise<void> | null = null;

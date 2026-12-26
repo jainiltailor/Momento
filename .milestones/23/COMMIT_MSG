@@ -1,0 +1,30 @@
+feat(m23): a new landing page and one look across the whole app
+
+A landing page with a live phone demo and your own photos:
+- New look: marigold, indigo and rose, with the tall reel-title type for
+  big headlines and a film-edge strip under the hero
+- A live phone in the hero: Story plays a sample cut on the beat (flash,
+  whip and zoom cuts, the title landing letter by letter, beat bars);
+  Image re-lays out a polaroid pile on tap; Post is a carousel you can
+  swipe; Album turns its pages on tap
+- Try it with your own photos: drop them onto the hero or pick a few and
+  they appear in the phone at once; "Make something from these photos"
+  takes them into the app (kept in the tab only)
+- What you can make (story video, story image, post, e-album), how it
+  works in three steps, and the privacy promise on an indigo band
+- Responsive to phones, keyboard focus, and reduced motion respected
+
+One look across the whole app:
+- The landing page's palette and type now run through every screen:
+  warm paper, indigo text, marigold and rose accents, tall Bebas titles
+- One set of buttons and controls: indigo primary with a rose offset
+  shadow, one shape for text boxes and menus, a clear keyboard focus ring
+- Tabs: a filled current tab; ready and saved dots in marigold and teal
+- Library: a big drop area while empty; photo tiles show name, size and
+  dimensions on hover or focus
+- Questions: a progress bar with "2 of 8", larger choices with a tick on
+  the one you picked, full-width buttons on phones
+- Results: bigger previews and a strong selected state
+- Edit panels grouped into Text, Look, Pace and Ending (story) and Text
+  and Look (post and album)
+- A short toast confirms each download; dark mode retuned to deep indigo

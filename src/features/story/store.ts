@@ -1,4 +1,12 @@
 import { create } from 'zustand';
+import { applyFocus } from '../people/focus.ts';
+import { currentProfile } from '../suggest/current.ts';
+import { rankStories, type StoryChoice } from '../suggest/story.ts';
+import { designById } from './design/library.ts';
+import { useCutouts } from '../cutout/store.ts';
+import type { OptionKind } from '../kinds/kinds.ts';
+import { useReference } from '../reference/store.ts';
+import { pickTrends } from '../trends/pack.ts';
 import { onStartOver } from '../../app/session.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import { inputTier, lowerTier, STORY_SIZE, TIER_LABEL, type Tier } from '../analysis/capability.ts';
@@ -24,12 +32,17 @@ import {
 } from './plan.ts';
 import { templateName, TEMPLATES } from './templates.ts';
 import { applyTimeline, type TimelineOp } from './timeline.ts';
+import { attachSpeech } from './speech.ts';
+import { useSpeech } from '../speech/store.ts';
 import { STORY_QUESTIONS, storyDefaults } from './questions.ts';
 
 export interface StoryVariantState {
-  id: StoryVariant;
+  /** 'opt-0'… for smart options, 'beat' / 'cinematic' / 'montage' for takes on a chosen format. */
+  id: string;
   name: string;
   description: string;
+  /** Suggested (default), Trending or from the user's reference reel. */
+  kind?: OptionKind;
   options: StoryOptions;
   plan: StoryPlan;
   /** Earlier options, for Undo. Memory only. */
@@ -50,23 +63,25 @@ interface StoryState {
   phase: Phase;
   answers: Answers;
   variants: StoryVariantState[];
-  selected: StoryVariant | null;
+  selected: string | null;
   feedback: StoryFeedback | null;
   setPhase: (phase: Phase) => void;
   answer: (id: string, value: string) => void;
-  select: (id: StoryVariant) => void;
-  edit: (id: StoryVariant, ops: TargetedOp[]) => void;
-  describeChange: (id: StoryVariant, text: string) => StoryFeedback;
-  undo: (id: StoryVariant) => void;
-  redo: (id: StoryVariant) => void;
+  select: (id: string) => void;
+  edit: (id: string, ops: TargetedOp[]) => void;
+  describeChange: (id: string, text: string) => StoryFeedback;
+  undo: (id: string) => void;
+  redo: (id: string) => void;
   /** A hand edit on the timeline, with undo. */
-  timelineEdit: (id: StoryVariant, op: TimelineOp) => void;
-  resetVariant: (id: StoryVariant) => void;
+  timelineEdit: (id: string, op: TimelineOp) => void;
+  resetVariant: (id: string) => void;
   /** The last video made, for "Download everything". */
   made: File | null;
   setMade: (file: File | null) => void;
+  /** Style from a loaded template, applied to new stories (memory only). */
+  style: Partial<StoryOptions> | null;
   /** Change options directly (title style, video start points), with undo. */
-  setOptions: (id: StoryVariant, patch: Partial<StoryOptions>) => void;
+  setOptions: (id: string, patch: Partial<StoryOptions>) => void;
   reset: () => void;
 }
 
@@ -78,11 +93,19 @@ export function currentStoryAnswers(): Answers {
   );
 }
 
-/** Photos and videos for the story: no near-duplicates, no blurry photos (unless that's all there is). */
-export function storyItems(): MediaItem[] {
+/**
+ * Photos and videos for the story: no near-duplicates, no blurry photos
+ * (unless that's all there is). Live and Motion Photos play their clip
+ * instead of the still unless `live` is false.
+ */
+export function storyItems(live = true): MediaItem[] {
   const { items } = useMedia.getState();
   const { results } = useAnalysis.getState();
-  const ready = items.filter((i) => i.status === 'ready');
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const ready = applyFocus(items.filter((i) => i.status === 'ready' && !i.liveOf)).map((i) => {
+    const clip = live && i.live ? byId.get(i.live) : undefined;
+    return clip?.status === 'ready' ? clip : i;
+  });
   const ranked = rankItems(ready, results);
   const sharp = ranked.filter((i) => {
     const r = results[i.id];
@@ -103,6 +126,7 @@ function storyMedia(items: readonly MediaItem[]): StoryMedia[] {
       duration: i.duration,
       moments: r?.kind === 'video' ? r.moments : undefined,
       aspect: i.width && i.height ? i.width / i.height : undefined,
+      subject: useCutouts.getState().quick[i.id],
     };
   });
 }
@@ -110,11 +134,26 @@ function storyMedia(items: readonly MediaItem[]): StoryMedia[] {
 function makePlan(options: StoryOptions): StoryPlan {
   const m = useMusic.getState();
   const clip = m.analysis ? musicClip(m.analysis, m.start, options.length, ENERGY_STEP) : null;
-  const plan = buildPlan(storyMedia(storyItems()), clip, options);
-  if (!options.timeline?.length) return plan;
-  const durations: Record<string, number> = {};
-  for (const i of useMedia.getState().items) if (i.duration) durations[i.id] = i.duration;
-  return applyTimeline(plan, options.timeline, durations).plan;
+  let plan = buildPlan(storyMedia(storyItems(options.live !== false)), clip, options);
+  if (options.timeline?.length) {
+    const durations: Record<string, number> = {};
+    for (const i of useMedia.getState().items) if (i.duration) durations[i.id] = i.duration;
+    plan = applyTimeline(plan, options.timeline, durations).plan;
+  }
+  if (options.speech) plan = attachSpeech(plan, useSpeech.getState().words, options.captionStyle);
+  if (options.videoBg && Object.keys(options.videoBg).length)
+    plan = { ...plan, videoBg: options.videoBg };
+  if (options.sfx) plan = { ...plan, sfx: options.sfx };
+  if (options.platform && options.platform !== 'instagram')
+    plan = { ...plan, platform: options.platform };
+  return plan;
+}
+
+/** Re-make the plans after speech was found or a caption was corrected. */
+export function refreshStoryPlans() {
+  useStory.setState((s) => ({
+    variants: s.variants.map((v) => (v.options.speech ? { ...v, plan: makePlan(v.options) } : v)),
+  }));
 }
 
 /** Edits that re-make the cuts, so earlier timeline changes no longer line up. */
@@ -155,6 +194,10 @@ function baseOptions(variant: StoryVariant): StoryOptions {
     mood: MOOD_FOR_VIBE[vibe],
     font: FONT_FOR_VIBE[vibe],
     exclude: [],
+    // A vlog shows what people say, when speech has been found.
+    ...(template === 'vlog' ? { speech: true } : {}),
+    // A loaded template's style (never its text or photos).
+    ...(useStory.getState().style ?? {}),
   };
 }
 
@@ -230,6 +273,7 @@ export const useStory = create<StoryState>((set, get) => ({
   selected: null,
   feedback: null,
   made: null,
+  style: null,
   setMade: (made) => set({ made }),
   setPhase: (phase) => set({ phase }),
   answer: (id, value) => set((s) => ({ answers: { ...s.answers, [id]: value } })),
@@ -360,21 +404,175 @@ const TAKE_HINT: Record<StoryVariant, string> = {
   montage: 'Follows the song, with splits and stacks.',
 };
 
-/** Make the three plans from the music and the answers. Plans are cheap; nothing is rendered yet. */
+/**
+ * Make the three plans from the music and the answers. With the format left
+ * on Auto, the three are chosen to fit these photos, videos and song (each
+ * says why); with a format chosen, they are three takes on it.
+ */
 export function generateStories() {
-  const variants = (['beat', 'cinematic', 'montage'] as const).map((id) => {
-    const options = baseOptions(id);
-    const t = options.template ?? 'auto';
-    const info =
-      t === 'auto'
-        ? VARIANT_INFO[id]
-        : {
-            name: `${templateName(t)} · ${TAKE_NAME[id]}`,
-            description: `${TEMPLATES.find((x) => x.id === t)!.hint}. ${TAKE_HINT[id]}`,
-          };
+  const chosenFormat = useStory.getState().answers.template;
+  const smart = !chosenFormat || chosenFormat === 'auto';
+  const ids = ['beat', 'cinematic', 'montage'] as const;
+  const variants: StoryVariantState[] = smart
+    ? rankStories(currentProfile(), MAX_OPTIONS).map((pk, k) =>
+        fromChoice(pk.value, pk.why, `opt-${k}`),
+      )
+    : ids.map((id) => {
+        const options = baseOptions(id);
+        const t = options.template ?? 'auto';
+        const info =
+          t === 'auto'
+            ? VARIANT_INFO[id]
+            : {
+                name: `${templateName(t)} · ${TAKE_NAME[id]}`,
+                description: `${TEMPLATES.find((x) => x.id === t)!.hint}. ${TAKE_HINT[id]}`,
+              };
+        return {
+          id,
+          ...info,
+          options,
+          original: options,
+          plan: makePlan(options),
+          history: [],
+          future: [],
+        };
+      });
+  // Trending: designs for the trends that fit what was written, after the first three.
+  if (smart) {
+    const p = currentProfile();
+    const have = new Set(variants.slice(0, 3).map((v) => v.options.design));
+    const trending = pickTrends(useProject.getState().context, p.occasion, p.photos, 'story')
+      .filter((t) => designById(t.trend.story) && !have.has(t.trend.story))
+      .map((t) => ({
+        ...fromChoice(
+          { template: 'auto', variant: 'montage', design: t.trend.story! },
+          t.why,
+          `trend-${t.trend.id}`,
+        ),
+        name: t.trend.name,
+        kind: 'trending' as const,
+      }));
+    // A trend's design shouldn't also appear further down as a suggestion.
+    const trendDesigns = new Set(trending.map((t) => t.options.design));
+    const rest = variants.slice(3).filter((v) => !trendDesigns.has(v.options.design));
+    variants.splice(3, variants.length, ...trending, ...rest);
+  }
+  const ref = referenceVariant();
+  if (ref && smart) variants.splice(Math.min(3, variants.length), 0, ref);
+  useStory.setState({ variants, selected: null, phase: 'results', feedback: null });
+  useUnsaved.getState().mark('story', true);
+  void warmSubjects();
+}
+
+/** The "+1" option made from the reference reel, when one was given. */
+function referenceVariant(): StoryVariantState | null {
+  const r = useReference.getState();
+  if (r.status !== 'ready' || !r.designId || !designById(r.designId)) return null;
+  const v = fromChoice(
+    { template: 'auto', variant: 'montage', design: r.designId },
+    r.summary.join('; ') + '.',
+    'ref',
+  );
+  v.kind = 'reference';
+  v.name = `From your reference: ${v.name}`;
+  if (!r.loops) return v;
+  const options = { ...v.options, loop: true };
+  return { ...v, options, original: options, plan: makePlan(options) };
+}
+
+/** Adds (or replaces) the reference option in the results, after the three best. */
+export function showReferenceOption() {
+  const ref = referenceVariant();
+  useStory.setState((s) => {
+    const rest = s.variants.filter((v) => v.id !== 'ref');
+    if (!ref) return { variants: rest, selected: s.selected === 'ref' ? null : s.selected };
+    rest.splice(Math.min(3, rest.length), 0, ref);
+    return { variants: rest };
+  });
+}
+
+/**
+ * The quick subject check on the best photos (no model, a few ms each). When
+ * it learns something, options with subject effects pick their photos again,
+ * so the cut-outs land on photos that have a clear subject.
+ */
+async function warmSubjects() {
+  const ids = storyMedia(storyItems())
+    .filter((m) => m.kind === 'image')
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 24)
+    .map((m) => m.id);
+  if (!(await useCutouts.getState().warm(ids))) return;
+  useStory.setState((s) => ({
+    variants: s.variants.map((v) =>
+      v.options.design && designById(v.options.design)?.usesSubject
+        ? { ...v, plan: makePlan(v.options) }
+        : v,
+    ),
+  }));
+}
+
+/** How many options the results show: the three best first, then more to swipe through. */
+export const MAX_OPTIONS = 12;
+
+function fromChoice(choice: StoryChoice, why: string, id: string): StoryVariantState {
+  const { template, variant, design } = choice;
+  const d = designById(design);
+  const base = baseOptions(variant);
+  const options: StoryOptions = d
+    ? {
+        ...base,
+        design: d.id,
+        mood: d.mood,
+        font: d.font,
+        // Designs carry their own title text unless the user said "No text".
+        text: useStory.getState().answers.text ? base.text : 'title',
+        title: useProject.getState().hints.title || '',
+      }
+    : {
+        ...base,
+        template,
+        ...(template === 'vlog' ? { speech: true } : {}),
+      };
+  return {
+    id,
+    name: d ? d.name : template === 'auto' ? VARIANT_INFO[variant].name : templateName(template),
+    description: why,
+    options,
+    original: options,
+    plan: makePlan(options),
+    history: [],
+    future: [],
+  };
+}
+
+let shuffles = 0;
+
+/** Shuffle: the same option with another pick and order of photos and other camera moves. */
+export function shuffleStory(id: string) {
+  shuffles += 1;
+  const seed = 1 + (((Date.now() / 997 + shuffles * 131) % 9973) | 0);
+  useStory.getState().setOptions(id, { seed });
+}
+
+/** More like this: three new takes on an option (shuffled, faster, slower), right after it. */
+export function moreLikeStory(id: string) {
+  const s = useStory.getState();
+  const at = s.variants.findIndex((v) => v.id === id);
+  const v = s.variants[at];
+  if (!v) return;
+  const n = s.variants.filter((x) => x.id.startsWith(`${id}-more`)).length;
+  const takes: Array<{ name: string; patch: Partial<StoryOptions> }> = [
+    { name: 'shuffled', patch: { seed: 17 + n * 31 } },
+    { name: 'faster', patch: { speed: Math.min(2, v.options.speed * 1.35), seed: 5 + n } },
+    { name: 'slower', patch: { speed: Math.max(0.5, v.options.speed * 0.75), seed: 9 + n } },
+  ];
+  const extra = takes.map(({ name, patch }, k): StoryVariantState => {
+    const options = { ...v.options, ...patch };
     return {
-      id,
-      ...info,
+      id: `${id}-more${n + k}`,
+      name: `${v.name} · ${name}`,
+      description: v.description,
       options,
       original: options,
       plan: makePlan(options),
@@ -382,8 +580,17 @@ export function generateStories() {
       future: [],
     };
   });
-  useStory.setState({ variants, selected: null, phase: 'results', feedback: null });
-  useUnsaved.getState().mark('story', true);
+  useStory.setState({
+    variants: [...s.variants.slice(0, at + 1), ...extra, ...s.variants.slice(at + 1)],
+  });
+}
+
+/** Another part of the song for every option: the plans re-time to it, keeping each option's settings. */
+export function repaceStories(start: number) {
+  useMusic.getState().setStart(start);
+  useStory.setState((s) => ({
+    variants: s.variants.map((v) => ({ ...v, plan: makePlan(v.options) })),
+  }));
 }
 
 export interface StoryQuality {

@@ -11,3 +11,9 @@ export function canPickFolders(): boolean {
   if (typeof document === 'undefined' || isTouchDevice()) return false;
   return 'webkitdirectory' in document.createElement('input');
 }
+
+/** Phones and tablets, or any device that reports 4 GB of memory or less. */
+export function lowMemoryDevice(): boolean {
+  const mem = (globalThis.navigator as Navigator & { deviceMemory?: number })?.deviceMemory;
+  return isTouchDevice() || (typeof mem === 'number' && mem <= 4);
+}

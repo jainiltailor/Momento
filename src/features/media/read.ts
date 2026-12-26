@@ -7,6 +7,8 @@ export interface ReadResult {
   width: number;
   height: number;
   takenAt: number | null;
+  /** Where a photo was taken, from its metadata. */
+  gps?: { lat: number; lon: number };
   duration?: number;
   thumb: Blob;
   convertedFromHeic?: boolean;
@@ -14,16 +16,43 @@ export interface ReadResult {
 
 export class UnreadableMediaError extends Error {}
 
-async function exifDate(file: Blob): Promise<number | null> {
+interface ExifMeta {
+  takenAt: number | null;
+  gps?: { lat: number; lon: number };
+}
+
+async function exifMeta(file: Blob): Promise<ExifMeta> {
   try {
     const { default: exifr } = await import('exifr');
     const tags = (await exifr.parse(file, {
-      pick: ['DateTimeOriginal', 'CreateDate', 'DateTimeDigitized'],
+      pick: [
+        'DateTimeOriginal',
+        'CreateDate',
+        'DateTimeDigitized',
+        'GPSLatitude',
+        'GPSLongitude',
+        'GPSLatitudeRef',
+        'GPSLongitudeRef',
+      ],
+      gps: true,
     })) as Record<string, unknown> | undefined;
     const value = tags?.DateTimeOriginal ?? tags?.CreateDate ?? tags?.DateTimeDigitized;
-    return value instanceof Date && !Number.isNaN(value.getTime()) ? value.getTime() : null;
+    const takenAt =
+      value instanceof Date && !Number.isNaN(value.getTime()) ? value.getTime() : null;
+    const lat = tags?.latitude;
+    const lon = tags?.longitude;
+    // Where it was taken, kept in memory only, for the album's route map.
+    const gps =
+      typeof lat === 'number' &&
+      typeof lon === 'number' &&
+      Number.isFinite(lat) &&
+      Number.isFinite(lon) &&
+      (lat || lon)
+        ? { lat, lon }
+        : undefined;
+    return gps ? { takenAt, gps } : { takenAt };
   } catch {
-    return null;
+    return { takenAt: null };
   }
 }
 
@@ -35,7 +64,7 @@ async function convertHeic(file: Blob): Promise<Blob> {
 
 /** Decode a photo (converting HEIC when the browser can't), read its date and make a thumbnail. */
 export async function readImage(file: File): Promise<ReadResult> {
-  const takenAtPromise = exifDate(file);
+  const metaPromise = exifMeta(file);
   let blob: Blob = file;
   let convertedFromHeic = false;
   let bitmap: ImageBitmap;
@@ -54,7 +83,8 @@ export async function readImage(file: File): Promise<ReadResult> {
   try {
     const { width, height } = bitmap;
     const thumb = await makeThumbnail(bitmap, width, height);
-    return { blob, width, height, thumb, takenAt: await takenAtPromise, convertedFromHeic };
+    const meta = await metaPromise;
+    return { blob, width, height, thumb, ...meta, convertedFromHeic };
   } finally {
     bitmap.close();
   }

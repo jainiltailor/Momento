@@ -4,6 +4,7 @@ import { onStartOver } from '../../app/session.ts';
 import { analyseMusic, CLIP_LENGTH, snapToBeat, type MusicAnalysis } from './beats.ts';
 import { decodeToMono, isAudioFile, MusicError } from './decode.ts';
 import type { MusicWorkerApi } from './music.worker.ts';
+import { tappedAnalysis, type TappedBeat } from './tap.ts';
 
 type Status = 'idle' | 'reading' | 'ready' | 'error';
 
@@ -20,6 +21,9 @@ interface MusicState {
   skipped: boolean;
   /** Story length in seconds (15, 30, 60 or 90). */
   length: number;
+  /** No song file: a tapped or typed beat; the song is added in Instagram. */
+  tapped: TappedBeat | null;
+  setTapped: (beat: TappedBeat) => void;
   setLength: (seconds: number) => void;
   load: (file: File) => Promise<void>;
   setStart: (seconds: number) => void;
@@ -29,7 +33,8 @@ interface MusicState {
 
 let generation = 0;
 
-async function analyse(samples: Float32Array): Promise<MusicAnalysis> {
+/** Beat analysis off the main thread when possible (also used for reference reels). */
+export async function analyse(samples: Float32Array): Promise<MusicAnalysis> {
   if (typeof Worker !== 'undefined') {
     const worker = new Worker(new URL('./music.worker.ts', import.meta.url), { type: 'module' });
     try {
@@ -53,8 +58,26 @@ export const useMusic = create<MusicState>((set, get) => ({
   start: 0,
   skipped: false,
   length: CLIP_LENGTH,
+  tapped: null,
+
+  setTapped(beat) {
+    const length = get().length;
+    get().clear();
+    set({
+      tapped: beat,
+      analysis: tappedAnalysis(beat, length),
+      start: 0,
+      status: 'ready',
+      length,
+    });
+  },
 
   setLength(seconds) {
+    const tapped = get().tapped;
+    if (tapped) {
+      set({ length: seconds, analysis: tappedAnalysis(tapped, seconds), start: 0 });
+      return;
+    }
     const a = get().analysis;
     set({ length: seconds, start: a ? (a.clips[seconds]?.bestStart ?? a.bestStart) : 0 });
   },
@@ -91,7 +114,7 @@ export const useMusic = create<MusicState>((set, get) => ({
 
   setStart(seconds) {
     const a = get().analysis;
-    if (!a) return;
+    if (!a || get().tapped) return;
     const max = Math.max(0, a.duration - get().length);
     const beats = a.downbeats.length ? a.downbeats : a.beats;
     const t = Math.min(max, Math.max(0, seconds));
@@ -116,6 +139,7 @@ export const useMusic = create<MusicState>((set, get) => ({
       analysis: null,
       start: 0,
       skipped: false,
+      tapped: null,
     });
   },
 }));

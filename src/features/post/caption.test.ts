@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { postCaption } from './caption.ts';
+import { captionFile, postCaption, slideCaptions } from './caption.ts';
 
 describe('post captions', () => {
   it('writes three options and up to five hashtags from themes and context', () => {
@@ -24,5 +24,27 @@ describe('post captions', () => {
     const c = postCaption([], { title: '', occasion: 'general', place: null, year: null }, 1);
     expect(c.options[0]).toBe('A few favourites ✨');
     expect(c.hashtags).toEqual([]);
+  });
+});
+
+describe('captions for each slide', () => {
+  it('leads with the title, then says what each slide shows without repeating', () => {
+    const hints = {
+      title: "Riya's 21st",
+      occasion: 'birthday' as const,
+      place: 'Goa',
+      year: '2026',
+    };
+    const lines = slideCaptions(
+      [['beach'], ['beach'], ['beach', 'sunset'], ['general'], ['general']],
+      hints,
+    );
+    expect(lines[0]).toBe("Riya's 21st · Goa 2026");
+    expect(lines[1]).toMatch(/salt in the air/i);
+    expect(lines[2]).toMatch(/golden hour/i);
+    expect(new Set(lines).size).toBe(lines.length);
+    const file = captionFile('Caption', ['#goa'], lines);
+    expect(file).toContain('Captions for each slide:');
+    expect(file).toContain('5. ');
   });
 });

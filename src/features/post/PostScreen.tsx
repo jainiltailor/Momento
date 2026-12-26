@@ -6,12 +6,12 @@ import { PhotoPicker } from '../media/PhotoPicker.tsx';
 import { sortByDate, useMedia } from '../media/store.ts';
 import { type Variant } from '../output/outputStore.ts';
 import { chooseQuality } from '../output/quality.ts';
-import { GridPreview } from '../output/GridPreview.tsx';
-import { postCaption, themesFor } from './caption.ts';
+import { GridPlanner } from '../output/GridPlanner.tsx';
+import { captionFile, postCaption, slideCaptions, themesFor } from './caption.ts';
 import './post.css';
 import { ReelPanel } from './ReelPanel.tsx';
 import { videoOf } from './videoSlide.ts';
-import { postFiles } from './download.ts';
+import { postFiles, postFilesAllShapes } from './download.ts';
 import { VariantResults } from '../output/VariantResults.tsx';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
@@ -111,7 +111,13 @@ function PostDownload({ variant }: { variant: Variant }) {
   const title = useProject((s) => s.hints.title);
   const base = slugify(title || 'momento-post');
   const multi = variant.pages.length > 1;
-  const firstSlide = usePostOutput((s) => s.previews[variant.id]?.[0] ?? null);
+  const variants = usePostOutput((s) => s.variants);
+  const previews = usePostOutput((s) => s.previews);
+  const allFirst = variants.map((v) => ({
+    id: v.id,
+    name: v.name,
+    src: previews[v.id]?.[0] ?? null,
+  }));
 
   const render = async () => {
     setProgress('Preparing full quality…');
@@ -125,10 +131,41 @@ function PostDownload({ variant }: { variant: Variant }) {
   const download = async () => {
     const files = await render();
     if (files.length === 1) downloadBlob(files[0]!, files[0]!.name);
-    else downloadBlob(await zipFiles(files.map((f) => ({ name: f.name, blob: f }))), `${base}.zip`);
+    else {
+      // The caption, hashtags and a line for each slide, ready to paste.
+      const idea = postCaption(
+        themesFor([...new Set(ids)]),
+        useProject.getState().hints,
+        ids.length,
+      );
+      const slides = slideCaptions(
+        variant.pages.map((p) => themesFor(p.cells.map((c) => c.itemId))),
+        useProject.getState().hints,
+      );
+      const text = captionFile(idea.options[0] ?? '', idea.hashtags, slides);
+      const entries = files.map((f) => ({ name: f.name, blob: f as Blob }));
+      entries.push({ name: 'captions.txt', blob: new Blob([text], { type: 'text/plain' }) });
+      downloadBlob(await zipFiles(entries), `${base}.zip`);
+    }
     usePostOutput.getState().markSaved();
   };
 
+  const downloadAll = async () => {
+    setProgress('Preparing every shape…');
+    try {
+      const files = await postFilesAllShapes(variant, setProgress);
+      downloadBlob(
+        await zipFiles(files.map((f) => ({ name: f.name, blob: f }))),
+        `${base}-all-shapes.zip`,
+      );
+      usePostOutput.getState().markSaved();
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  // On phones, sharing (to Photos or straight to Instagram) is the main way to save.
+  const sharePrimary = isTouchDevice() && typeof navigator.share === 'function';
   const share = async () => {
     const files = await render();
     if (canShareFiles(files) && (await shareFiles(files, title || 'Momento')))
@@ -145,27 +182,41 @@ function PostDownload({ variant }: { variant: Variant }) {
       </p>
       {quality.notice && <p className="quality-notice">{quality.notice}</p>}
       <div className="download-actions">
+        {sharePrimary && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!!progress}
+            onClick={() => void share()}
+          >
+            Save to gallery
+          </button>
+        )}
         <button
           type="button"
-          className="btn btn-primary"
+          className={sharePrimary ? 'btn' : 'btn btn-primary'}
           disabled={!!progress}
           onClick={() => void download()}
         >
           {multi ? 'Download ZIP' : 'Download'}
         </button>
-        {isTouchDevice() && typeof navigator.share === 'function' && (
-          <button type="button" className="btn" disabled={!!progress} onClick={() => void share()}>
-            Save to gallery
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn"
+          disabled={!!progress}
+          onClick={() => void downloadAll()}
+          title="3:4, 4:5, square and landscape, in one ZIP"
+        >
+          Every shape (ZIP)
+        </button>
       </div>
       {progress && (
         <p className="download-progress" aria-live="polite">
           {progress}
         </p>
       )}
-      <GridPreview src={firstSlide} aspect={width / height} />
-      <CaptionIdeas ids={[...new Set(ids)]} />
+      <GridPlanner options={allFirst} selected={variant.id} aspect={width / height} />
+      <CaptionIdeas ids={[...new Set(ids)]} pages={variant.pages} />
       {multi && (
         <ReelPanel
           pages={variant.pages}
@@ -179,10 +230,17 @@ function PostDownload({ variant }: { variant: Variant }) {
 }
 
 /** Caption and hashtags to copy, written from what the photos show. */
-function CaptionIdeas({ ids }: { ids: string[] }) {
+function CaptionIdeas({ ids, pages }: { ids: string[]; pages: Variant['pages'] }) {
   const hints = useProject((s) => s.hints);
   const [copied, setCopied] = useState<number | null>(null);
   const idea = postCaption(themesFor(ids), hints, ids.length);
+  const slides =
+    pages.length > 1
+      ? slideCaptions(
+          pages.map((p) => themesFor(p.cells.map((c) => c.itemId))),
+          hints,
+        )
+      : [];
   const tags = idea.hashtags.join(' ');
   const copy = async (i: number, text: string) => {
     try {
@@ -213,6 +271,31 @@ function CaptionIdeas({ ids }: { ids: string[] }) {
           </li>
         ))}
       </ul>
+      {slides.length > 0 && (
+        <>
+          <h4>Captions for each slide</h4>
+          <p className="muted caption-hint">
+            Instagram lets you add a line under each slide. These are in the ZIP too.
+          </p>
+          <ol className="slide-captions">
+            {slides.map((c, i) => (
+              <li key={i}>
+                <p>{c}</p>
+                <button type="button" className="btn btn-sm" onClick={() => void copy(100 + i, c)}>
+                  {copied === 100 + i ? 'Copied' : 'Copy'}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => void copy(99, slides.map((c, i) => `${i + 1}. ${c}`).join('\n'))}
+          >
+            {copied === 99 ? 'Copied' : 'Copy all slide captions'}
+          </button>
+        </>
+      )}
     </div>
   );
 }

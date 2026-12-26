@@ -58,3 +58,27 @@ describe('parseEdit', () => {
     expect(r.ops).toEqual([{ type: 'textSize', factor: 1.2 }]);
   });
 });
+
+describe('more requests', () => {
+  const ops = (t: string) => parseEdit(t).ops;
+  it('understands swaps, shapes, pages, text boxes and zoom', () => {
+    expect(ops('swap photo 2 and 4')).toEqual([{ type: 'swapPhotos', a: 2, b: 4 }]);
+    expect(ops('switch photos 1 with 3')).toEqual([{ type: 'swapPhotos', a: 1, b: 3 }]);
+    expect(ops('make the photos round')).toEqual([{ type: 'shape', shape: 'circle' }]);
+    expect(ops('rounded corners on page 2')).toEqual([
+      { type: 'shape', shape: 'rounded', page: 2 },
+    ]);
+    expect(ops('delete page 4')).toEqual([{ type: 'removePage', page: 4 }]);
+    expect(ops('move slide 3 to the start')).toEqual([{ type: 'movePage', to: 'start', page: 3 }]);
+    expect(ops('add text "Sun and sand"')).toEqual([{ type: 'addText', text: 'Sun and sand' }]);
+    expect(ops('zoom in on photo 1')).toEqual([{ type: 'zoomPhoto', index: 1, factor: 1.3 }]);
+  });
+});
+
+describe('page art edits', () => {
+  it('turns page art off and on', () => {
+    expect(parseEdit('plain background').ops).toContainEqual({ type: 'art', on: false });
+    expect(parseEdit('no patterns or doodles').ops).toContainEqual({ type: 'art', on: false });
+    expect(parseEdit('add patterns back').ops).toContainEqual({ type: 'art', on: true });
+  });
+});

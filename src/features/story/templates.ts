@@ -31,6 +31,12 @@ export const TEMPLATES: TemplateInfo[] = [
   { id: 'hype', name: 'Glitch & hype', hint: 'Glitches and big words on the beat' },
   { id: 'minimal', name: 'Minimal', hint: 'One photo per phrase, clean and calm' },
   { id: 'thenandnow', name: 'Then & now', hint: 'Oldest photos, then a wipe to the newest' },
+  { id: 'velocity', name: 'Velocity edit', hint: 'Clips rush in fast and land slow on the beat' },
+  {
+    id: 'vlog',
+    name: 'Mini vlog',
+    hint: 'Clips in order with the time of day, like a day in the life',
+  },
 ];
 
 export const templateName = (id: TemplateId | undefined) =>
@@ -347,6 +353,31 @@ function longEnding(plan: StoryPlan, seconds: number): StoryPlan {
   return { ...plan, shots };
 }
 
+/** Clock time, as a vlog shows it: "9:14 am". */
+export function clockLabel(t: number): string {
+  const d = new Date(t);
+  const h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2, '0');
+  return `${h % 12 || 12}:${m} ${h < 12 ? 'am' : 'pm'}`;
+}
+
+/**
+ * Mini vlog: shots in the order they were taken, each with the time of day
+ * in the corner when it moves on by ten minutes or more.
+ */
+function vlog(plan: StoryPlan, media: readonly StoryMedia[]): StoryPlan {
+  const at = new Map(media.map((m) => [m.id, m.takenAt]));
+  let last = -Infinity;
+  const shots = plan.shots.map((s) => {
+    const t = s.items[0] ? at.get(s.items[0].id) : undefined;
+    if (t === undefined || s.layout === 'card') return s;
+    if (t - last < 10 * 60e3) return s;
+    last = t;
+    return { ...s, label: clockLabel(t) };
+  });
+  return { ...plan, shots };
+}
+
 export function applyTemplate(
   plan: StoryPlan,
   media: readonly StoryMedia[],
@@ -361,6 +392,8 @@ export function applyTemplate(
       return thenAndNow(longEnding(plan, 2.5), media, music, o);
     case 'hype':
       return hype(plan, o);
+    case 'vlog':
+      return vlog(longEnding(plan, 2.2), media);
     default:
       return plan;
   }

@@ -1,0 +1,808 @@
+/*
+ * The app-wide look (M27). Loaded after styles.css, so it sets the shared
+ * tokens and the shared controls for every screen.
+ *
+ * Two themes from one set of roles. Dark is the main one: deep indigo,
+ * silver text, electric-blue actions and a little gold for highlights.
+ * Light keeps the same roles on white and light silver. The theme lives on
+ * <html data-theme="dark|light">; screens only ever use the role tokens.
+ */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1b1f4b;
+  --bg-deep: #15183c;
+  --surface: #23275c;
+  --surface-2: #2b3068;
+  --line: #363b78;
+  --line-strong: #4b5196;
+  --ink: #e2e5ea;
+  --ink-2: #c9ced6;
+  --ink-3: #a3a9c4;
+  --accent: #6fa0f0;
+  --accent-hover: #3d7be0;
+  --accent-ink: #0b0d2a;
+  --accent-soft: rgb(111 160 240 / 16%);
+  --gold: #c29b3a;
+  --gold-ink: #1b1f4b;
+  --gold-text: #d9b660;
+  --good: #5cc79a;
+  --warn: #e3b85a;
+  --bad: #f08585;
+  --focus: #6fa0f0;
+  --shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 10px 30px rgb(6 8 30 / 35%);
+  --shadow-lift: 0 1px 0 rgb(255 255 255 / 6%) inset, 0 18px 40px rgb(6 8 30 / 45%);
+  --scrim: rgb(9 11 34 / 72%);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-deep: #faf7f0;
+  --surface: #f0f2f6;
+  --surface-2: #e5e8ef;
+  --line: #d6dae4;
+  --line-strong: #b4bacb;
+  --ink: #23275c;
+  --ink-2: #2b2e3a;
+  --ink-3: #575c70;
+  --accent: #2a5fc2;
+  --accent-hover: #1f4c9f;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(42 95 194 / 10%);
+  --gold: #b8912f;
+  --gold-ink: #23275c;
+  --gold-text: #7f6118;
+  --good: #1f7a55;
+  --warn: #8a5a00;
+  --bad: #b3261e;
+  --focus: #2a5fc2;
+  --shadow: 0 1px 2px rgb(35 39 92 / 6%), 0 8px 24px rgb(35 39 92 / 6%);
+  --shadow-lift: 0 2px 4px rgb(35 39 92 / 8%), 0 16px 36px rgb(35 39 92 / 10%);
+  --scrim: rgb(27 31 75 / 55%);
+}
+
+:root {
+  /* Older names, kept so every screen follows the theme. */
+  --mari: var(--gold);
+  --mari-deep: var(--gold);
+  --rose: var(--accent);
+  --teal: var(--good);
+  --indigo: var(--ink);
+  --paper: var(--bg);
+  --accent-2: var(--gold);
+
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font-display: 'Fraunces Variable', 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-head: var(--font-display);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink-2);
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+h1,
+h2,
+h3,
+h4,
+legend {
+  color: var(--ink);
+}
+
+.muted,
+.hint {
+  color: var(--ink-3);
+}
+
+/* Headings: a light, wide serif for screen titles. */
+.app .screen-title,
+.app .wizard-step h2,
+.app .music-step h2 {
+  font-family: var(--font-display);
+  font-weight: 420;
+  font-variation-settings: 'opsz' 96;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.app .music-step h2 {
+  font-size: 1.9rem;
+}
+
+.app .screen-title {
+  font-size: clamp(2rem, 4.4vw, 2.9rem);
+  margin-bottom: 1.1rem;
+}
+
+/* Header: brand on the left, a fine film-perforation edge underneath. */
+.app .app-header {
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 0;
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.app .brand {
+  color: var(--ink);
+}
+
+.app .brand-mark {
+  flex: none;
+  display: block;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.app .brand-name {
+  font-family: var(--font-display);
+  font-weight: 480;
+  font-variation-settings: 'opsz' 48;
+  font-size: 1.35rem;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Buttons: one set everywhere. Primary is an electric-blue pill. */
+.app .btn {
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.app .btn:hover:not(:disabled) {
+  border-color: var(--ink-3);
+  background: var(--surface);
+}
+
+.app .btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.app .btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 6px 18px -8px var(--accent);
+}
+
+.app .btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-ink);
+  box-shadow: 0 8px 22px -8px var(--accent-hover);
+}
+
+.app .btn-ghost,
+.app .btn-ghost:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+.app .btn-ghost:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.app .btn:disabled {
+  opacity: 0.45;
+}
+
+/* Form controls share one shape. */
+.app input[type='text'],
+.app input[type='search'],
+.app input[type='number'],
+.app input[type='date'],
+.app textarea,
+.app select {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-deep);
+  color: var(--ink);
+}
+
+.app input::placeholder,
+.app textarea::placeholder {
+  color: var(--ink-3);
+}
+
+.app input[type='text']:focus,
+.app input[type='search']:focus,
+.app textarea:focus,
+.app select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: 0;
+}
+
+.app input[type='range'],
+.app input[type='checkbox'],
+.app input[type='radio'],
+.app progress {
+  accent-color: var(--accent);
+}
+
+.app .card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* Module tabs: a quiet segmented bar; the current one is raised. */
+.app .module-tabs {
+  gap: 0.25rem;
+  justify-content: center;
+}
+
+.app .module-tab {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  min-height: 42px;
+  padding: 0.4rem 1.1rem;
+  background: transparent;
+  color: var(--ink-3);
+  font-weight: 600;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.app .module-tab:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.app .module-tab.is-current {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.app .tab-dot {
+  background: var(--line-strong);
+}
+
+.app .tab-dot.is-ready {
+  background: var(--accent);
+}
+
+.app .tab-dot.is-saved {
+  background: var(--good);
+}
+
+/* Library: a big, friendly drop area while empty. */
+.app .picker:not(.is-compact) {
+  align-items: center;
+  text-align: center;
+  min-height: min(52vh, 380px);
+  justify-content: center;
+  padding: 2.5rem 1.5rem;
+  border: 1.5px dashed var(--line-strong);
+  background: var(--surface);
+}
+
+.app .picker:not(.is-compact)::before {
+  content: '';
+  width: 92px;
+  height: 72px;
+  margin-bottom: 0.5rem;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 70% 32%, var(--gold) 0 8px, transparent 9px),
+    linear-gradient(160deg, transparent 56%, var(--accent) 56%), var(--bg-deep);
+  border: 2px solid var(--ink-3);
+  box-shadow:
+    -10px 8px 0 -2px var(--surface-2),
+    -10px 8px 0 0 var(--line-strong);
+  rotate: -4deg;
+}
+
+.app .picker:not(.is-compact) .picker-text h2 {
+  font-family: var(--font-display);
+  font-weight: 420;
+  font-size: 1.9rem;
+  letter-spacing: -0.01em;
+}
+
+.app .picker:not(.is-compact) .picker-actions {
+  justify-content: center;
+}
+
+.app .picker.is-dragging {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+/* Photo grid: details on hover or keyboard focus. */
+.app .media-tile {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.app .tile-info {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: grid;
+  gap: 1px;
+  padding: 1.4rem 0.5rem 0.4rem;
+  background: linear-gradient(transparent, rgb(17 19 46 / 82%));
+  color: #fff;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.app .tile-name {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app .media-tile:hover .tile-info,
+.app .media-tile:focus-within .tile-info {
+  opacity: 1;
+}
+
+.app .media-tile:hover .tile-date,
+.app .media-tile:focus-within .tile-date {
+  opacity: 0;
+}
+
+@media (hover: none) {
+  .app .tile-info {
+    display: none;
+  }
+}
+
+.app .meter-fill {
+  background: var(--accent);
+}
+
+.app .meter-fill.is-high {
+  background: var(--warn);
+}
+
+/* Questions: one at a time, large choices and a progress bar. */
+.app .wizard {
+  max-width: 48rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.app .wizard-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 0.6rem;
+  margin-bottom: 1.5rem;
+}
+
+.app .wizard-kicker {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  color: var(--ink-2);
+}
+
+.app .wizard-count {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.app .wizard-dots {
+  grid-column: 1 / -1;
+  gap: 4px;
+}
+
+.app .wizard-dots li,
+.app .wizard-dots li.is-current {
+  flex: 1;
+  width: auto;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  transition: background 0.2s ease;
+}
+
+.app .wizard-dots li.is-done,
+.app .wizard-dots li.is-current {
+  background: var(--accent);
+}
+
+.app .wizard-step h2 {
+  font-size: clamp(2rem, 4.5vw, 2.7rem);
+  margin-bottom: 0.6rem;
+}
+
+.app .choice-grid {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.app .choice {
+  position: relative;
+  min-height: 96px;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    transform 0.08s ease;
+}
+
+.app .choice:hover {
+  border-color: var(--ink-3);
+}
+
+.app .choice:active {
+  transform: scale(0.985);
+}
+
+.app .choice-label {
+  font-size: 1.08rem;
+}
+
+.app .choice-grid.is-compact {
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+}
+
+.app .choice-grid.is-compact .choice {
+  min-height: 78px;
+}
+
+.app .choice-grid.is-compact .choice-label {
+  font-size: 1.35rem;
+}
+
+.app .choice.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* A tick in the corner of the selected choice. */
+.app .choice.is-selected::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.app .choice.is-selected::before {
+  content: '✓';
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  line-height: 22px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--accent-ink);
+}
+
+.app .context-input {
+  border: 1px solid var(--line-strong);
+  background: var(--bg-deep);
+  font-size: 1.15rem;
+  padding: 0.95rem 1.1rem;
+}
+
+/* Results: bigger previews and an unmistakable selected state. */
+.app .variant-grid {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.25rem;
+}
+
+.app .variant-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.app .variant-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+}
+
+.app .variant-card.is-selected {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--shadow-lift);
+}
+
+.app .variant-name {
+  font-size: 1.05rem;
+}
+
+/* Edit panel: controls grouped into Text, Look, Pace and Ending. */
+.app .edit-groups {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+
+.app .edit-group {
+  margin: 0;
+  padding: 0.75rem 0.9rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.app .edit-group legend {
+  padding: 0 0.4rem;
+  font-family: var(--font-display);
+  font-weight: 460;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.app .edit-group .edit-grid {
+  margin: 0;
+}
+
+.app .segmented .is-on,
+.app .segmented [aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Progress bars while making videos, PDFs and ZIPs. */
+.app .notice {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 0;
+  color: var(--ink-2);
+}
+
+.app .notice.is-warn {
+  border-left-color: var(--gold);
+}
+
+/* Toasts: a short note when a download starts. */
+.app .toasts {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  display: grid;
+  gap: 0.5rem;
+  width: min(92vw, 26rem);
+  pointer-events: none;
+}
+
+.app .toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.65rem 0.6rem 0.65rem 1rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: var(--shadow-lift);
+  font-size: 0.95rem;
+  pointer-events: auto;
+  animation: toast-in 0.2s ease-out;
+}
+
+.app .toast span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app .toast-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.app .app-footer {
+  border-top: 0;
+  color: var(--ink-3);
+  background: repeating-linear-gradient(90deg, var(--line) 0 14px, transparent 14px 24px) top / 100%
+    2px no-repeat;
+}
+
+/* Phones: full-width actions and roomier tap targets. */
+@media (max-width: 560px) {
+  .app .wizard-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .app .wizard-actions-right {
+    flex-direction: column-reverse;
+  }
+
+  .app .wizard-actions .btn {
+    width: 100%;
+  }
+
+  .app .choice-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .app .module-tabs {
+    justify-content: flex-start;
+  }
+}
+
+/* Room for the tick so it never covers the choice text. */
+.app .choice {
+  padding-right: 2.6rem;
+}
+
+/* The full-screen preview is always dark, whatever the theme. */
+.app .preview-dialog,
+.app .preview-dialog h2,
+.app .preview-dialog .pd-title {
+  color: #e2e5ea;
+}
+
+.app .preview-dialog {
+  background: #11143a;
+}
+
+.app .preview-dialog .btn:not(.btn-primary) {
+  color: #e2e5ea;
+  border-color: #4b5196;
+}
+
+.app .preview-dialog .btn:not(.btn-primary):hover:not(:disabled) {
+  background: #23275c;
+}
+
+.app .preview-dialog .btn-primary {
+  background: #6fa0f0;
+  border-color: #6fa0f0;
+  color: #0b0d2a;
+}
+
+/* Chips: small rounded choices, used across screens. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.chip:hover {
+  border-color: var(--ink-3);
+}
+
+/* iPhone: how to add Momento to the Home Screen. */
+.ios-install {
+  max-width: min(92vw, 28rem);
+  padding: 1.25rem 1.4rem;
+  color: var(--ink-2);
+}
+
+.ios-install::backdrop {
+  background: var(--scrim);
+}
+
+.ios-install h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-weight: 440;
+  font-size: 1.4rem;
+}
+
+.ios-install ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.5rem;
+}

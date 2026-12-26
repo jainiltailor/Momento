@@ -31,7 +31,7 @@ const OCCASION_LABEL: Record<string, string> = {
 /** One question per step: the shared "What's this for?" first, then the module's questions. */
 export function Wizard({
   title,
-  questions,
+  questions: allQuestions,
   answers,
   onAnswer,
   onDone,
@@ -43,6 +43,8 @@ export function Wizard({
   const [step, setStep] = useState(() => (useProject.getState().context.trim() ? 1 : 0));
   const hints = useProject((s) => s.hints);
   const setContext = useProject((s) => s.setContext);
+  // Some questions only matter after an earlier answer ("How many?" only when we pick).
+  const questions = allQuestions.filter((q) => !q.when || q.when(answers));
   const total = questions.length + 1;
   const isLast = step === total - 1;
   const next = () => (isLast ? onDone() : setStep(step + 1));
@@ -61,6 +63,9 @@ export function Wizard({
     <section className="wizard card" aria-label={title}>
       <header className="wizard-head">
         <p className="wizard-kicker">{title}</p>
+        <p className="wizard-count" aria-hidden="true">
+          {step + 1} of {total}
+        </p>
         <ol className="wizard-dots" aria-label={`Step ${step + 1} of ${total}`}>
           {Array.from({ length: total }, (_, i) => (
             <li key={i} className={i === step ? 'is-current' : i < step ? 'is-done' : ''} />
@@ -97,7 +102,7 @@ export function Wizard({
         <div className="wizard-step" role="radiogroup" aria-labelledby={`q-${question.id}`}>
           <h2 id={`q-${question.id}`}>{question.title}</h2>
           {question.help && <p className="muted">{question.help}</p>}
-          <div className="choice-grid">
+          <div className={`choice-grid${question.compact ? ' is-compact' : ''}`}>
             {question.options.map((o) => {
               const selected = answers[question.id] === o.value;
               return (

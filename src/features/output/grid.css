@@ -37,3 +37,20 @@
 .grid-preview figcaption {
   font-size: 0.82rem;
 }
+
+.grid-planner .grid-tile[draggable='true'] {
+  cursor: grab;
+}
+.grid-tile.is-drag {
+  opacity: 0.5;
+}
+.grid-planner-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.grid-planner-hint {
+  margin: 0;
+  font-size: 0.82rem;
+}

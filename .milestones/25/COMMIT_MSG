@@ -1,0 +1,46 @@
+feat(m25): editing that understands you, a smoother flow, lighter and accessible
+
+Describe a change understands far more, and edits story-image words:
+- Text edits (title, colour, size, font, position, no text) now change a
+  story image's own words in place instead of adding a second title in
+  the reply-bar area; moved and new words stay inside the safe zone
+- New requests: move the words up or down, remove the date, add a place
+  or a name, all caps or lowercase, heart/star/emoji stickers, remove
+  stickers, confetti, tape, gaps, straighten or tilt photos, make one
+  photo bigger, swap the first two, a different photo for the big one,
+  zoom in on all, more contrast, sepia and film, moody, minimal, text
+  behind me, cut me out
+- "undo", "redo" and "shuffle" typed in the box work like the buttons
+- Fixed misreads: "move the title to the top" renamed the title, "make
+  the gap bigger" made the text bigger, "add a caption under each photo"
+  added the words "under each photo"
+- When a request isn't understood, the closest one it knows is offered
+- Pages with no photos (highlight covers) are no longer dropped by edits
+- 51 of 60 everyday phrases now understood (was 27), plus the 2 commands
+
+A smoother story image flow:
+- "How many photos on the story?" is only asked when Momento picks the
+  photos (questions can now depend on earlier answers)
+- Make changes now comes before Download and Make it move, on every tab
+- A single story or post no longer shows Move page and Remove page
+- Each option's Shuffle button is named after it ("Shuffle Postcard"),
+  and the visible label is just "Shuffle"
+- "5 days to go", "2 weeks left" or "countdown to 10" set the Countdown
+  story's number and words
+- The Make it move video shows the story's first frame before it plays
+- Story video says when the browser can't make the chosen size and falls
+  back to 720 x 1280, and where 2K and 4K work
+
+Lighter build, cleaner console and accessibility fixes:
+- The build no longer ships the 26 MB ONNX engine twice: the runtime loads
+  it from /ort/, so the copy bundling emits is left out (235 MB to 192 MB)
+- No source maps in the production build
+- The video library (mediabunny) loads only when a video is read or made:
+  the first script is 542 KB instead of 976 KB
+- When the Google Photos server isn't running, its status check answers
+  "not set up" instead of a 502, so the console stays clean
+- Accessibility (axe-core, 8 screens, now 0 issues): demo phone is an
+  image with a name, photo-tile chips meet contrast, results have a
+  heading before the panels, the A- and A+ buttons' names match their text
+- Person cut-outs only use photos that look like a person: a crisp mask of
+  a sensible size, and not photos where face detection found nobody

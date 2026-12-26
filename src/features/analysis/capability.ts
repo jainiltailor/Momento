@@ -102,3 +102,23 @@ export const TIER_LABEL: Record<Tier, string> = {
   '1080p': '1080p',
   '720p': '720p',
 };
+
+/**
+ * Plain notes about what this device can't do well, shown once in the
+ * library. Empty on a capable computer.
+ */
+export function deviceNotes(c: Capabilities): string[] {
+  const notes: string[] = [];
+  if (!c.webCodecs)
+    notes.push(
+      "This browser can't make videos quickly, so story videos are made at 720p with a slower method. Photos, posts and albums are not affected. For full-quality videos, update to the latest Chrome, Edge or Safari (on iPhone, the latest iOS).",
+    );
+  else if (!c.encode['1080p'])
+    notes.push('This device can make videos up to 720p. Photos, posts and albums are full size.');
+  const mem = c.memoryGb ?? (c.touch ? 4 : 8);
+  if (mem <= 3 || c.cores <= 2)
+    notes.push(
+      'This phone has little memory. Momento makes one video at a time, and about 60 photos is a comfortable limit.',
+    );
+  return notes;
+}

@@ -1,0 +1,61 @@
+.kind-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+}
+
+.kind-chip {
+  min-height: 36px;
+  padding: 0.3rem 0.85rem;
+  border: 1.5px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kind-chip.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.kind-count {
+  margin-left: 0.25rem;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.kind-note {
+  margin-left: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.kind-badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.6;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.kind-badge.is-trending {
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+
+.kind-badge.is-reference {
+  background: var(--good);
+  color: var(--accent-ink);
+}
+
+.kind-chip.is-on .kind-count {
+  opacity: 1;
+}

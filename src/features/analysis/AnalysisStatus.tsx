@@ -1,13 +1,14 @@
-import { useMedia } from '../media/store.ts';
+import { useMedia, visible } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
-import { TIER_LABEL } from './capability.ts';
+import { deviceNotes, TIER_LABEL } from './capability.ts';
 import { useAnalysis } from './store.ts';
 import './analysis.css';
 
 /** Progress of the quality checks and a one-line summary of what was found. */
 export function AnalysisStatus() {
-  const { running, done, total, results, facesAvailable, tier } = useAnalysis();
-  const items = useMedia((s) => s.items);
+  const { running, done, total, results, facesAvailable, tier, capabilities } = useAnalysis();
+  const notes = capabilities ? deviceNotes(capabilities) : [];
+  const items = visible(useMedia((s) => s.items));
 
   let blurry = 0;
   let similar = 0;
@@ -49,6 +50,11 @@ export function AnalysisStatus() {
       {tier && (
         <p className="muted analysis-hint">This device can make videos up to {TIER_LABEL[tier]}.</p>
       )}
+      {notes.map((n) => (
+        <p key={n} className="notice device-note">
+          {n}
+        </p>
+      ))}
     </div>
   );
 }

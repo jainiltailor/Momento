@@ -1,5 +1,5 @@
 /**
- * One upload, three outputs: make every module's options at once, and download
+ * One upload, four outputs: make every module's options at once, and download
  * everything made so far in one ZIP. The modules are imported on demand so the
  * first page load stays small.
  */
@@ -9,7 +9,7 @@ import { useUnsaved } from '../output/unsaved.ts';
 import { useProject } from '../project/store.ts';
 import type { PageOrientation, PageSize } from '../album/layouts.ts';
 
-export type ModuleId = 'post' | 'album' | 'story';
+export type ModuleId = 'post' | 'album' | 'story' | 'image';
 export type ModuleStatus = 'new' | 'ready' | 'saved';
 
 /** A module is new until it has options, ready while they are not downloaded, then saved. */
@@ -23,7 +23,7 @@ export function statusOf(pending: Record<string, boolean>, id: ModuleId): Module
  * started are left alone), and the story too when its music is decided.
  * Returns 'needs-music' when the story still waits for a song.
  */
-export async function makeAllThree(): Promise<'done' | 'needs-music'> {
+export async function makeAll(): Promise<'done' | 'needs-music'> {
   await ensureFonts();
   const pending = useUnsaved.getState().pending;
   if (pending.post === undefined) {
@@ -33,6 +33,10 @@ export async function makeAllThree(): Promise<'done' | 'needs-music'> {
   if (pending.album === undefined) {
     const { generateAlbums } = await import('../album/store.ts');
     await generateAlbums();
+  }
+  if (pending.image === undefined) {
+    const { generateImages } = await import('../image/store.ts');
+    await generateImages();
   }
   if (pending.story !== undefined) return 'done';
   const { useMusic } = await import('../music/store.ts');
@@ -50,7 +54,7 @@ export interface EverythingResult {
   skipped: string[];
 }
 
-/** One ZIP with the chosen post (slides), the album as a digital PDF and the story MP4, if made. */
+/** One ZIP with the chosen post (slides), story image, the album as a digital PDF and the story MP4, if made. */
 export async function downloadEverything(
   onProgress: (text: string) => void,
 ): Promise<EverythingResult> {
@@ -70,6 +74,19 @@ export async function downloadEverything(
       for (const f of await postFiles(v, (t) => onProgress(`Post: ${t}`)))
         files.push({ name: `post/${f.name}`, blob: f });
       included.push('post');
+      s.markSaved();
+    }
+  }
+  if (pending.image !== undefined) {
+    const { useImageOutput } = await import('../image/store.ts');
+    const { renderFull } = await import('../output/outputStore.ts');
+    const s = useImageOutput.getState();
+    const v = s.variants.find((x) => x.id === s.selected) ?? s.variants[0];
+    if (v) {
+      onProgress('Story image: rendering…');
+      const [blob] = await renderFull(v.pages, 1440, 2560);
+      if (blob) files.push({ name: `${slugify(title || 'momento')}-story-image.jpg`, blob });
+      included.push('image');
       s.markSaved();
     }
   }
@@ -114,19 +131,24 @@ interface ModuleCard {
 
 export const MODULES: ModuleCard[] = [
   {
-    id: 'post',
-    title: 'Insta post',
-    text: 'A single photo, a carousel of up to 20, a seamless carousel or a collage.',
-  },
-  {
     id: 'story',
     title: 'Story video',
     text: 'A 15 to 90-second reel cut to your music, in the format you like.',
   },
   {
+    id: 'image',
+    title: 'Story image',
+    text: 'Up to 9 photos on one 9:16 story: grids, photo dumps, polaroids and more.',
+  },
+  {
     id: 'album',
     title: 'E-album',
     text: 'A classic, collage or magazine-style album, ready to print.',
+  },
+  {
+    id: 'post',
+    title: 'Insta post',
+    text: 'A single photo, a carousel of up to 20, a seamless carousel or a collage.',
   },
 ];
 

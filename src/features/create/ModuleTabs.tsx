@@ -6,9 +6,14 @@ interface ModuleTabsProps {
   onGo: (id: ModuleId | 'create') => void;
 }
 
-const TAB_LABEL: Record<ModuleId, string> = { post: 'Post', story: 'Story', album: 'Album' };
+const TAB_LABEL: Record<ModuleId, string> = {
+  story: 'Story video',
+  image: 'Story image',
+  album: 'E-album',
+  post: 'Post',
+};
 
-/** Overview · Post · Story · Album, always one tap away; each keeps its work. */
+/** Overview, Story video, Story image, E-album and Post, one tap away; each keeps its work. */
 export function ModuleTabs({ current, onGo }: ModuleTabsProps) {
   const pending = useUnsaved((s) => s.pending);
   const tabs: Array<{ id: ModuleId | 'create'; label: string }> = [

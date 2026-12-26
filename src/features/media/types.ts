@@ -31,6 +31,12 @@ export interface MediaItem {
   /** Object URL of a small JPEG preview. */
   thumbUrl?: string;
   convertedFromHeic?: boolean;
+  /** Where it was taken (photo metadata), memory only: for the album's route map. */
+  gps?: { lat: number; lon: number };
+  /** Live or Motion Photo: the id of its hidden clip. */
+  live?: string;
+  /** A Live or Motion Photo's clip: not shown in the library, used by the story. */
+  liveOf?: string;
 }
 
 export function orientationOf(width: number, height: number): Orientation {

@@ -5,12 +5,14 @@ import { useUnsaved } from '../output/unsaved.ts';
 import { useProject } from '../project/store.ts';
 import {
   downloadEverything,
-  makeAllThree,
+  makeAll as makeEverything,
   MODULES,
   STATUS_LABEL,
   statusOf,
   type ModuleId,
 } from './everything.ts';
+import { PeopleSearch } from '../people/PeopleSearch.tsx';
+import { TemplateCard } from '../templates/TemplateCard.tsx';
 import './create.css';
 
 export type { ModuleId };
@@ -21,8 +23,8 @@ interface ChooseScreenProps {
 }
 
 /**
- * The overview after the upload: one shared "What's this for?", the three
- * outputs with their status, "Make all three" and "Download everything".
+ * The overview after the upload: one shared "What's this for?", the four
+ * outputs with their status, "Make all four" and "Download everything".
  */
 export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
   const t = totals(useMedia((s) => s.items));
@@ -36,14 +38,16 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
 
   const makeAll = async () => {
     setNote(null);
-    setBusy('Making your post and album options…');
+    setBusy('Making your post, story image and album options…');
     try {
-      const result = await makeAllThree();
+      const result = await makeEverything();
       if (result === 'needs-music') {
-        setNote('Your post and album are ready. The story needs a song (or "No music") first.');
+        setNote(
+          'Your post, story image and album are ready. The story video needs a song (or "No music") first.',
+        );
         onChoose('story');
       } else {
-        setNote('All three are ready. Open a tab to pick and change, or download everything.');
+        setNote('All four are ready. Open a tab to pick and change, or download everything.');
       }
     } finally {
       setBusy(null);
@@ -70,7 +74,7 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
 
   return (
     <main className="screen create">
-      <h1 className="screen-title">Make your posts, story and album</h1>
+      <h1 className="screen-title">Make your stories, post and album</h1>
       <p className="muted">
         Using {t.photos} photo{t.photos === 1 ? '' : 's'} and {t.videos} video
         {t.videos === 1 ? '' : 's'}. Everything you make here uses the same upload, and nothing is
@@ -81,7 +85,7 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
       <section className="card create-context">
         <label htmlFor="hub-context">
           <strong>What's this for?</strong>{' '}
-          <span className="muted">Optional, used by all three.</span>
+          <span className="muted">Optional, used by all four.</span>
         </label>
         <textarea
           id="hub-context"
@@ -93,6 +97,9 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
           onChange={(e) => setContext(e.target.value)}
         />
       </section>
+
+      <PeopleSearch />
+      <TemplateCard />
 
       <div className="module-grid">
         {MODULES.map((m) => {
@@ -120,7 +127,7 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
           disabled={!!busy || t.photos === 0}
           onClick={() => void makeAll()}
         >
-          Make all three
+          Make all four
         </button>
         <button
           type="button"

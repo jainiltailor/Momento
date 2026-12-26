@@ -6,10 +6,33 @@ import type { Occasion } from '../context/context.ts';
 import type { FontId, Frame, Look, PhotoShape } from '../../lib/render/recipe.ts';
 
 export type DesignId =
-  'auto' | 'wedding' | 'travel' | 'baby' | 'birthday' | 'graduation' | 'minimal' | 'film';
+  | 'auto'
+  | 'wedding'
+  | 'travel'
+  | 'baby'
+  | 'birthday'
+  | 'graduation'
+  | 'minimal'
+  | 'film'
+  | 'diwali'
+  | 'christmas'
+  | 'pets'
+  | 'scrapbook'
+  | 'summer';
 
-export type Ornament = 'none' | 'frame' | 'stamp' | 'confetti' | 'sprockets' | 'rule';
-export type Texture = 'none' | 'paper' | 'linen' | 'grain';
+export type Ornament =
+  | 'none'
+  | 'frame'
+  | 'stamp'
+  | 'confetti'
+  | 'sprockets'
+  | 'rule'
+  | 'rangoli'
+  | 'snow'
+  | 'paws'
+  | 'doodles'
+  | 'waves';
+export type Texture = 'none' | 'paper' | 'linen' | 'grain' | 'watercolor' | 'dots';
 
 export interface Design {
   id: DesignId;
@@ -144,6 +167,86 @@ export const DESIGNS: Record<Exclude<DesignId, 'auto'>, Design> = {
     look: { mood: 'vintage', strength: 0.55, brightness: 0, warmth: 0.06 },
     accent: '#e8a64b',
   },
+  diwali: {
+    id: 'diwali',
+    name: 'Festival of lights',
+    hint: 'Deep maroon, gold rangoli corners, warm glow (Diwali and more)',
+    paper: '#4a0f1c',
+    ink: '#f7e3b5',
+    font: 'serif',
+    captionFont: 'script',
+    frame: 'border',
+    shapes: ['arch', 'rounded', 'circle'],
+    corners: false,
+    ornament: 'rangoli',
+    texture: 'grain',
+    look: { mood: 'vibrant', strength: 0.45, brightness: 0.03, warmth: 0.08 },
+    accent: '#e2b04a',
+  },
+  christmas: {
+    id: 'christmas',
+    name: 'Winter holidays',
+    hint: 'Pine green, falling snow, cosy serif',
+    paper: '#173a2c',
+    ink: '#fbf6ea',
+    font: 'serif',
+    captionFont: 'script',
+    frame: 'polaroid',
+    shapes: ['rect', 'rounded'],
+    corners: false,
+    ornament: 'snow',
+    texture: 'none',
+    look: { mood: 'clean', strength: 0.45, brightness: 0.02, warmth: 0.05 },
+    accent: '#d8433b',
+  },
+  pets: {
+    id: 'pets',
+    name: 'Pets',
+    hint: 'Paw prints, round photos, playful type',
+    paper: '#fff7ea',
+    ink: '#3a2b1e',
+    font: 'bold',
+    captionFont: 'script',
+    frame: 'shadow',
+    shapes: ['circle', 'rounded'],
+    corners: false,
+    ornament: 'paws',
+    texture: 'dots',
+    look: { mood: 'vibrant', strength: 0.4, brightness: 0.03, warmth: 0.03 },
+    accent: '#e39a5b',
+  },
+  scrapbook: {
+    id: 'scrapbook',
+    name: 'Scrapbook',
+    hint: 'Kraft paper, tape, hand-drawn doodles',
+    paper: '#e9dcc2',
+    ink: '#2f2820',
+    font: 'script',
+    captionFont: 'script',
+    frame: 'polaroid',
+    shapes: ['rect'],
+    corners: false,
+    ornament: 'doodles',
+    texture: 'paper',
+    look: { mood: 'vintage', strength: 0.4, brightness: 0.02, warmth: 0.04 },
+    accent: '#2f2820',
+  },
+  summer: {
+    id: 'summer',
+    name: 'Summer days',
+    hint: 'Sea blue and sand, soft watercolour, waves',
+    paper: '#f6f1e6',
+    ink: '#16466b',
+    font: 'bold',
+    captionFont: 'script',
+    frame: 'border',
+    shapes: ['rounded', 'arch'],
+    corners: false,
+    ornament: 'waves',
+    texture: 'watercolor',
+    look: { mood: 'vibrant', strength: 0.4, brightness: 0.04, warmth: 0.03 },
+    accent: '#3d9bd6',
+  },
 };
 
 export const DESIGN_OPTIONS: Array<{ value: DesignId; label: string; hint: string }> = [
@@ -151,9 +254,11 @@ export const DESIGN_OPTIONS: Array<{ value: DesignId; label: string; hint: strin
   ...Object.values(DESIGNS).map((d) => ({ value: d.id, label: d.name, hint: d.hint })),
 ];
 
-/** A design that suits the occasion, else 'auto'. */
-export function designFor(occasion: Occasion): DesignId {
+/** A design that suits the occasion (and the title, for festivals), else 'auto'. */
+export function designFor(occasion: Occasion, title = ''): DesignId {
   switch (occasion) {
+    case 'festival':
+      return /christmas|xmas|new year/i.test(title) ? 'christmas' : 'diwali';
     case 'wedding':
     case 'anniversary':
       return 'wedding';

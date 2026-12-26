@@ -360,3 +360,109 @@
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+
+/* Speech captions */
+.speech-panel {
+  display: grid;
+  gap: 0.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+  margin-top: 0.4rem;
+}
+.speech-panel h4,
+.speech-panel h5 {
+  margin: 0;
+}
+.speech-panel p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.speech-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: end;
+}
+.speech-row select {
+  min-height: 38px;
+}
+.speech-lines {
+  display: grid;
+  gap: 0.3rem;
+}
+.speech-line {
+  display: grid;
+  grid-template-columns: 2.6rem 1fr;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.88rem;
+}
+.speech-line input {
+  min-height: 34px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.rights-note {
+  display: grid;
+  gap: 0.3rem;
+}
+.rights-note p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.platform-tip {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* M26: options carousel */
+.story-carousel {
+  display: grid;
+  gap: 0.5rem;
+}
+.carousel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.carousel-arrows {
+  display: flex;
+  gap: 0.35rem;
+}
+.carousel-track.story-grid {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  -webkit-overflow-scrolling: touch;
+}
+.carousel-track > li {
+  flex: 0 0 min(300px, 78vw);
+  scroll-snap-align: start;
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.song-parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.song-parts .chip.is-on {
+  outline: 2px solid currentColor;
+}
+.lazy-preview .placeholder {
+  aspect-ratio: 9 / 16;
+  background: #111;
+  border-radius: 8px;
+}

@@ -1,13 +1,8 @@
-import {
-  AudioBufferSource,
-  BufferTarget,
-  CanvasSource,
-  canEncodeAudio,
-  canEncodeVideo,
-  Mp4OutputFormat,
-  Output,
-  QUALITY_HIGH,
-} from 'mediabunny';
+import { runHeavy } from '../../lib/heavy.ts';
+import type { AudioBufferSource, CanvasSource } from 'mediabunny';
+
+/** The MP4 writer loads only when a video is made, keeping the first page light. */
+const mediabunny = () => import('mediabunny');
 import { canvasToBlob, context2d, createCanvas } from '../../lib/canvas.ts';
 import { ensureFonts } from '../../lib/render/fonts.ts';
 import { coverTime, drawFrame, type FrameSource } from './frame.ts';
@@ -17,7 +12,7 @@ import { RenderSources } from './sources.ts';
 export const FPS = 30;
 
 export interface EncodeProgress {
-  stage: 'preparing' | 'rendering' | 'finishing';
+  stage: 'waiting' | 'preparing' | 'rendering' | 'finishing';
   done: number;
   total: number;
 }
@@ -35,6 +30,7 @@ const bitrateFor = (w: number, h: number) => BITRATE.find(([px]) => w * h >= px)
 export async function canUseWebCodecs(width: number, height: number): Promise<boolean> {
   if (typeof VideoEncoder === 'undefined') return false;
   try {
+    const { canEncodeVideo } = await mediabunny();
     return await canEncodeVideo('avc', { width, height, bitrate: bitrateFor(width, height) });
   } catch {
     return false;
@@ -44,6 +40,7 @@ export async function canUseWebCodecs(width: number, height: number): Promise<bo
 let aacRegistered = false;
 async function ensureAac() {
   if (aacRegistered) return;
+  const { canEncodeAudio } = await mediabunny();
   if (!(await canEncodeAudio('aac'))) {
     const { registerAacEncoder } = await import('@mediabunny/aac-encoder');
     registerAacEncoder();
@@ -115,10 +112,16 @@ export async function renderCover(plan: StoryPlan, width = 1080, height = 1920):
   }
 }
 
-export async function encodeStory(args: EncodeArgs): Promise<Blob> {
-  await ensureFonts();
-  if (await canUseWebCodecs(args.width, args.height)) return encodeWebCodecs(args);
-  return encodeFfmpeg(args);
+/** One video at a time: a second one waits (stage 'waiting') for the first. */
+export function encodeStory(args: EncodeArgs): Promise<Blob> {
+  return runHeavy(
+    async () => {
+      await ensureFonts();
+      if (await canUseWebCodecs(args.width, args.height)) return encodeWebCodecs(args);
+      return encodeFfmpeg(args);
+    },
+    () => args.onProgress({ stage: 'waiting', done: 0, total: 1 }),
+  );
 }
 
 async function renderFrames(
@@ -162,6 +165,8 @@ async function renderFrames(
 async function encodeWebCodecs(args: EncodeArgs): Promise<Blob> {
   const { width, height, audio, onProgress } = args;
   if (audio) await ensureAac();
+  const { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH } =
+    await mediabunny();
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
   let videoSource: CanvasSource | null = null;

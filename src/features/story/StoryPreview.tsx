@@ -7,14 +7,17 @@ import {
   drawFrame,
   itemsInPlan,
   rateAt,
-  SAFE_ZONE,
+  SAFE_ZONES,
   videoTime,
   type FrameSource,
 } from './frame.ts';
-import type { Shot, ShotItem } from './plan.ts';
+import type { Platform, Shot, ShotItem } from './plan.ts';
 import { gradeForStory } from './grade.ts';
 import type { StoryPlan } from './plan.ts';
 import { useStoryClock } from './clock.ts';
+import { attachSubject, subjectNeeds } from './subjects.ts';
+import { useCutouts } from '../cutout/store.ts';
+import { playSfx, sfxCues } from './sfx.ts';
 
 const PREVIEW_W = 360;
 const PREVIEW_H = 640;
@@ -105,6 +108,14 @@ export function StoryPreview({
           videos.current.set(id, v);
         }
       }
+      // Subjects for cut-out effects, made once per photo (memory only).
+      for (const [id, need] of subjectNeeds(plan)) {
+        if (cancelled) return;
+        const src = photos.current.get(id);
+        if (!src || (src.subject && (!need.plate || src.plate))) continue;
+        const mask = await useCutouts.getState().subject(id);
+        if (mask && !cancelled) photos.current.set(id, attachSubject(src, mask, need.plate));
+      }
       if (!cancelled) setReady(true);
     })();
     const photoMap = photos.current;
@@ -137,9 +148,16 @@ export function StoryPreview({
       // Slow motion: play at the ramp's speed so the preview matches the video.
       const rate = Math.min(4, Math.max(0.25, rateAt(shot, local)));
       if (Math.abs(v.playbackRate - rate) > 0.05) v.playbackRate = rate;
-      if (!playing || Math.abs(v.currentTime - want) > 0.3)
-        v.currentTime = Math.min(want, (v.duration || want) - 0.05);
-      if (playing && v.paused) void v.play().catch(() => undefined);
+      const frozen =
+        shot.freezeAt !== undefined && local >= shot.freezeAt * (shot.end - shot.start);
+      if (frozen) {
+        if (!v.paused) v.pause();
+        if (Math.abs(v.currentTime - want) > 0.05) v.currentTime = want;
+      } else {
+        if (!playing || Math.abs(v.currentTime - want) > 0.3)
+          v.currentTime = Math.min(want, (v.duration || want) - 0.05);
+        if (playing && v.paused) void v.play().catch(() => undefined);
+      }
       return { image: v, width: v.videoWidth, height: v.videoHeight, faces: null };
     };
     if (!playing) {
@@ -150,6 +168,16 @@ export function StoryPreview({
     }
     let raf = 0;
     const t0 = performance.now() - time * 1000;
+    // Sound effects, scheduled from here on.
+    let fx: AudioContext | null = null;
+    if (plan.sfx && typeof AudioContext !== 'undefined') {
+      fx = new AudioContext();
+      const out = fx.createGain();
+      out.gain.value = plan.sfx;
+      out.connect(fx.destination);
+      for (const cue of sfxCues(plan))
+        if (cue.t >= time) playSfx(fx, out, cue, fx.currentTime + (cue.t - time));
+    }
     if (audio && musicUrl) {
       audio.currentTime = musicStart + time;
       void audio.play().catch(() => undefined);
@@ -172,6 +200,7 @@ export function StoryPreview({
     const videoMap = videos.current;
     return () => {
       cancelAnimationFrame(raf);
+      void fx?.close();
       audio?.pause();
       for (const v of videoMap.values()) v.pause();
     };
@@ -188,7 +217,7 @@ export function StoryPreview({
           height={PREVIEW_H}
           aria-label={`${label} preview`}
         />
-        {showSafe && <SafeZoneOverlay />}
+        {showSafe && <SafeZoneOverlay platform={plan.platform ?? 'instagram'} />}
       </div>
       <div className="story-preview-bar">
         <button
@@ -228,12 +257,15 @@ export function StoryPreview({
  * video, so users can see that nothing important is covered. Generic shapes
  * only; the dashed box is the safe zone.
  */
-function SafeZoneOverlay() {
+function SafeZoneOverlay({ platform }: { platform: Platform }) {
   const W = 1080;
   const H = 1920;
-  const top = SAFE_ZONE.top * H;
-  const bottom = (1 - SAFE_ZONE.bottom) * H;
-  const side = SAFE_ZONE.side * W;
+  const z = SAFE_ZONES[platform];
+  const top = z.top * H;
+  const bottom = (1 - z.bottom) * H;
+  const left = z.left * W;
+  const right = z.right * W;
+  const whatsapp = platform === 'whatsapp';
   const shade = 'rgba(0,0,0,0.45)';
   const ui = 'rgba(255,255,255,0.85)';
   return (
@@ -249,18 +281,30 @@ function SafeZoneOverlay() {
       <circle cx={110} cy={150} r={48} fill={ui} />
       <rect x={180} y={128} width={260} height={22} rx={11} fill={ui} />
       <rect x={180} y={164} width={170} height={18} rx={9} fill={ui} opacity={0.7} />
-      {/* Buttons down the right */}
-      {[0, 1, 2, 3].map((k) => (
-        <circle key={k} cx={W - 90} cy={1150 + k * 150} r={42} fill={ui} />
-      ))}
+      {/* Buttons down the right (WhatsApp has a reply bar instead) */}
+      {!whatsapp &&
+        [0, 1, 2, 3].map((k) => (
+          <circle
+            key={k}
+            cx={W - Math.max(90, right * 0.55)}
+            cy={1150 + k * 150}
+            r={42}
+            fill={ui}
+          />
+        ))}
+      {whatsapp && <rect x={60} y={H - 170} width={W - 120} height={96} rx={48} fill={ui} />}
       {/* Caption and sound at the bottom */}
-      <rect x={60} y={bottom + 120} width={620} height={26} rx={13} fill={ui} />
-      <rect x={60} y={bottom + 170} width={480} height={22} rx={11} fill={ui} opacity={0.75} />
-      <rect x={60} y={bottom + 220} width={360} height={22} rx={11} fill={ui} opacity={0.6} />
+      {!whatsapp && (
+        <>
+          <rect x={60} y={bottom + 120} width={620} height={26} rx={13} fill={ui} />
+          <rect x={60} y={bottom + 170} width={480} height={22} rx={11} fill={ui} opacity={0.75} />
+          <rect x={60} y={bottom + 220} width={360} height={22} rx={11} fill={ui} opacity={0.6} />
+        </>
+      )}
       <rect
-        x={side}
+        x={left}
         y={top}
-        width={W - 2 * side}
+        width={W - left - right}
         height={bottom - top}
         fill="none"
         stroke="#7cf"

@@ -82,3 +82,31 @@ describe('applyOps', () => {
     expect(base[0]!.look.brightness).toBe(0);
   });
 });
+
+describe('more edits', () => {
+  const pg = (id: string, n?: number): Page => ({
+    cells: [{ itemId: id, x: 0, y: 0, w: 1, h: 1, frame: 'none' }],
+    background: '#fff',
+    margin: 0,
+    gap: 0,
+    look: { mood: 'clean', strength: 0.5, brightness: 0, warmth: 0 },
+    ...(n ? { pageNumber: n } : {}),
+  });
+  it('swaps photos, moves and removes pages, adds text and zooms', () => {
+    const start = [pg('a', 1), pg('b', 2), pg('c', 3)];
+    expect(
+      applyOps(start, [{ type: 'swapPhotos', a: 1, b: 3 }]).pages.map((p) => p.cells[0]!.itemId),
+    ).toEqual(['c', 'b', 'a']);
+    const moved = applyOps(start, [{ type: 'movePage', to: 'start', page: 3 }]).pages;
+    expect(moved.map((p) => p.cells[0]!.itemId)).toEqual(['c', 'a', 'b']);
+    expect(moved.map((p) => p.pageNumber)).toEqual([1, 2, 3]);
+    expect(applyOps(start, [{ type: 'removePage', page: 2 }]).pages).toHaveLength(2);
+    expect(applyOps(start, [{ type: 'removePage' }]).notes[0]).toMatch(/which one/);
+    const boxed = applyOps(start, [{ type: 'addText', text: 'Hi', page: 2 }]).pages;
+    expect(boxed[1]!.boxes![0]!.text).toBe('Hi');
+    const z = applyOps(start, [{ type: 'zoomPhoto', index: 2, factor: 1.3 }]).pages;
+    expect(z[1]!.cells[0]!.crop!.zoom).toBeCloseTo(1.3);
+    const round = applyOps(start, [{ type: 'shape', shape: 'circle' }]).pages;
+    expect(round.every((p) => p.cells[0]!.shape === 'circle')).toBe(true);
+  });
+});

@@ -1,0 +1,648 @@
+/* The landing page: deep indigo, silver serif type and one gold line. */
+.screen.home {
+  max-width: none;
+  padding: 0;
+}
+
+.home-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 4rem);
+  padding: clamp(2rem, 5vw, 4rem) clamp(1.25rem, 6vw, 6rem) clamp(2.5rem, 5vw, 4.5rem);
+  background:
+    radial-gradient(60% 80% at 85% 40%, var(--accent-soft), transparent 70%), var(--bg-deep);
+  color: var(--ink-2);
+  overflow: hidden;
+  outline: 3px dashed transparent;
+  outline-offset: -14px;
+  transition: outline-color 0.2s;
+}
+.home-hero.is-over {
+  outline-color: var(--accent);
+}
+/* A contact-sheet strip of film edges along the bottom of the hero. */
+.home-hero::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, var(--gold) 0 14px, transparent 14px 26px);
+  opacity: 0.7;
+}
+
+.hero-title {
+  font-family: var(--font-display);
+  font-weight: 380;
+  font-variation-settings: 'opsz' 144;
+  font-size: clamp(2.7rem, 6vw, 5.6rem);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+  margin: 0 0 1.4rem;
+  color: var(--ink);
+}
+.hero-title span {
+  display: block;
+}
+.hero-title span + span {
+  color: var(--ink-3);
+}
+.hero-lead {
+  font-size: clamp(1.02rem, 1.4vw, 1.2rem);
+  line-height: 1.55;
+  max-width: 34rem;
+  margin: 0 0 1.75rem;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.hero-cta,
+.hero-try {
+  font: inherit;
+  font-weight: 650;
+  font-size: 1.05rem;
+  border-radius: 999px;
+  padding: 0.95rem 1.6rem;
+  cursor: pointer;
+  border: 1px solid var(--line-strong);
+  transition:
+    transform 0.08s,
+    background 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.hero-cta {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 10px 26px -10px var(--accent);
+}
+.hero-cta:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.hero-cta:active,
+.hero-try:active {
+  transform: scale(0.98);
+}
+.hero-try {
+  background: transparent;
+  color: var(--ink);
+}
+.hero-try:hover {
+  background: var(--surface);
+  border-color: var(--ink-3);
+}
+.hero-cta:focus-visible,
+.hero-try:focus-visible,
+.device-tabs button:focus-visible,
+.device-play:focus-visible,
+.demo-album:focus-visible,
+.post-dots button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.hero-drop {
+  margin: 1rem 0 0;
+  font-size: 0.92rem;
+  color: var(--ink-3);
+}
+
+/* The phone. */
+.hero-device {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+}
+.device-tabs {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px;
+}
+.device-tabs button {
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  border-radius: 999px;
+  padding: 0.45rem 1.1rem;
+  cursor: pointer;
+}
+.device-tabs button.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.device {
+  width: min(280px, 62vw, 36vh);
+  aspect-ratio: 9 / 18.5;
+  background: #0f1233;
+  border-radius: 38px;
+  padding: 10px;
+  box-shadow:
+    0 30px 70px rgb(6 8 30 / 45%),
+    inset 0 0 0 1.5px #8d93ad,
+    inset 0 0 0 3px #2b3068;
+  transform: rotate(2.5deg);
+}
+.device-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 28px;
+  overflow: hidden;
+  background: #000;
+}
+.device-play {
+  font: inherit;
+  font-size: 0.85rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Story demo. */
+.demo-story,
+.demo-shot {
+  position: absolute;
+  inset: 0;
+}
+.demo-shot svg,
+.demo-shot img,
+.post-slide svg,
+.post-slide img,
+.post-collage svg,
+.post-collage img,
+.album-book svg,
+.album-book img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.in-fade {
+  animation:
+    in-fade 0.6s ease both,
+    push 1.3s linear both;
+}
+.in-flash {
+  animation: push 1.3s linear both;
+}
+.in-flash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  animation: flash 0.35s ease-out both;
+}
+.in-whip {
+  animation:
+    whip 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both,
+    push 1.3s linear both;
+}
+.in-zoom {
+  animation: zoom-in 0.35s ease-out both;
+}
+@keyframes in-fade {
+  from {
+    opacity: 0;
+    filter: grayscale(1);
+  }
+}
+@keyframes push {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+@keyframes flash {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes whip {
+  from {
+    transform: translateY(100%);
+    filter: blur(6px);
+  }
+}
+@keyframes zoom-in {
+  from {
+    transform: scale(1.35);
+    filter: blur(4px);
+  }
+}
+.demo-title {
+  position: absolute;
+  top: 34%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: 3.2rem;
+  color: #fff;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 40%);
+}
+.demo-title span {
+  display: inline-block;
+  animation: letter 0.4s ease-out both;
+}
+@keyframes letter {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: scale(1.4);
+  }
+}
+.demo-beat {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+}
+.demo-beat i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 35%);
+}
+.demo-beat i.on {
+  background: #fff;
+}
+
+/* Post demo. */
+.demo-post {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  color: #111;
+  display: flex;
+  flex-direction: column;
+  touch-action: pan-y;
+}
+.post-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 34px 12px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.post-head i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #c29b3a, #6fa0f0);
+}
+.post-track {
+  display: flex;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  aspect-ratio: 3 / 4;
+}
+.post-slide {
+  flex: 0 0 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.post-collage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  height: 100%;
+  background: #fff;
+}
+.post-collage > div {
+  overflow: hidden;
+}
+.post-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+}
+.post-dots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #cfd3e0;
+  cursor: pointer;
+}
+.post-dots button.on {
+  background: var(--rose);
+}
+.post-caption {
+  margin: 0 12px;
+  font-size: 0.78rem;
+  color: #555;
+}
+
+/* Album demo. */
+.demo-album {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: #3a2f4f;
+  display: grid;
+  place-items: center;
+  font: inherit;
+}
+.album-book {
+  position: relative;
+  width: 92%;
+  aspect-ratio: 1.42;
+  perspective: 900px;
+}
+.album-page,
+.album-leaf {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+}
+.album-page.left {
+  left: 0;
+  background: #fffaf0;
+  padding: 12%;
+  box-shadow: inset -8px 0 12px -8px rgb(0 0 0 / 30%);
+}
+.album-tape {
+  position: absolute;
+  top: 8%;
+  left: 30%;
+  width: 40%;
+  height: 8%;
+  background: rgb(232 87 123 / 55%);
+  transform: rotate(-6deg);
+}
+.album-leaf {
+  left: 50%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.8s cubic-bezier(0.4, 0.1, 0.2, 1);
+}
+.album-leaf.turned {
+  transform: rotateY(-180deg);
+}
+.album-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  background: #fffaf0;
+  overflow: hidden;
+}
+.album-face.back {
+  transform: rotateY(180deg);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+}
+.album-face.back em {
+  font-family: 'Caveat Variable', cursive;
+  font-style: normal;
+  font-size: 1.1rem;
+  color: #23275c;
+}
+.album-spot {
+  width: 66%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #fff;
+}
+.album-cover {
+  position: relative;
+  height: 100%;
+}
+.album-cover strong {
+  position: absolute;
+  bottom: 10%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: 'Fraunces Variable', serif;
+  color: #fff;
+  font-size: 1rem;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 50%);
+}
+.album-grid {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 6%;
+  padding: 12%;
+  height: 100%;
+}
+.album-grid > * {
+  border-radius: 3px;
+  overflow: hidden;
+}
+.album-hint {
+  position: absolute;
+  bottom: 18px;
+  color: rgb(255 255 255 / 75%);
+  font-size: 0.8rem;
+}
+
+/* Below the hero. */
+.home-makes,
+.home-steps,
+.home-private {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(2.5rem, 6vw, 4.5rem) clamp(1.25rem, 4vw, 2rem) 0;
+}
+.home-makes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+}
+.make {
+  border-top: 1px solid var(--line-strong);
+  padding-top: 1.1rem;
+}
+.make h2 {
+  font-family: var(--font-display);
+  font-weight: 440;
+  font-size: 1.6rem;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.4rem;
+}
+.make p {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 34ch;
+}
+.home-steps h2,
+.home-private h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+  letter-spacing: -0.015em;
+  margin: 0 0 1.2rem;
+}
+.home-steps ol {
+  list-style: none;
+  counter-reset: step;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+.home-steps li {
+  counter-increment: step;
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+}
+.home-steps li::before {
+  content: counter(step);
+  font-family: var(--font-display);
+  font-weight: 340;
+  font-size: 3rem;
+  line-height: 1;
+  color: var(--gold-text);
+}
+.home-steps span {
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+.home-private {
+  padding-bottom: clamp(3rem, 6vw, 5rem);
+}
+.home-private p {
+  font-size: 1.15rem;
+  line-height: 1.6;
+  max-width: 44rem;
+  margin: 0;
+}
+
+@media (max-width: 1060px) {
+  .home-makes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .home-hero {
+    grid-template-columns: 1fr;
+    text-align: left;
+  }
+  .device {
+    width: min(240px, 62vw);
+  }
+  .home-makes,
+  .home-steps ol {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home *,
+  .home *::before,
+  .home *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .device {
+    transform: none;
+  }
+}
+
+/* Story image demo. */
+.demo-image {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  background:
+    radial-gradient(circle at 20% 15%, rgb(232 87 123 / 25%) 0 18%, transparent 19%),
+    radial-gradient(circle at 85% 80%, rgb(31 122 114 / 25%) 0 22%, transparent 23%), #f7efe2;
+}
+.image-photo {
+  position: absolute;
+  aspect-ratio: 0.82;
+  background: #fff;
+  padding: 5% 5% 15%;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 22%);
+  transition:
+    left 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    top 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.5s;
+}
+.image-photo svg,
+.image-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.look-1 .image-photo,
+.look-2 .image-photo {
+  padding: 0;
+  aspect-ratio: 0.9;
+  border-radius: 6px;
+}
+.look-2 .image-photo:first-child {
+  aspect-ratio: 1;
+}
+.image-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 13%;
+  font-family: 'Caveat Variable', cursive;
+  font-size: 1.7rem;
+  font-weight: 600;
+  color: #23275c;
+}
+.image-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5%;
+  font-size: 0.75rem;
+  color: #6b6478;
+}
+.demo-image:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+
+/* The privacy promise closes the page on an indigo band. */
+.home .home-private {
+  max-width: none;
+  margin-top: clamp(2.5rem, 6vw, 4.5rem);
+  padding: clamp(2.5rem, 6vw, 4rem) max(clamp(1.25rem, 4vw, 2rem), calc((100% - 1120px) / 2 + 2rem));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.home .home-private h2 {
+  color: var(--gold-text);
+}

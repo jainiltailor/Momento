@@ -1,0 +1,66 @@
+feat(m22): album layouts, page art, special pages, the e-album and album mixes
+
+Album layout library, 100+ layouts with up to 9 photos a page:
+- A layout library made by rule: grids, a hero with thumbnails, film
+  strips, mosaics, magazine pages (a full-bleed photo with insets),
+  full-bleed pages and scrapbook clusters of tilted, overlapping
+  polaroids, for 1 to 9 photos
+- Classic draws on grids, heroes, strips and mosaics; Magazine on
+  full-bleed, magazine, hero, mosaic and grid; Collage on scrapbook
+  clusters; the hand-made layouts stay in the mix
+- Each page's layout is recommended for its photos (how many, their
+  shapes), the book keeps to one family of layouts, and no layout comes
+  twice in a row
+- Richer albums: up to 6 photos a page (Classic), 7 (Collage) and 9
+  (Magazine)
+
+Layered album pages, patterns, washes, photo backgrounds, tape and doodles:
+- Page art drawn in layers, all generated (no image files): a background
+  pattern (floral, paisley, mandala, confetti, geometric, gingham,
+  terrazzo, stripes, hearts, stars, waves), colour washes and blobs, and
+  a softened, tinted photo behind covers and chapter pages
+- A middle layer that overlaps the photos: washi tape across corners,
+  torn paper peeking out under a photo, luggage-tag labels with the date
+  or place, and doodles (stars, hearts, arrows, swirls, sparkles) in the
+  empty spaces, kept off photos and text
+- Each design is a full theme (pattern, washes, mid layer, frames,
+  stickers, fonts); albums without a design get a kit for their style
+- Subjects break out over the top of their frame on some pages
+- "Plain pages" / "no patterns" and "add patterns back" in Describe a
+  change
+
+Special album pages, by the numbers, route map, quotes, notes, openers:
+- By the numbers: big counts of photos, days, places and smiles after
+  the cover
+- Where we went: a route map drawn from the photos' locations (read from
+  their metadata, kept in memory only): stops in time order, numbered,
+  with a dashed route, a light chart grid and a compass; no map tiles or
+  place lookups
+- Quote pages now and then in long albums, with short lines of our own
+  for each occasion
+- Notes & wishes: a ruled page to write on, for weddings, anniversaries,
+  birthdays, babies, graduations and family albums
+- Full-bleed chapter openers: the day's best photo across the page with
+  the title over it (Magazine, and every other chapter elsewhere)
+- Special pages come with Auto page counts; set a page count to leave
+  them out
+
+E-album, a page-turning HTML book with the song:
+- Download e-album (HTML): one self-contained file with every page, the
+  code and (optionally) the song from the Story tab; it opens in any
+  browser, offline, and needs no server or account
+- Pages turn like a book in a two-page spread (one page at a time on
+  phones): click either side, swipe, or use the arrow keys; a page count
+  and a play/pause button for the song, which starts on the first turn
+- Pages are made at screen size (about 1400 px) to keep the file small
+  enough to send on WhatsApp or by email
+
+Album mixes, eight looks to scroll through with Shuffle layouts:
+- Up to eight album looks, best first, in a sideways carousel with their
+  cover previews: designs and styles that fit the photos and occasion,
+  then more (Scrapbook, Magazine, Summer, Birthday, Festival of lights,
+  Baby, Wedding, Collage)
+- Shuffle layouts on any look: the same design made again with other
+  layouts, page art and doodles (Undo brings the last one back)
+- Identical takes are shown once
+- README: features from milestones 25 to 36

@@ -1,4 +1,4 @@
-import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
+import type { CanvasSink, Input } from 'mediabunny';
 import { decodeScaled } from '../analysis/decode.ts';
 import { useAnalysis } from '../analysis/store.ts';
 import { useMedia } from '../media/store.ts';
@@ -6,6 +6,12 @@ import type { FrameSource } from './frame.ts';
 import { gradeForStory } from './grade.ts';
 import type { Shot, ShotItem, StoryPlan } from './plan.ts';
 import { itemsInPlan, videoTime } from './frame.ts';
+import { context2d, createCanvas, type AnyCanvas } from '../../lib/canvas.ts';
+import { subjectLayer, swapBackground } from '../../lib/render/subject.ts';
+import { maskOf, useCutouts } from '../cutout/store.ts';
+import { attachSubject, subjectNeeds } from './subjects.ts';
+import { maskCoverage } from '../cutout/mask.ts';
+import type { Mask } from '../cutout/cutout.worker.ts';
 
 const FPS = 30;
 
@@ -26,10 +32,14 @@ export class RenderSources {
     }
   >();
   private current = new Map<string, FrameSource>();
+  private plan: StoryPlan | null = null;
+  /** Background swaps: a canvas per shot and video, and the last mask made. */
+  private swaps = new Map<string, { out: AnyCanvas; mask: Mask | null; frames: number }>();
 
   constructor(private readonly longSide: number) {}
 
   async prepare(plan: StoryPlan, onProgress?: (done: number, total: number) => void) {
+    this.plan = plan;
     const items = useMedia.getState().items;
     const results = useAnalysis.getState().results;
     const used = [...itemsInPlan(plan)];
@@ -53,6 +63,7 @@ export class RenderSources {
           faces: r?.kind === 'image' ? r.faces : null,
         });
       } else {
+        const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import('mediabunny');
         const input = new Input({ source: new BlobSource(item.blob), formats: ALL_FORMATS });
         const track = await input.getPrimaryVideoTrack();
         if (track) {
@@ -69,6 +80,12 @@ export class RenderSources {
       }
       done += 1;
       onProgress?.(done, used.length);
+    }
+    for (const [id, need] of subjectNeeds(plan)) {
+      const src = this.photos.get(id);
+      if (!src) continue;
+      const mask = await useCutouts.getState().subject(id);
+      if (mask) this.photos.set(id, attachSubject(src, mask, need.plate));
     }
   }
 
@@ -106,8 +123,47 @@ export class RenderSources {
           it.last = { image: c, width: c.width, height: c.height, faces: null };
         }
       }
-      if (it.last) this.current.set(key, it.last);
+      if (!it.last) continue;
+      const swap = this.plan?.videoBg?.[item.id];
+      this.current.set(key, swap ? await this.swapped(key, it.last, swap) : it.last);
     }
+  }
+
+  /** The frame with what's behind people blurred or a colour. A new mask every third frame. */
+  private async swapped(
+    key: string,
+    frame: FrameSource,
+    swap: { bg: 'blur' | 'color'; color?: string },
+  ): Promise<FrameSource> {
+    const w = frame.width;
+    const h = frame.height;
+    let s = this.swaps.get(key);
+    if (!s || s.out.width !== w || s.out.height !== h) {
+      s = { out: createCanvas(w, h), mask: null, frames: 0 };
+      this.swaps.set(key, s);
+    }
+    if (!s.mask || s.frames % 3 === 0) {
+      const m = await maskOf(frame.image, w, h, 320);
+      // No one in the frame: leave it as it is rather than painting it all over.
+      s.mask = m && maskCoverage(m.alpha) >= 0.01 ? m : null;
+    }
+    s.frames += 1;
+    const ctx = context2d(s.out);
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(frame.image, 0, 0, w, h);
+    if (s.mask) {
+      const subject = subjectLayer(
+        s.out as CanvasImageSource,
+        s.mask,
+        w,
+        h,
+        { sx: 0, sy: 0, sw: w, sh: h },
+        w,
+        h,
+      );
+      swapBackground(s.out, subject, swap.bg, swap.color);
+    }
+    return { image: s.out as CanvasImageSource, width: w, height: h, faces: null };
   }
 
   /** Close iterators of shots that have finished. */
@@ -119,6 +175,7 @@ export class RenderSources {
         await it.gen.return(undefined);
         this.iterators.delete(key);
         this.current.delete(key);
+        this.swaps.delete(key);
       }
     }
   }
@@ -136,5 +193,6 @@ export class RenderSources {
     for (const v of this.inputs.values()) v.input.dispose?.();
     this.inputs.clear();
     this.current.clear();
+    this.swaps.clear();
   }
 }

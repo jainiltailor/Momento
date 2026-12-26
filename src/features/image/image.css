@@ -1,0 +1,151 @@
+.screen.image .variant-grid:not(.variant-carousel) {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.image-download-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin: 0.4rem 0 0.8rem;
+}
+
+.image-tip {
+  margin: 0.8rem 0 0;
+  font-size: 0.88rem;
+}
+
+.safe-preview {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  justify-items: start;
+}
+
+.safe-phone {
+  position: relative;
+  width: min(240px, 70vw);
+  aspect-ratio: 9 / 16;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 6px solid #14142a;
+  background: #000;
+}
+
+.safe-phone img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.safe-overlay {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  font-size: 0.62rem;
+  pointer-events: none;
+}
+
+/* The top and bottom 250 px of 1920 that Instagram covers. */
+.safe-top,
+.safe-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 13%;
+  padding: 6px 8px;
+  background: linear-gradient(rgb(0 0 0 / 45%), transparent);
+}
+
+.safe-top {
+  top: 0;
+}
+
+.safe-bottom {
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  background: linear-gradient(transparent, rgb(0 0 0 / 45%));
+}
+
+.safe-bottom span:first-child {
+  flex: 1;
+  margin-right: 8px;
+  padding: 4px 8px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 99px;
+}
+
+.safe-bars {
+  display: flex;
+  gap: 2px;
+}
+
+.safe-bars i {
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 40%);
+}
+
+.safe-bars i.is-on {
+  background: #fff;
+}
+
+.safe-user {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  font-weight: 600;
+}
+
+.safe-user b {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f4a51c, #e8577b);
+}
+
+.safe-stickers {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 40%;
+  height: 16%;
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  text-align: center;
+  border: 1.5px dashed rgb(255 255 255 / 85%);
+  border-radius: 10px;
+  background: rgb(0 0 0 / 18%);
+  font-weight: 600;
+}
+
+.move-panel {
+  margin-top: 1rem;
+}
+
+.move-options {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0.6rem 0 0.9rem;
+}
+
+.move-song {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.move-video {
+  display: block;
+  width: min(240px, 70vw);
+  aspect-ratio: 9 / 16;
+  margin: 0.9rem 0 0.6rem;
+  border-radius: 14px;
+  background: #000;
+}

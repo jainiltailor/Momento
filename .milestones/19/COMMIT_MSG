@@ -1,0 +1,50 @@
+feat(m19): cut-outs, stickers, album designs, Live Photos and the offline app
+
+Cut-outs, stickers, object removal, whole-photo fills, every shape:
+- MODNet (Apache 2.0) through Transformers.js in a worker finds the person
+  in a photo; masks are kept in memory and photos without a clear subject
+  are refused politely
+- Edit by hand, for a photo: blur the background, put a colour behind the
+  person or remove the background (the page shows through); put the
+  title behind the person; make a sticker of them (white outline, shadow)
+  that can be moved, sized and tilted
+- Remove something: paint over it and it's filled from around it
+  (push-pull fill, kept as strokes in the recipe)
+- Show the whole photo, with a soft blur, mirrored or stretched surround,
+  or the page colour
+- Story: blur or replace the background behind people in each video,
+  applied when the video is made (new mask every third frame; frames
+  without anyone are left alone)
+- Post: "Every shape (ZIP)" with 3:4, 4:5, 1:1 and 1.91:1 folders
+- Dev server serves the ONNX runtime files itself, so speech captions and
+  cut-outs also work with npm run dev
+
+Stickers, sound effects, five album designs, colours and textures:
+- Sticker pack for posts and albums: 36 emoji in six groups, drawn shapes
+  (heart, star, sparkle, dot, cloud, arrow, tape) and a date stamp from the
+  page's photos; drag, size and tilt them
+- Story sound effects, made on the device: whooshes on whip, slide, zoom
+  and wipe cuts, a shutter click on flashes and glitches, a boom on the
+  drop, a pop on title cards, a riser into the chorus; off / soft /
+  normal / loud, in the preview and the MP4, with a limiter and 1.5 dB
+  headroom on the mix
+- Album designs: Festival of lights (rangoli corners), Winter holidays
+  (snow), Pets (paw prints, dots), Scrapbook (doodles), Summer days
+  (watercolour, waves); festivals pick lights or winter from the title
+- Page colours kraft, blush, sage and navy; a paper texture choice with
+  watercolour wash and tiny dots
+- Fix: paper and grain textures no longer darken or whiten the page
+
+Live and Motion Photos, platform presets, installable offline app:
+- Live Photos: a photo and a short (up to 4.5 s) clip with the same name in
+  the same folder become one item; the clip is hidden from the library and
+  plays in the story instead of the still (toggle in the edit panel)
+- Motion Photos: JPEGs that say MotionPhoto / MicroVideo have their MP4
+  pulled out and used the same way
+- Story "Made for": Instagram, TikTok, YouTube Shorts or WhatsApp Status;
+  titles, captions, labels and speech captions keep to each app's safe
+  zone, the preview overlay shows that app's buttons, and the file name
+  says which app it's for
+- Installable app: web manifest, icons, an Install app button, and a
+  service worker that keeps only the app's own files (code, fonts, models,
+  runtimes) so it opens and works offline; never photos, videos or outputs
