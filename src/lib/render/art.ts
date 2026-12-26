@@ -30,13 +30,15 @@ export interface PageArt {
     colors?: string[];
   };
   washes?: Array<{
-    shape: 'blob' | 'band' | 'circle' | 'corner';
+    shape: 'blob' | 'band' | 'circle' | 'corner' | 'card';
     color: string;
     /** Centre and size, 0..1 of the page (r is a share of the width). */
     x: number;
     y: number;
     r: number;
     rot?: number;
+    /** A card's height, as a share of the page height. */
+    h?: number;
   }>;
   /** The page's background is this photo, softened and tinted. */
   photoBg?: { itemId: string; blur: number; tint: string; opacity: number };
@@ -303,7 +305,14 @@ export function drawWashes(
     if (w.shape === 'circle') ctx.arc(0, 0, R, 0, Math.PI * 2);
     else if (w.shape === 'band') ctx.rect(-W * 1.5, -R / 2, W * 3, R);
     else if (w.shape === 'corner') ctx.arc(0, 0, R, 0, Math.PI * 2);
-    else {
+    else if (w.shape === 'card') {
+      // A flat card with a soft shadow: a photo-booth strip, a note.
+      const ch = (w.h ?? 0.3) * H;
+      ctx.shadowColor = 'rgba(20,16,40,0.22)';
+      ctx.shadowBlur = W * 0.02;
+      ctx.shadowOffsetY = W * 0.006;
+      ctx.roundRect(-R / 2, -ch / 2, R, ch, W * 0.012);
+    } else {
       // An organic blob: a circle with a wobbly edge.
       const n = 9;
       const pts = Array.from({ length: n }, (_, k) => {

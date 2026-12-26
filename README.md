@@ -6,6 +6,32 @@ three. Nothing is uploaded to a server and nothing is stored.
 
 ## What it makes
 
+Four tabs share one upload: Story video, Story image, E-album and Post.
+
+**Story image**
+
+- Up to 9 photos on one 9:16 story (1080 × 1920, 2K or 4K, PNG or JPEG),
+  with words kept clear of Instagram's name bar and reply box.
+- 30+ templates: grids for 2 to 9 photos, a photo dump, a polaroid pile,
+  scrapbook and torn paper, film strip and photo booth, magazine cover,
+  postcard, ticket, arches, circles, quote, notes, date page, birthday,
+  countdown and "this or that".
+- Tell it how many photos you want, or let it suggest. The first three
+  options are the best fits for that number and your occasion, and more
+  follow in a carousel. Shuffle remakes an option with the photos moved
+  round. Backgrounds take their colour from your photos.
+- **Cut-out stories** (with the free cut-out model): you cut out with a
+  white sticker edge, the title tucked behind you, or stepping out of a
+  phone screen.
+- **Story sets** of 2 to 5 frames as a ZIP, including a seamless set where
+  photos cross from one frame to the next, and **highlight covers**.
+- A preview with Instagram's name bar, reply box and sticker space marked.
+- Change it like a post: describe a change in words, edit by hand (swap,
+  move and crop photos, text and stickers), with Undo and Redo.
+- **Make it move**: a 5 to 7 second 9:16 MP4 with a push-in, pull-out or
+  pan and your song (sets get about 2.5 s a frame). Download the video, or
+  the image and video together in a ZIP.
+
 **Insta posts**
 
 - A single photo, a carousel of up to 20 slides, a collage of up to 9
@@ -305,11 +331,12 @@ src/
   features/media/     Picking files and folders, limits, metadata, thumbnails
   features/analysis/  Quality scores, near-duplicates, faces, video moments, device check
   features/context/   Reads the optional "What's this for?" text
-  features/create/    Overview, tabs, "Make all three", "Download everything"
+  features/create/    Overview, tabs, "Make all four", "Download everything"
   features/captions/  Smart captions and themes from what photos show
   features/wizard/    Preference wizard shared by all modules
   features/edit/      Change requests in plain words, and edit controls
   features/output/    Variations, previews, undo, downloads, quality choice
+  features/image/     Story image: 9:16 templates, suggestions by photo count, photo colours
   features/post/      Insta post: layouts, seamless carousels, captions, video slides, reel
   features/album/     E-album: layouts, designs, print and digital PDF, flipbook
   features/music/     Song decoding, BPM, beats, sections, best part per length
@@ -376,33 +403,37 @@ It copies the files in, runs `npm ci`, lint, typecheck, tests, build and
 (from milestone 7) `dotnet test`, then commits and tags `milestone-N`. It
 never pushes. On Windows, run it from Git Bash.
 
-| Milestone                                | Status |
-| ---------------------------------------- | ------ |
-| 0. Project setup                         | Done   |
-| 1. Media ingestion                       | Done   |
-| 2. Media analysis                        | Done   |
-| 3. Wizard, context, edits and Insta post | Done   |
-| 4. E-album                               | Done   |
-| 5. Music analysis                        | Done   |
-| 6. Story video                           | Done   |
-| 7. Google Photos                         | Done   |
-| 8. Polish and hardening                  | Done   |
-| 9. Album captions and book preview       | Done   |
-| 10. Song structure and modern edits      | Done   |
-| 11. Instagram format fixes               | Done   |
-| 12. Reel templates                       | Done   |
-| 13. Carousel upgrade and face-safe crops | Done   |
-| 14. One upload, three tabs; photo shapes | Done   |
-| 15. Album designs and print              | Done   |
-| 16. README and docs refresh              | Done   |
-| 17. Story timeline                       | Done   |
-| 18. Edit posts and albums by hand        | Done   |
-| 19. Speech captions and words            | Done   |
-| 20. People and search                    | Done   |
-| 21. Cut-outs and resizing                | Done   |
-| 22. Stickers, sound effects and designs  | Done   |
-| 23. More inputs and platforms            | Done   |
-| 24. Trends, templates and smart options  | Done   |
+| Milestone                                                    | Status |
+| ------------------------------------------------------------ | ------ |
+| 0. Project setup                                             | Done   |
+| 1. Media ingestion                                           | Done   |
+| 2. Media analysis                                            | Done   |
+| 3. Wizard, context, edits and Insta post                     | Done   |
+| 4. E-album                                                   | Done   |
+| 5. Music analysis                                            | Done   |
+| 6. Story video                                               | Done   |
+| 7. Google Photos                                             | Done   |
+| 8. Polish and hardening                                      | Done   |
+| 9. Album captions and book preview                           | Done   |
+| 10. Song structure and modern edits                          | Done   |
+| 11. Instagram format fixes                                   | Done   |
+| 12. Reel templates                                           | Done   |
+| 13. Carousel upgrade and face-safe crops                     | Done   |
+| 14. One upload, three tabs; photo shapes                     | Done   |
+| 15. Album designs and print                                  | Done   |
+| 16. README and docs refresh                                  | Done   |
+| 17. Story timeline                                           | Done   |
+| 18. Edit posts and albums by hand                            | Done   |
+| 19. Speech captions and words                                | Done   |
+| 20. People and search                                        | Done   |
+| 21. Cut-outs and resizing                                    | Done   |
+| 22. Stickers, sound effects and designs                      | Done   |
+| 23. More inputs and platforms                                | Done   |
+| 24. Trends, templates and smart options                      | Done   |
+| 25–36. Story designs, effects, cut-outs, album art and looks | Done   |
+| 37. Landing page                                             | Done   |
+| 38. App-wide look                                            | Done   |
+| 39. Story image                                              | Done   |
 
 ## Install and offline
 

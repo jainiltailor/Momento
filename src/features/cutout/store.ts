@@ -16,6 +16,8 @@ interface CutoutState {
   masks: Record<string, Mask>;
   busy: Record<string, boolean>;
   check: () => Promise<boolean>;
+  /** True when the object model (any subject, not only people) is installed. */
+  objects: () => Promise<boolean>;
   /** The subject mask of a photo, made once. */
   ensure: (itemId: string) => Promise<Mask | null>;
   /** Any subject (temple, plate, pet, person) for story effects: object model, person model, or no model. */
@@ -116,6 +118,12 @@ export const useCutouts = create<CutoutState>((set, get) => ({
       .catch(() => false);
     set({ available: ok });
     return ok;
+  },
+
+  async objects() {
+    return getApi()
+      .objectAvailable()
+      .catch(() => false);
   },
 
   async ensure(itemId) {

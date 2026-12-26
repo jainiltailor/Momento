@@ -100,7 +100,7 @@ export function Wizard({
         <div className="wizard-step" role="radiogroup" aria-labelledby={`q-${question.id}`}>
           <h2 id={`q-${question.id}`}>{question.title}</h2>
           {question.help && <p className="muted">{question.help}</p>}
-          <div className="choice-grid">
+          <div className={`choice-grid${question.compact ? ' is-compact' : ''}`}>
             {question.options.map((o) => {
               const selected = answers[question.id] === o.value;
               return (

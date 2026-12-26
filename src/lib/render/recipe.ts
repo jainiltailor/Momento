@@ -46,6 +46,8 @@ export interface Cell {
   subject?: { bg: 'blur' | 'color' | 'none'; color?: string };
   /** Draw the person over the page's title (text behind them). */
   front?: boolean;
+  /** A sticker-style outline round a cut-out (with the background removed), as a colour. */
+  outline?: string;
   /** Things removed by hand: circles, as shares of the photo (x, y) and of its long side (r). */
   erase?: Array<{ x: number; y: number; r: number }>;
   /** 'contain' shows the whole photo; `fill` says what goes around it. */

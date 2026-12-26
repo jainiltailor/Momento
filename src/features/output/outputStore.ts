@@ -276,6 +276,7 @@ export async function renderFull(
   height: number,
   onProgress?: (done: number, total: number) => void,
   quality = 0.92,
+  type: 'image/jpeg' | 'image/png' = 'image/jpeg',
 ): Promise<Blob[]> {
   const cache = new SourceCache(8);
   const lookup = makeLookup(cache);
@@ -283,7 +284,7 @@ export async function renderFull(
     const out: Blob[] = [];
     for (const [i, page] of pages.entries()) {
       const canvas = await renderPage(page, width, height, lookup);
-      out.push(await canvasToBlob(canvas, 'image/jpeg', quality));
+      out.push(await canvasToBlob(canvas, type, quality));
       onProgress?.(i + 1, pages.length);
     }
     return out;

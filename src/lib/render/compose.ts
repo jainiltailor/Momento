@@ -544,6 +544,8 @@ async function drawCell(
     if (src.mask && crop && (cell.subject || cell.front)) {
       subject = subjectLayer(tmp as CanvasImageSource, src.mask, srcW, srcH, crop, dw, dh);
       if (cell.subject) swapBackground(tmp, subject, cell.subject.bg, cell.subject.color);
+      if (cell.subject?.bg === 'none' && cell.outline)
+        outlineInPlace(tmp, cell.outline, Math.max(2, W * 0.009));
     }
   } else {
     t.fillStyle = '#ccc';
@@ -622,6 +624,25 @@ async function drawCell(
     ctx.drawImage(layer as CanvasImageSource, x0, y0, pw, ph);
     ctx.restore();
   };
+}
+
+/** A sticker edge: the see-through cut-out grown by r pixels in a solid colour, under itself. */
+function outlineInPlace(canvas: AnyCanvas, color: string, r: number) {
+  const o = createCanvas(canvas.width, canvas.height);
+  const x = alphaContext2d(o);
+  const steps = 16;
+  for (let k = 0; k < steps; k++) {
+    const a = (k / steps) * Math.PI * 2;
+    x.drawImage(canvas as CanvasImageSource, Math.cos(a) * r, Math.sin(a) * r);
+  }
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = color;
+  x.fillRect(0, 0, o.width, o.height);
+  x.globalCompositeOperation = 'source-over';
+  x.drawImage(canvas as CanvasImageSource, 0, 0);
+  const c = alphaContext2d(canvas);
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  c.drawImage(o as CanvasImageSource, 0, 0);
 }
 
 /** Photos with things removed by hand, kept for a few re-renders. */

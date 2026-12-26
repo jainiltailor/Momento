@@ -408,6 +408,18 @@
   font-size: 1.08rem;
 }
 
+.app .choice-grid.is-compact {
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+}
+
+.app .choice-grid.is-compact .choice {
+  min-height: 78px;
+}
+
+.app .choice-grid.is-compact .choice-label {
+  font-size: 1.35rem;
+}
+
 .app .choice.is-selected {
   border-color: var(--indigo);
   background: color-mix(in srgb, var(--mari) 14%, var(--surface));

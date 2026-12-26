@@ -21,6 +21,9 @@ const PostScreen = lazy(() =>
 const AlbumScreen = lazy(() =>
   import('../features/album/AlbumScreen.tsx').then((m) => ({ default: m.AlbumScreen })),
 );
+const ImageScreen = lazy(() =>
+  import('../features/image/ImageScreen.tsx').then((m) => ({ default: m.ImageScreen })),
+);
 const StoryScreen = lazy(() =>
   import('../features/story/StoryScreen.tsx').then((m) => ({ default: m.StoryScreen })),
 );
@@ -102,9 +105,11 @@ export function App() {
         }
       />
       <div id="main" ref={mainRef} className="app-main">
-        {(screen === 'create' || screen === 'post' || screen === 'album' || screen === 'story') && (
-          <ModuleTabs current={screen} onGo={go} />
-        )}
+        {(screen === 'create' ||
+          screen === 'post' ||
+          screen === 'album' ||
+          screen === 'story' ||
+          screen === 'image') && <ModuleTabs current={screen} onGo={go} />}
         <ErrorBoundary key={screen} onReset={() => go(hasMedia ? 'create' : 'home')}>
           <Suspense fallback={<main className="screen muted">Loading…</main>}>
             {screen === 'home' && (
@@ -132,6 +137,7 @@ export function App() {
             {screen === 'post' && <PostScreen onBack={() => go('create')} />}
             {screen === 'album' && <AlbumScreen onBack={() => go('create')} />}
             {screen === 'story' && <StoryScreen onBack={() => go('create')} />}
+            {screen === 'image' && <ImageScreen onBack={() => go('create')} />}
           </Suspense>
         </ErrorBoundary>
       </div>

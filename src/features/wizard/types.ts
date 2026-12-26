@@ -8,6 +8,8 @@ export interface Question<V extends string = string> {
   id: string;
   title: string;
   help?: string;
+  /** Short answers (numbers): smaller choices, more to a row. */
+  compact?: boolean;
   options: ReadonlyArray<Choice<V>>;
 }
 
