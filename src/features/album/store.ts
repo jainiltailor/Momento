@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import { useAnalysis } from '../analysis/store.ts';
-import type { DesignId, Texture } from './designs.ts';
+import { DESIGNS, type DesignId, type Texture } from './designs.ts';
+import { currentProfile } from '../suggest/current.ts';
+import { suggestAlbums } from '../suggest/album.ts';
 import { dateRangeLabel, type AlbumStyle, type ThemeColor } from '../context/context.ts';
 import { MAX_ITEMS } from '../media/limits.ts';
 import { sortByDate, useMedia } from '../media/store.ts';
@@ -133,24 +135,58 @@ export async function generateAlbums() {
   const photos = albumPhotos(a);
   const hints = useProject.getState().hints;
   const dates = dateRangeLabel(sortByDate(photos).map((i) => i.takenAt));
-  const recipes = buildAlbumRecipes(photos.map(info), {
-    style: a.style as AlbumStyle,
+  const asked = useAlbum.getState().answers;
+  const infos = photos.map(info);
+  const base = {
     size: a.size as PageSize,
     orientation: a.orientation as PageOrientation,
-    pages: a.pages === 'auto' ? 'auto' : Number(a.pages),
+    pages: a.pages === 'auto' ? ('auto' as const) : Number(a.pages),
     captions: a.captions as 'smart' | 'dates' | 'none',
     occasion: hints.occasion,
     insights: photoInsights(photos),
     theme: a.theme as ThemeColor,
-    design: (a.design as DesignId | undefined) ?? 'auto',
     texture: (a.texture as Texture | 'auto' | undefined) ?? 'auto',
-    chapters: a.chapters === 'yes' || a.chapters === 'story',
-    chapterStories: a.chapters === 'story',
-    place: useProject.getState().hints.place ?? undefined,
+    place: hints.place ?? undefined,
     ...(a.chapters === 'people' ? { people: peopleChapters() } : {}),
     title: hints.title,
     subtitle: hints.subtitle || dates,
+  };
+  const chapterOpts = (c: string | undefined) => ({
+    chapters: c === 'yes' || c === 'story',
+    chapterStories: c === 'story',
   });
+  // Neither a design nor a style chosen: three looks that suit these photos and the occasion.
+  const smart = !asked.design && !asked.style;
+  const recipes = smart
+    ? suggestAlbums(currentProfile(), hints.title).flatMap((pk, k) => {
+        const c = pk.value;
+        const set = buildAlbumRecipes(infos, {
+          ...base,
+          style: c.style,
+          design: c.design,
+          ...chapterOpts(asked.chapters ?? c.chapters),
+        });
+        const pick = set[['balanced', 'airy', 'rich'].indexOf(c.density)] ?? set[0];
+        if (!pick) return [];
+        const name =
+          c.design === 'auto'
+            ? `${c.style[0]!.toUpperCase()}${c.style.slice(1)}`
+            : (DESIGNS[c.design]?.name ?? pick.name);
+        return [
+          {
+            ...pick,
+            id: `album-${k}-${c.design}`,
+            name,
+            description: `${pk.why} · ${pick.pages.length} pages`,
+          },
+        ];
+      })
+    : buildAlbumRecipes(infos, {
+        ...base,
+        style: a.style as AlbumStyle,
+        design: (a.design as DesignId | undefined) ?? 'auto',
+        ...chapterOpts(a.chapters),
+      });
   useAlbum.getState().setPhase('results');
   await useAlbumOutput.getState().setVariants(recipes);
 }

@@ -141,3 +141,28 @@
   cursor: pointer;
   font: inherit;
 }
+
+.template-card {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+.template-card > p {
+  margin: 0;
+}
+.template-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.template-row input[type='text'] {
+  flex: 1 1 14rem;
+  min-height: 38px;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}

@@ -14,6 +14,7 @@ import { groupWords } from '../speech/words.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import type { FaceBox } from '../analysis/faces.ts';
 import { transitionTime } from './timeline.ts';
+import { drawLayers } from './design/layers.ts';
 import type { Platform } from './plan.ts';
 import { type Shot, type ShotItem, type StoryPlan } from './plan.ts';
 
@@ -423,7 +424,16 @@ function drawShot(
   const scale = (m.from.scale + (m.to.scale - m.from.scale) * p) * extraScale * fx.scale;
   const ox = m.from.x + (m.to.x - m.from.x) * p;
   const oy = m.from.y + (m.to.y - m.from.y) * p;
+  const tilt = (((m.from.rot ?? 0) + ((m.to.rot ?? 0) - (m.from.rot ?? 0)) * p) * Math.PI) / 180;
   ctx.save();
+  if (tilt) {
+    // A tilted frame, zoomed just enough that no corner shows.
+    const k = Math.abs(Math.cos(tilt)) + Math.abs(Math.sin(tilt)) * Math.max(W / H, H / W);
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(tilt);
+    ctx.scale(k, k);
+    ctx.translate(-W / 2, -H / 2);
+  }
   if (fx.dx || fx.dy || fx.rot) {
     ctx.translate(W / 2 + fx.dx, H / 2 + fx.dy);
     ctx.rotate(fx.rot);
@@ -984,6 +994,7 @@ export function drawFrame(
       lightLeak(ctx, raw, W, H);
     }
   }
+  drawLayers(ctx, shot, t, W, H, sourceAt);
   drawCaption(ctx, shot, t, W, H);
   drawLabel(ctx, shot, prev, t, W, H);
   drawWord(ctx, shot, t, W, H, font);
@@ -991,7 +1002,7 @@ export function drawFrame(
   drawTitle(ctx, plan, t, W, H);
   // Fade to black over the last 0.6 s.
   const tail = plan.duration - t;
-  if (tail < 0.6) {
+  if (tail < 0.6 && !plan.loop) {
     ctx.fillStyle = `rgba(0,0,0,${clamp01(1 - tail / 0.6)})`;
     ctx.fillRect(0, 0, W, H);
   }

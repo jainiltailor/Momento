@@ -1,0 +1,58 @@
+feat(m20): story options from your photos and song, reel designs and endings
+
+Options chosen from your photos and song, velocity and vlog, templates:
+- Smart options: with the format left on Auto, the three story options are
+  picked from what's loaded (photos, clips, days, years, people, themes,
+  speech, Live Photos) and the song (tempo, pace, drops, loudness), each
+  with a one-line reason; the same for posts (carousel, collage,
+  seamless, single mixed) and albums (designs and styles mixed, by
+  occasion, subject and days); choosing a format or design keeps three
+  takes on it
+- Reel formats: Velocity edit (clips rush in fast and land slow on the
+  beat, whips and flashes) and Mini vlog (in order, time of day in the
+  corner, speech captions when found)
+- Templates: save your choices as a .momento-template.json (settings
+  only, never photos, names or titles) and load one from a friend; files
+  are read through a whitelist of known settings and values
+- Music rights note before making a story, and "Put the song in the video
+  file" to make a copy without it
+- Grid planner: add pictures of recent posts (memory only), try each
+  option in place and drag tiles to try orders
+
+Story designs, hand-made reel templates timed in beats:
+- Design engine: a design is data, an intro, a body that repeats to fill
+  the song and an outro; each block is one shot timed in beats with its
+  own layout, camera move (push, pull, pans, tilt, punch, drift),
+  transition and layers of text, shapes and extra photos with keyframes
+- Block edges snap to the song's real beats, so one design fits fast and
+  slow songs; the video still ends at the length asked for
+- 23 built-in designs: Travel title reveal, Recap, POV, Countdown, Day by
+  day, Then and now, Photo dump, Cinematic, Polaroid drop, Film strip,
+  Magazine cover, Birthday bash, Wedding film, Throwback, Minimal frame,
+  Split screen, Neon night, Hype drop, Soft and slow, Foodie diary, Pet
+  cam, Festival lights, Weekend diary, Velocity
+- Text slots ({title}, {subtitle}, {date}, {day}, {n}, {count}, {month},
+  {year}); "No text" drops title and caption layers
+- Smart options score every design against the photos and song, and a
+  design replaces the plain format it is a take on when it fits better
+- Tilted camera moves in the renderer
+
+More story options to swipe through, shuffle, more like this, song parts:
+- Results show up to 12 options, best first, in a carousel you can swipe
+  or step through with arrows; previews after the first three start when
+  they scroll into view
+- Shuffle on any option: another pick and order of photos and other
+  camera moves, same design
+- More like this: three new takes (shuffled, faster, slower) right after
+  the option
+- Part of the song: pick another chorus or section and every option
+  re-times to it without changing its settings
+
+Hook and payoff, best moment first, short version, loop and closing card:
+- Every story opens on the strongest photo or clip (Best moment first, on
+  by default; turn it off in the edit panel)
+- Length: Short (10 s), the range that keeps the most viewers watching
+  to the end, or Full
+- Ending: Loop to start (the last moment matches the first shot, no fade
+  to black, so the reel plays round without a jump) and Closing card
+  (your title, or words of your own by editing the title)

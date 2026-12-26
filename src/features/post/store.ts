@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { applyFocus } from '../people/focus.ts';
+import { currentProfile } from '../suggest/current.ts';
+import { suggestPosts } from '../suggest/post.ts';
 import { onStartOver } from '../../app/session.ts';
 import { rankItems, useAnalysis } from '../analysis/store.ts';
 import { dateRangeLabel, type Mood } from '../context/context.ts';
@@ -111,32 +113,50 @@ function info(item: MediaItem): PhotoInfo {
 }
 
 /** Build the three variations from the answers and start rendering previews. */
+const FORMAT_NAME: Record<PostFormat, string> = {
+  single: 'Single photo',
+  carousel: 'Carousel',
+  collage: 'Collage',
+  panorama: 'Seamless carousel',
+};
+
 export async function generatePosts() {
   const a = currentAnswers();
-  const format = a.format as PostFormat;
-  const { picked } = usePost.getState();
+  const { picked, answers } = usePost.getState();
   const items = useMedia.getState().items;
-  const chosen =
+  const manual =
     a.photos === 'manual' && picked.length
       ? picked.map((id) => items.find((i) => i.id === id)).filter((i): i is MediaItem => !!i)
-      : usablePhotos().slice(0, FORMAT_LIMITS[format].auto);
-
+      : null;
   const hints = useProject.getState().hints;
-  const dates = dateRangeLabel(sortByDate(chosen).map((i) => i.takenAt));
-  const title = hints.title || (a.text === 'title' ? dates : '');
-  const subtitle = hints.subtitle || (title === dates ? '' : dates);
 
-  // Video slides only for carousels, when asked for.
-  if (format === 'carousel' && a.videos === 'yes') chosen.push(...usableClips());
-  const recipes = buildPostRecipes(chosen.map(info), {
-    format,
-    ratio: (a.ratio as PostRatio) ?? '3:4',
-    mood: a.mood as Mood,
-    text: a.text as 'none' | 'title' | 'titleDate',
-    strength: a.strength as 'natural' | 'light' | 'strong',
-    title,
-    subtitle,
-  });
+  const recipesFor = (format: PostFormat) => {
+    const chosen = manual ? [...manual] : usablePhotos().slice(0, FORMAT_LIMITS[format].auto);
+    const dates = dateRangeLabel(sortByDate(chosen).map((i) => i.takenAt));
+    const title = hints.title || (a.text === 'title' ? dates : '');
+    const subtitle = hints.subtitle || (title === dates ? '' : dates);
+    // Video slides only for carousels, when asked for.
+    if (format === 'carousel' && a.videos === 'yes') chosen.push(...usableClips());
+    return buildPostRecipes(chosen.map(info), {
+      format,
+      ratio: (a.ratio as PostRatio) ?? '3:4',
+      mood: a.mood as Mood,
+      text: a.text as 'none' | 'title' | 'titleDate',
+      strength: a.strength as 'natural' | 'light' | 'strong',
+      title,
+      subtitle,
+    });
+  };
+
+  // No kind of post chosen: the three that suit these photos best, one of each.
+  const recipes = answers.format
+    ? recipesFor(a.format as PostFormat)
+    : suggestPosts(currentProfile()).flatMap((pk) => {
+        const first = recipesFor(pk.value)[0];
+        return first
+          ? [{ ...first, name: `${FORMAT_NAME[pk.value]} · ${first.name}`, description: pk.why }]
+          : [];
+      });
   usePost.getState().setPhase('results');
   await usePostOutput.getState().setVariants(recipes);
 }

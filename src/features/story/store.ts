@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import { applyFocus } from '../people/focus.ts';
+import { currentProfile } from '../suggest/current.ts';
+import { rankStories, type StoryChoice } from '../suggest/story.ts';
+import { designById } from './design/library.ts';
 import { onStartOver } from '../../app/session.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import { inputTier, lowerTier, STORY_SIZE, TIER_LABEL, type Tier } from '../analysis/capability.ts';
@@ -30,7 +33,8 @@ import { useSpeech } from '../speech/store.ts';
 import { STORY_QUESTIONS, storyDefaults } from './questions.ts';
 
 export interface StoryVariantState {
-  id: StoryVariant;
+  /** 'opt-0'… for smart options, 'beat' / 'cinematic' / 'montage' for takes on a chosen format. */
+  id: string;
   name: string;
   description: string;
   options: StoryOptions;
@@ -53,23 +57,25 @@ interface StoryState {
   phase: Phase;
   answers: Answers;
   variants: StoryVariantState[];
-  selected: StoryVariant | null;
+  selected: string | null;
   feedback: StoryFeedback | null;
   setPhase: (phase: Phase) => void;
   answer: (id: string, value: string) => void;
-  select: (id: StoryVariant) => void;
-  edit: (id: StoryVariant, ops: TargetedOp[]) => void;
-  describeChange: (id: StoryVariant, text: string) => StoryFeedback;
-  undo: (id: StoryVariant) => void;
-  redo: (id: StoryVariant) => void;
+  select: (id: string) => void;
+  edit: (id: string, ops: TargetedOp[]) => void;
+  describeChange: (id: string, text: string) => StoryFeedback;
+  undo: (id: string) => void;
+  redo: (id: string) => void;
   /** A hand edit on the timeline, with undo. */
-  timelineEdit: (id: StoryVariant, op: TimelineOp) => void;
-  resetVariant: (id: StoryVariant) => void;
+  timelineEdit: (id: string, op: TimelineOp) => void;
+  resetVariant: (id: string) => void;
   /** The last video made, for "Download everything". */
   made: File | null;
   setMade: (file: File | null) => void;
+  /** Style from a loaded template, applied to new stories (memory only). */
+  style: Partial<StoryOptions> | null;
   /** Change options directly (title style, video start points), with undo. */
-  setOptions: (id: StoryVariant, patch: Partial<StoryOptions>) => void;
+  setOptions: (id: string, patch: Partial<StoryOptions>) => void;
   reset: () => void;
 }
 
@@ -181,6 +187,10 @@ function baseOptions(variant: StoryVariant): StoryOptions {
     mood: MOOD_FOR_VIBE[vibe],
     font: FONT_FOR_VIBE[vibe],
     exclude: [],
+    // A vlog shows what people say, when speech has been found.
+    ...(template === 'vlog' ? { speech: true } : {}),
+    // A loaded template's style (never its text or photos).
+    ...(useStory.getState().style ?? {}),
   };
 }
 
@@ -256,6 +266,7 @@ export const useStory = create<StoryState>((set, get) => ({
   selected: null,
   feedback: null,
   made: null,
+  style: null,
   setMade: (made) => set({ made }),
   setPhase: (phase) => set({ phase }),
   answer: (id, value) => set((s) => ({ answers: { ...s.answers, [id]: value } })),
@@ -386,21 +397,104 @@ const TAKE_HINT: Record<StoryVariant, string> = {
   montage: 'Follows the song, with splits and stacks.',
 };
 
-/** Make the three plans from the music and the answers. Plans are cheap; nothing is rendered yet. */
+/**
+ * Make the three plans from the music and the answers. With the format left
+ * on Auto, the three are chosen to fit these photos, videos and song (each
+ * says why); with a format chosen, they are three takes on it.
+ */
 export function generateStories() {
-  const variants = (['beat', 'cinematic', 'montage'] as const).map((id) => {
-    const options = baseOptions(id);
-    const t = options.template ?? 'auto';
-    const info =
-      t === 'auto'
-        ? VARIANT_INFO[id]
-        : {
-            name: `${templateName(t)} · ${TAKE_NAME[id]}`,
-            description: `${TEMPLATES.find((x) => x.id === t)!.hint}. ${TAKE_HINT[id]}`,
-          };
+  const chosenFormat = useStory.getState().answers.template;
+  const smart = !chosenFormat || chosenFormat === 'auto';
+  const ids = ['beat', 'cinematic', 'montage'] as const;
+  const variants: StoryVariantState[] = smart
+    ? rankStories(currentProfile(), MAX_OPTIONS).map((pk, k) =>
+        fromChoice(pk.value, pk.why, `opt-${k}`),
+      )
+    : ids.map((id) => {
+        const options = baseOptions(id);
+        const t = options.template ?? 'auto';
+        const info =
+          t === 'auto'
+            ? VARIANT_INFO[id]
+            : {
+                name: `${templateName(t)} · ${TAKE_NAME[id]}`,
+                description: `${TEMPLATES.find((x) => x.id === t)!.hint}. ${TAKE_HINT[id]}`,
+              };
+        return {
+          id,
+          ...info,
+          options,
+          original: options,
+          plan: makePlan(options),
+          history: [],
+          future: [],
+        };
+      });
+  useStory.setState({ variants, selected: null, phase: 'results', feedback: null });
+  useUnsaved.getState().mark('story', true);
+}
+
+/** How many options the results show: the three best first, then more to swipe through. */
+export const MAX_OPTIONS = 12;
+
+function fromChoice(choice: StoryChoice, why: string, id: string): StoryVariantState {
+  const { template, variant, design } = choice;
+  const d = designById(design);
+  const base = baseOptions(variant);
+  const options: StoryOptions = d
+    ? {
+        ...base,
+        design: d.id,
+        mood: d.mood,
+        font: d.font,
+        // Designs carry their own title text unless the user said "No text".
+        text: useStory.getState().answers.text ? base.text : 'title',
+        title: useProject.getState().hints.title || '',
+      }
+    : {
+        ...base,
+        template,
+        ...(template === 'vlog' ? { speech: true } : {}),
+      };
+  return {
+    id,
+    name: d ? d.name : template === 'auto' ? VARIANT_INFO[variant].name : templateName(template),
+    description: why,
+    options,
+    original: options,
+    plan: makePlan(options),
+    history: [],
+    future: [],
+  };
+}
+
+let shuffles = 0;
+
+/** Shuffle: the same option with another pick and order of photos and other camera moves. */
+export function shuffleStory(id: string) {
+  shuffles += 1;
+  const seed = 1 + (((Date.now() / 997 + shuffles * 131) % 9973) | 0);
+  useStory.getState().setOptions(id, { seed });
+}
+
+/** More like this: three new takes on an option (shuffled, faster, slower), right after it. */
+export function moreLikeStory(id: string) {
+  const s = useStory.getState();
+  const at = s.variants.findIndex((v) => v.id === id);
+  const v = s.variants[at];
+  if (!v) return;
+  const n = s.variants.filter((x) => x.id.startsWith(`${id}-more`)).length;
+  const takes: Array<{ name: string; patch: Partial<StoryOptions> }> = [
+    { name: 'shuffled', patch: { seed: 17 + n * 31 } },
+    { name: 'faster', patch: { speed: Math.min(2, v.options.speed * 1.35), seed: 5 + n } },
+    { name: 'slower', patch: { speed: Math.max(0.5, v.options.speed * 0.75), seed: 9 + n } },
+  ];
+  const extra = takes.map(({ name, patch }, k): StoryVariantState => {
+    const options = { ...v.options, ...patch };
     return {
-      id,
-      ...info,
+      id: `${id}-more${n + k}`,
+      name: `${v.name} · ${name}`,
+      description: v.description,
       options,
       original: options,
       plan: makePlan(options),
@@ -408,8 +502,17 @@ export function generateStories() {
       future: [],
     };
   });
-  useStory.setState({ variants, selected: null, phase: 'results', feedback: null });
-  useUnsaved.getState().mark('story', true);
+  useStory.setState({
+    variants: [...s.variants.slice(0, at + 1), ...extra, ...s.variants.slice(at + 1)],
+  });
+}
+
+/** Another part of the song for every option: the plans re-time to it, keeping each option's settings. */
+export function repaceStories(start: number) {
+  useMusic.getState().setStart(start);
+  useStory.setState((s) => ({
+    variants: s.variants.map((v) => ({ ...v, plan: makePlan(v.options) })),
+  }));
 }
 
 export interface StoryQuality {

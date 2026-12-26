@@ -12,6 +12,7 @@ import {
   type ModuleId,
 } from './everything.ts';
 import { PeopleSearch } from '../people/PeopleSearch.tsx';
+import { TemplateCard } from '../templates/TemplateCard.tsx';
 import './create.css';
 
 export type { ModuleId };
@@ -96,6 +97,7 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
       </section>
 
       <PeopleSearch />
+      <TemplateCard />
 
       <div className="module-grid">
         {MODULES.map((m) => {

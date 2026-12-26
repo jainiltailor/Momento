@@ -26,8 +26,13 @@ three. Nothing is uploaded to a server and nothing is stored.
 - It looks at the **whole song** (intro, verse, chorus, drop, bridge) and
   suggests the best part, saying why ("Builds into the chorus at 0:48").
 - **Reel formats**: Photo dump, Wrapped (month by month or day by day, with
-  totals), Slow-motion moment, Glitch & hype, Minimal, and Then & now, or
-  Auto for three styles from your vibe.
+  totals), Slow-motion moment, Glitch & hype, Minimal, Then & now,
+  Velocity edit and Mini vlog. Left on Auto, the three options are chosen
+  to fit your photos, videos and song, each with a reason ("3 clips and a
+  fast song: rush in, land slow").
+- **Music rights**: a note before making the video, and the choice to leave
+  the song out of the file (the cuts still follow it) so you can add it
+  from the app's own music library.
 - **Modern edits**: whip pans, zoom punches, glitches, shutters, light
   leaks, page wipes, beat pulses, shake on the drop, polaroid stacks, split
   strips and title words that pop in on the beat.
@@ -77,6 +82,13 @@ three. Nothing is uploaded to a server and nothing is stored.
   to use only their photos. Or describe what you want ("the beach day",
   "Riya in the evening", "day 2 videos"). Albums can have a chapter for
   each person.
+- **Options that fit**: unless you pick a format or design, the three post
+  options mix kinds (carousel, collage, seamless, single) and the three
+  albums mix designs, chosen from the photos and the occasion.
+- **Templates**: save your choices as a small file to share, or use one a
+  friend sent. Settings only: never photos, names or titles.
+- **Grid planner**: add your recent posts (kept on the page only) to see
+  how the new post fits, try each option and drag tiles to reorder.
 - One shared "What's this for?" box ("Riya's 21st birthday in Goa") that
   sets titles, captions, mood and designs.
 - Three options for every output; change anything with the controls or in
@@ -348,6 +360,7 @@ never pushes. On Windows, run it from Git Bash.
 | 21. Cut-outs and resizing                | Done   |
 | 22. Stickers, sound effects and designs  | Done   |
 | 23. More inputs and platforms            | Done   |
+| 24. Trends, templates and smart options  | Done   |
 
 ## Install and offline
 

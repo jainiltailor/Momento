@@ -5,6 +5,9 @@
  */
 import type { Vibe } from '../context/context.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
+import type { ShotLayer } from './design/types.ts';
+import { buildDesignPlan } from './design/compile.ts';
+import { designById } from './design/library.ts';
 import type { SectionKind } from '../music/structure.ts';
 import { applyTemplate } from './templates.ts';
 import type { TimelineOp } from './timeline.ts';
@@ -37,7 +40,15 @@ export type ShotLayout = 'single' | 'split2' | 'split3' | 'grid4' | 'stack' | 'c
 
 /** Named reel formats. 'auto' is the three styles from the vibe. */
 export type TemplateId =
-  'auto' | 'photodump' | 'wrapped' | 'slowmo' | 'hype' | 'minimal' | 'thenandnow';
+  | 'auto'
+  | 'photodump'
+  | 'wrapped'
+  | 'slowmo'
+  | 'hype'
+  | 'minimal'
+  | 'thenandnow'
+  | 'velocity'
+  | 'vlog';
 
 /** How the opening title animates. */
 export type TitleStyle = 'pop' | 'typewriter' | 'slide' | 'boxed' | 'clean' | 'neon' | 'wave';
@@ -137,6 +148,16 @@ export interface StoryOptions {
   /** Where it will be posted (Instagram when not given). */
   platform?: Platform;
   captionStyle?: CaptionStyle;
+  /** A hand-made design from design/library.ts, used instead of the template rules. */
+  design?: string;
+  /** Shuffle: another pick and order of photos, and other camera moves, for the same option. */
+  seed?: number;
+  /** Open on the strongest photo or clip (on unless turned off). */
+  hook?: boolean;
+  /** End on the first shot again, so the reel loops without a seam. */
+  loop?: boolean;
+  /** A closing card with these words. */
+  endCard?: string;
 }
 
 export interface ShotItem {
@@ -147,8 +168,9 @@ export interface ShotItem {
 }
 
 export interface Motion {
-  from: { scale: number; x: number; y: number };
-  to: { scale: number; x: number; y: number };
+  /** rot: degrees (designs tilt the frame). */
+  from: { scale: number; x: number; y: number; rot?: number };
+  to: { scale: number; x: number; y: number; rot?: number };
 }
 
 export interface Shot {
@@ -183,10 +205,14 @@ export interface Shot {
   transitionTime?: number;
   /** Words spoken in this shot's video, seconds from the shot's start (speech captions). */
   speech?: Array<{ text: string; start: number; end: number }>;
+  /** Design layers drawn over the shot: text, shapes and extra photos (see design/). */
+  layers?: ShotLayer[];
 }
 
 export interface StoryPlan {
   duration: number;
+  /** The last moment matches the first, so it loops: no fade to black at the end. */
+  loop?: boolean;
   shots: Shot[];
   title?: {
     text: string;
@@ -256,8 +282,8 @@ export interface TemplateRule {
   stackEvery?: number;
   /** Show photos whole on a blurred copy of themselves. */
   frameAll?: boolean;
-  /** Slow-motion speed ramps on videos. */
-  ramps?: boolean;
+  /** Speed ramps on videos: slow motion, or a velocity edit (fast into slow on the beat). */
+  ramps?: boolean | 'velocity';
   /** Favour videos over photos. */
   videos?: boolean;
   titleStyle: TitleStyle;
@@ -277,6 +303,11 @@ const SOFTER: Record<Level, Transition[]> = {
   calm: ['fade', 'lightleak', 'dip'],
   mid: ['fade', 'lightleak', 'fade'],
   peak: ['lightleak', 'fade', 'zoomblur'],
+};
+const VELOCITY: Record<Level, Transition[]> = {
+  calm: ['whip', 'zoomblur', 'cut'],
+  mid: ['whip', 'flash', 'zoomblur', 'cut'],
+  peak: ['flash', 'whip', 'zoomblur', 'shutter', 'cut'],
 };
 const CLEAN: Record<Level, Transition[]> = {
   calm: ['fade', 'cut'],
@@ -309,6 +340,23 @@ export const TEMPLATE_RULES: Record<TemplateId, TemplateRule> = {
     titleStyle: 'clean',
   },
   thenandnow: { pace: 1.2, titleStyle: 'typewriter' },
+  velocity: {
+    pace: 1,
+    minBeats: 2,
+    palette: VELOCITY,
+    ramps: 'velocity',
+    videos: true,
+    titleStyle: 'pop',
+  },
+  vlog: {
+    pace: 2.2,
+    minBeats: 4,
+    maxShot: 6,
+    palette: CLEAN,
+    effects: false,
+    videos: true,
+    titleStyle: 'typewriter',
+  },
 };
 const ruleOf = (o: { template?: TemplateId }) => TEMPLATE_RULES[o.template ?? 'auto'];
 
@@ -408,12 +456,12 @@ export function cutTimes(
   return times;
 }
 
-interface Candidate extends ShotItem {
+export interface Candidate extends ShotItem {
   takenAt: number;
   score: number;
 }
 
-function candidates(
+export function candidates(
   media: readonly StoryMedia[],
   exclude: readonly string[],
   o: Pick<StoryOptions, 'trims' | 'template'> = {},
@@ -586,7 +634,92 @@ export function transitionFor(
   return pick;
 }
 
+/** A small, repeatable change to every item's score, so a new seed picks and orders differently. */
+export function shuffled(media: readonly StoryMedia[], seed: number): StoryMedia[] {
+  return media.map((m) => {
+    let h = seed * 2654435761;
+    for (let i = 0; i < m.id.length; i += 1) h = Math.imul(h ^ m.id.charCodeAt(i), 2246822519);
+    const r = ((h >>> 0) % 10000) / 10000;
+    return { ...m, score: m.score + (r - 0.5) * 36 };
+  });
+}
+
 export function buildPlan(
+  media: readonly StoryMedia[],
+  music: MusicClip | null,
+  o: StoryOptions,
+): StoryPlan {
+  if (o.seed) media = shuffled(media, o.seed);
+  // The hook: the strongest photo or clip opens the reel, unless one was chosen.
+  if (o.hook !== false && !o.firstId) {
+    const best = bestOpener(media, o.exclude);
+    if (best) o = { ...o, firstId: best };
+  }
+  const design = designById(o.design);
+  const plan = design ? buildDesignPlan(design, media, music, o) : buildCutPlan(media, music, o);
+  return finishPlan(plan, o);
+}
+
+/** The best item to open on: high score, and a photo or video that isn't left out. */
+export function bestOpener(
+  media: readonly StoryMedia[],
+  exclude: readonly string[],
+): string | null {
+  let best: StoryMedia | null = null;
+  for (const m of media) {
+    if (exclude.includes(m.id)) continue;
+    if (!best || m.score > best.score) best = m;
+  }
+  return best?.id ?? null;
+}
+
+/** A closing card, and a last moment that loops back to the first shot. Pure. */
+export function finishPlan(
+  plan: StoryPlan,
+  o: Pick<StoryOptions, 'loop' | 'endCard' | 'subtitle'>,
+): StoryPlan {
+  if (plan.shots.length < 2 || (!o.loop && !o.endCard)) return plan;
+  let shots = [...plan.shots];
+  if (o.endCard?.trim()) {
+    let last = shots.at(-1)!;
+    if (last.end - last.start < 1.6 && shots.length > 2) {
+      shots.pop();
+      last = { ...shots.at(-1)!, end: last.end };
+    } else shots.pop();
+    shots.push({
+      ...last,
+      layout: 'card',
+      items: last.items.slice(0, 1),
+      card: { title: o.endCard.trim(), subtitle: o.subtitle || undefined },
+      transition: last.transition === 'cut' ? 'fade' : last.transition,
+      layers: undefined,
+      label: undefined,
+      word: undefined,
+    });
+  }
+  if (o.loop) {
+    const last = shots.at(-1)!;
+    const tail = Math.min(0.7, (last.end - last.start) * 0.45);
+    const first = shots[0]!;
+    shots = [
+      ...shots.slice(0, -1),
+      { ...last, end: round(last.end - tail) },
+      {
+        start: round(last.end - tail),
+        end: last.end,
+        layout: first.layout === 'card' ? 'single' : first.layout,
+        items: first.items,
+        motion: { from: first.motion.from, to: first.motion.from },
+        transition: 'fade',
+        accent: false,
+        ...(first.fit ? { fit: first.fit } : {}),
+      },
+    ];
+  }
+  return { ...plan, shots, ...(o.loop ? { loop: true } : {}) };
+}
+
+function buildCutPlan(
   media: readonly StoryMedia[],
   music: MusicClip | null,
   o: StoryOptions,
@@ -721,7 +854,10 @@ export function buildPlan(
 
     // Slow motion: videos play slowed, ramping down into big moments.
     let ramp: Shot['ramp'];
-    if (rule.ramps && item.kind === 'video' && layout === 'single')
+    if (rule.ramps === 'velocity' && item.kind === 'video' && layout === 'single')
+      // Velocity edit: rushes in fast and lands slow on the next beat.
+      ramp = accent || isHit ? { from: 2.4, to: 0.4 } : { from: 1.8, to: 0.6 };
+    else if (rule.ramps && item.kind === 'video' && layout === 'single')
       ramp = accent || isHit || sectionStart ? { from: 1, to: 0.3 } : { from: 0.5, to: 0.5 };
 
     const day = new Date(item.takenAt).toDateString();

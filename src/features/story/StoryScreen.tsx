@@ -25,6 +25,9 @@ import {
   currentStoryAnswers,
   itemOrder,
   generateStories,
+  moreLikeStory,
+  repaceStories,
+  shuffleStory,
   storyQuality,
   useStory,
   type StoryVariantState,
@@ -99,35 +102,16 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
           {variants[0]?.plan.shots.length === 0 ? (
             <p className="muted">No photos or videos to use. Add some to the library first.</p>
           ) : (
-            <ul className="variant-grid story-grid" aria-label="Options">
-              {variants.map((v) => (
-                <li
-                  key={v.id}
-                  className={`variant-card card${v.id === selected ? ' is-selected' : ''}`}
-                >
-                  <StoryPreview
-                    plan={v.plan}
-                    musicUrl={musicUrl}
-                    musicStart={musicStart}
-                    label={v.name}
-                  />
-                  <div className="story-card-text">
-                    <span className="variant-name">{v.name}</span>
-                    <span className="variant-desc muted">
-                      {v.description} {v.plan.shots.length} shots.
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-sm variant-choose"
-                      aria-pressed={v.id === selected}
-                      onClick={() => select(v.id)}
-                    >
-                      {v.id === selected ? 'Selected' : 'Choose this'}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <>
+              <SongParts />
+              <OptionCarousel
+                variants={variants}
+                selected={selected}
+                onSelect={select}
+                musicUrl={musicUrl}
+                musicStart={musicStart}
+              />
+            </>
           )}
           {chosen && (
             <section className="variant-detail" aria-label={`${chosen.name}, selected`}>
@@ -152,6 +136,155 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
+/** Try another part of the song: every option re-times to it, keeping its settings. */
+function SongParts() {
+  const analysis = useMusic((s) => s.analysis);
+  const length = useMusic((s) => s.length);
+  const start = useMusic((s) => s.start);
+  if (!analysis) return null;
+  const parts = (analysis.clips[length]?.suggestions ?? analysis.suggestions).slice(0, 4);
+  if (parts.length < 2) return null;
+  const mmss = (t: number) =>
+    `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  return (
+    <div className="song-parts" role="group" aria-label="Part of the song">
+      <span className="muted">Part of the song:</span>
+      {parts.map((p) => (
+        <button
+          key={p.start}
+          type="button"
+          className={`chip${Math.abs(p.start - start) < 0.3 ? ' is-on' : ''}`}
+          aria-pressed={Math.abs(p.start - start) < 0.3}
+          title={p.reason}
+          onClick={() => repaceStories(p.start)}
+        >
+          {p.label} · {mmss(p.start)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Mounts a live preview only when its card scrolls into view, so many options stay light. */
+function LazyPreview(props: Parameters<typeof StoryPreview>[0]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (seen || !ref.current) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setSeen(true);
+      },
+      { rootMargin: '200px' },
+    );
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [seen]);
+  return (
+    <div ref={ref} className="lazy-preview">
+      {seen ? <StoryPreview {...props} /> : <div className="story-preview placeholder" />}
+    </div>
+  );
+}
+
+function OptionCarousel({
+  variants,
+  selected,
+  onSelect,
+  musicUrl,
+  musicStart,
+}: {
+  variants: StoryVariantState[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  musicUrl: string | null;
+  musicStart: number;
+}) {
+  const track = useRef<HTMLUListElement>(null);
+  const scroll = (dir: number) => {
+    const el = track.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: 'smooth' });
+  };
+  return (
+    <div className="story-carousel">
+      <div className="carousel-head">
+        <p className="muted">
+          {variants.length} options, best first. Swipe or use the arrows to see more.
+        </p>
+        <div className="carousel-arrows">
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-label="Earlier options"
+            onClick={() => scroll(-1)}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-label="More options"
+            onClick={() => scroll(1)}
+          >
+            ›
+          </button>
+        </div>
+      </div>
+      <ul ref={track} className="variant-grid story-grid carousel-track" aria-label="Options">
+        {variants.map((v, k) => (
+          <li key={v.id} className={`variant-card card${v.id === selected ? ' is-selected' : ''}`}>
+            {k < 3 ? (
+              <StoryPreview
+                plan={v.plan}
+                musicUrl={musicUrl}
+                musicStart={musicStart}
+                label={v.name}
+              />
+            ) : (
+              <LazyPreview
+                plan={v.plan}
+                musicUrl={musicUrl}
+                musicStart={musicStart}
+                label={v.name}
+              />
+            )}
+            <div className="story-card-text">
+              <span className="variant-name">{v.name}</span>
+              <span className="variant-desc muted">
+                {v.description} {v.plan.shots.length} shots.
+              </span>
+              <div className="card-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm variant-choose"
+                  aria-pressed={v.id === selected}
+                  onClick={() => onSelect(v.id)}
+                >
+                  {v.id === selected ? 'Selected' : 'Choose this'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => shuffleStory(v.id)}
+                >
+                  Shuffle
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => moreLikeStory(v.id)}
+                >
+                  More like this
+                </button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function StoryRender({ variant }: { variant: StoryVariantState }) {
   const device = useAnalysis((s) => s.tier);
   const auto = storyQuality(variant.plan, device);
@@ -168,7 +301,9 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
   const [result, setResult] = useState<{ file: File; url: string; key: string } | null>(null);
   const cancelled = useRef(false);
   const title = useProject((s) => s.hints.title);
-  const key = JSON.stringify(variant.options) + quality.tier;
+  const hasSong = !!useMusic((s) => s.file);
+  const [withSong, setWithSong] = useState(true);
+  const key = JSON.stringify(variant.options) + quality.tier + (withSong ? '' : '|silent');
   const fresh = result && result.key === key ? result : null;
   const [cover, setCover] = useState<{ file: File; url: string; key: string } | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -219,7 +354,7 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
       const clipAudio = currentStoryAnswers().clipAudio === 'blend' || !!variant.options.speech;
       const webcodecs = await canUseWebCodecs(quality.width, quality.height);
       const size = webcodecs ? quality : { width: 720, height: 1280 };
-      const musicBuffer = music.file ? await decodeAudio(music.file) : null;
+      const musicBuffer = music.file && withSong ? await decodeAudio(music.file) : null;
       const clips = new Map<string, AudioBuffer>();
       if (clipAudio) {
         const items = useMedia.getState().items;
@@ -321,6 +456,24 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
             ))}
           </select>
         </label>
+      )}
+      {hasSong && !progress && (
+        <div className="rights-note">
+          <label className="pe-check">
+            <input
+              type="checkbox"
+              checked={withSong}
+              onChange={(e) => setWithSong(e.target.checked)}
+            />
+            Put the song in the video file
+          </label>
+          <p className="muted">
+            Instagram, TikTok and YouTube can mute a video, or show it to fewer people, if it uses a
+            song the poster has no rights to. If you're not sure, untick this: the cuts still follow
+            the song, and you add the same part of it from the app's own music library when you
+            post.
+          </p>
+        </div>
       )}
       {!fresh && !progress && (
         <div className="download-actions">
@@ -560,6 +713,68 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
             <option value="1">Loud</option>
           </select>
         </label>
+        <div className="edit-field">
+          <span>Length</span>
+          <div className="segmented">
+            <button
+              type="button"
+              className={o.length <= 12 ? 'is-on' : ''}
+              title="7 to 15 seconds keeps the most viewers watching to the end"
+              onClick={() =>
+                setOptions(variant.id, { length: Math.min(10, variant.original.length) })
+              }
+            >
+              Short (10 s)
+            </button>
+            <button
+              type="button"
+              className={o.length === variant.original.length ? 'is-on' : ''}
+              onClick={() => setOptions(variant.id, { length: variant.original.length })}
+            >
+              Full ({Math.round(variant.original.length)} s)
+            </button>
+          </div>
+        </div>
+        <div className="edit-field">
+          <span>Ending</span>
+          <div className="segmented">
+            <button
+              type="button"
+              className={o.loop ? 'is-on' : ''}
+              aria-pressed={!!o.loop}
+              title="The last moment matches the first, so it plays round without a jump"
+              onClick={() => setOptions(variant.id, { loop: !o.loop })}
+            >
+              Loop to start
+            </button>
+            <button
+              type="button"
+              className={o.endCard ? 'is-on' : ''}
+              aria-pressed={!!o.endCard}
+              onClick={() =>
+                setOptions(variant.id, {
+                  endCard: o.endCard ? undefined : o.title.trim() || 'thanks for watching',
+                })
+              }
+            >
+              Closing card
+            </button>
+          </div>
+        </div>
+        <div className="edit-field">
+          <span>Opening</span>
+          <div className="segmented">
+            <button
+              type="button"
+              className={o.hook !== false ? 'is-on' : ''}
+              aria-pressed={o.hook !== false}
+              title="Open on your strongest photo or clip, to stop the scroll"
+              onClick={() => setOptions(variant.id, { hook: o.hook === false })}
+            >
+              Best moment first
+            </button>
+          </div>
+        </div>
         <div className="edit-field">
           <span>Text</span>
           <div className="segmented">

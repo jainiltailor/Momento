@@ -6,7 +6,7 @@ import { PhotoPicker } from '../media/PhotoPicker.tsx';
 import { sortByDate, useMedia } from '../media/store.ts';
 import { type Variant } from '../output/outputStore.ts';
 import { chooseQuality } from '../output/quality.ts';
-import { GridPreview } from '../output/GridPreview.tsx';
+import { GridPlanner } from '../output/GridPlanner.tsx';
 import { captionFile, postCaption, slideCaptions, themesFor } from './caption.ts';
 import './post.css';
 import { ReelPanel } from './ReelPanel.tsx';
@@ -111,7 +111,13 @@ function PostDownload({ variant }: { variant: Variant }) {
   const title = useProject((s) => s.hints.title);
   const base = slugify(title || 'momento-post');
   const multi = variant.pages.length > 1;
-  const firstSlide = usePostOutput((s) => s.previews[variant.id]?.[0] ?? null);
+  const variants = usePostOutput((s) => s.variants);
+  const previews = usePostOutput((s) => s.previews);
+  const allFirst = variants.map((v) => ({
+    id: v.id,
+    name: v.name,
+    src: previews[v.id]?.[0] ?? null,
+  }));
 
   const render = async () => {
     setProgress('Preparing full quality…');
@@ -202,7 +208,7 @@ function PostDownload({ variant }: { variant: Variant }) {
           {progress}
         </p>
       )}
-      <GridPreview src={firstSlide} aspect={width / height} />
+      <GridPlanner options={allFirst} selected={variant.id} aspect={width / height} />
       <CaptionIdeas ids={[...new Set(ids)]} pages={variant.pages} />
       {multi && (
         <ReelPanel
