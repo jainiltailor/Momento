@@ -101,6 +101,7 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
   const results = useAnalysis((s) => s.results);
   const [current, setCurrent] = useState(0);
   const [sel, setSel] = useState<Selection>(null);
+  const [swapFrom, setSwapFrom] = useState<{ page: number; cell: number } | null>(null);
   const [cropping, setCropping] = useState(false);
   const [erasing, setErasing] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -287,7 +288,7 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
                   <button
                     key={key}
                     type="button"
-                    className={`pe-cell${picked ? ' is-picked' : ''}${drop === key ? ' is-drop' : ''}`}
+                    className={`pe-cell${picked ? ' is-picked' : ''}${drop === key ? ' is-drop' : ''}${swapFrom && !picked ? ' is-swap-target' : ''}`}
                     style={{
                       left: pct(r.x, LAYOUT_W),
                       top: pct(r.y, H),
@@ -297,7 +298,14 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
                     draggable
                     aria-label={`Photo ${ci + 1}`}
                     aria-pressed={picked}
-                    onClick={() => setSel({ kind: 'cell', cell: ci })}
+                    onClick={() => {
+                      // Touch screens can't drag photos onto each other: tap "Swap", then the other photo.
+                      if (swapFrom && !(swapFrom.page === pi && swapFrom.cell === ci)) {
+                        commit(swapCells(pages, swapFrom, { page: pi, cell: ci }));
+                        setSwapFrom(null);
+                      }
+                      setSel({ kind: 'cell', cell: ci });
+                    }}
                     onDragStart={(e) => {
                       e.dataTransfer.setData(DRAG_CELL, key);
                       e.dataTransfer.effectAllowed = 'move';
@@ -333,6 +341,15 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
                   onPick={() => setSel({ kind: 'box', id: b.id })}
                   onMove={(cx, cy) => commit(updateBox(pages, pi, b.id, { x: cx, y: cy }))}
                   onEdit={(value) => commit(updateBox(pages, pi, b.id, { text: value }))}
+                  onGesture={(scale, rotate) =>
+                    commit(
+                      updateBox(pages, pi, b.id, {
+                        size: Math.min(0.5, Math.max(0.02, b.size * scale)),
+                        rotate: Math.round((b.rotate ?? 0) + rotate),
+                      }),
+                    )
+                  }
+                  onLongPress={() => setSel({ kind: 'box', id: b.id })}
                   value={b.text}
                 />
               ))}
@@ -345,6 +362,15 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
                   label="Sticker"
                   onPick={() => setSel({ kind: 'sticker', id: st.id })}
                   onMove={(cx, cy) => commit(updateSticker(pages, pi, st.id, { x: cx, y: cy }))}
+                  onGesture={(scale, rotate) =>
+                    commit(
+                      updateSticker(pages, pi, st.id, {
+                        size: Math.min(0.9, Math.max(0.04, st.size * scale)),
+                        rotate: Math.round((st.rotate ?? 0) + rotate),
+                      }),
+                    )
+                  }
+                  onLongPress={() => setSel({ kind: 'sticker', id: st.id })}
                   onEdit={() => undefined}
                   value=""
                   noEdit
@@ -443,6 +469,8 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
               onResetCrop={() => commit(setCrop(pages, { page: pi, cell: cellSel }, null))}
               onChange={(patch) => commit(updateCell(pages, { page: pi, cell: cellSel }, patch))}
               faceWarning={cutsFace(page, cellSel, layout.photos[cellSel]!, items, results)}
+              swapping={!!swapFrom}
+              onSwap={() => setSwapFrom(swapFrom ? null : { page: pi, cell: cellSel })}
             />
           )}
           {cellSel !== null && page.cells[cellSel] && (
@@ -630,6 +658,8 @@ function cutsFace(
 
 /** Text or a text box on the page: drag to move, double-click to type. */
 function Movable({
+  onGesture,
+  onLongPress,
   className,
   rect,
   H,
@@ -649,14 +679,44 @@ function Movable({
   onPick: () => void;
   onMove: (cx: number, cy: number) => void;
   onEdit: (value: string) => void;
+  /** Two fingers: pinch to resize (factor) and twist to rotate (degrees). */
+  onGesture?: (scale: number, rotate: number) => void;
+  /** A long press on a touch screen. */
+  onLongPress?: () => void;
 }) {
   const [delta, setDelta] = useState<{ dx: number; dy: number } | null>(null);
+  const [pinch, setPinch] = useState<{ scale: number; rotate: number } | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ dist: number; angle: number } | null>(null);
+  const press = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const twoFinger = () => {
+    const [a, b] = [...pointers.current.values()];
+    return {
+      dist: Math.hypot(b!.x - a!.x, b!.y - a!.y),
+      angle: (Math.atan2(b!.y - a!.y, b!.x - a!.x) * 180) / Math.PI,
+    };
+  };
   const [editing, setEditing] = useState(false);
   const start = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
   const moved = useRef(false);
 
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (editing) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2 && onGesture) {
+      // Second finger: stop moving, start pinching.
+      start.current = null;
+      setDelta(null);
+      gesture.current = twoFinger();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (e.pointerType === 'touch' && onLongPress) {
+      press.current = setTimeout(() => {
+        press.current = null;
+        if (!moved.current) onLongPress();
+      }, 650);
+    }
     const parent = e.currentTarget.parentElement!.getBoundingClientRect();
     start.current = { x: e.clientX, y: e.clientY, w: parent.width, h: parent.height };
     moved.current = false;
@@ -664,6 +724,16 @@ function Movable({
     onPick();
   };
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (pointers.current.has(e.pointerId))
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gesture.current && pointers.current.size === 2) {
+      const now = twoFinger();
+      setPinch({
+        scale: Math.min(4, Math.max(0.25, now.dist / Math.max(1, gesture.current.dist))),
+        rotate: now.angle - gesture.current.angle,
+      });
+      return;
+    }
     const s = start.current;
     if (!s) return;
     const dx = (e.clientX - s.x) / s.w;
@@ -671,7 +741,19 @@ function Movable({
     if (Math.abs(dx) + Math.abs(dy) > 0.004) moved.current = true;
     setDelta({ dx, dy });
   };
-  const up = () => {
+  const up = (e?: ReactPointerEvent<HTMLDivElement>) => {
+    if (press.current) clearTimeout(press.current);
+    press.current = null;
+    if (e) pointers.current.delete(e.pointerId);
+    if (gesture.current) {
+      if (pointers.current.size < 2) {
+        if (pinch && onGesture) onGesture(pinch.scale, pinch.rotate);
+        gesture.current = null;
+        setPinch(null);
+      }
+      start.current = null;
+      return;
+    }
     const s = start.current;
     start.current = null;
     if (s && moved.current && delta) {
@@ -690,7 +772,11 @@ function Movable({
         top: pct(rect.y, H),
         width: pct(rect.w, LAYOUT_W),
         height: pct(Math.max(rect.h, 20), H),
-        transform: delta ? `translate(${delta.dx * 100}cqw, ${delta.dy * 100}cqh)` : undefined,
+        transform: pinch
+          ? `scale(${pinch.scale}) rotate(${pinch.rotate}deg)`
+          : delta
+            ? `translate(${delta.dx * 100}cqw, ${delta.dy * 100}cqh)`
+            : undefined,
       }}
       role="button"
       tabIndex={0}
@@ -700,7 +786,10 @@ function Movable({
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
-      onPointerCancel={() => {
+      onPointerCancel={(e) => {
+        pointers.current.delete(e.pointerId);
+        gesture.current = null;
+        setPinch(null);
         start.current = null;
         setDelta(null);
       }}
@@ -740,6 +829,8 @@ function CellPanel({
   onResetCrop,
   onChange,
   faceWarning,
+  swapping = false,
+  onSwap,
 }: {
   page: Page;
   index: number;
@@ -748,6 +839,8 @@ function CellPanel({
   onResetCrop: () => void;
   onChange: (patch: { shape?: PhotoShape; frame?: Frame }) => void;
   faceWarning: boolean;
+  swapping?: boolean;
+  onSwap?: () => void;
 }) {
   const c = page.cells[index]!;
   const item = useMedia((s) => s.items.find((i) => i.id === c.itemId));
@@ -769,6 +862,11 @@ function CellPanel({
         >
           {c.crop ? 'Crop again' : 'Crop'}
         </button>
+        {onSwap && page.cells.length > 1 && (
+          <button type="button" className="btn btn-sm" aria-pressed={swapping} onClick={onSwap}>
+            {swapping ? 'Now tap the other photo' : 'Swap with…'}
+          </button>
+        )}
         {c.crop && (
           <button type="button" className="btn btn-sm btn-ghost" onClick={onResetCrop}>
             Automatic crop
@@ -926,6 +1024,12 @@ function CropBox({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const drag = useRef<{ x: number; y: number; start: CellCrop; w: number; h: number } | null>(null);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinchStart = useRef<{ dist: number; zoom: number } | null>(null);
+  const spread = () => {
+    const [a, b] = [...fingers.current.values()];
+    return Math.hypot(b!.x - a!.x, b!.y - a!.y);
+  };
 
   useEffect(() => {
     if (!item?.thumbUrl) return;
@@ -972,11 +1076,26 @@ function CropBox({
         height={Math.round(Math.min(480, rect.w) / aspect)}
         aria-label="Drag to move the photo in its frame"
         onPointerDown={(e) => {
+          fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          e.currentTarget.setPointerCapture(e.pointerId);
+          if (fingers.current.size === 2) {
+            // Two fingers: pinch to zoom.
+            drag.current = null;
+            pinchStart.current = { dist: spread(), zoom: draft.zoom };
+            return;
+          }
           const r = e.currentTarget.getBoundingClientRect();
           drag.current = { x: e.clientX, y: e.clientY, start: draft, w: r.width, h: r.height };
-          e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
+          if (fingers.current.has(e.pointerId))
+            fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          const p0 = pinchStart.current;
+          if (p0 && fingers.current.size === 2) {
+            const zoom = Math.min(5, Math.max(1, (p0.zoom * spread()) / Math.max(1, p0.dist)));
+            setDraft((d) => ({ ...d, zoom }));
+            return;
+          }
           const d = drag.current;
           if (!d) return;
           const v = manualCrop(srcW, srcH, aspect, d.start);
@@ -984,7 +1103,9 @@ function CropBox({
           const dy = ((e.clientY - d.y) / d.h) * (v.sh / srcH);
           setDraft({ ...d.start, x: d.start.x - dx, y: d.start.y - dy });
         }}
-        onPointerUp={() => {
+        onPointerUp={(e) => {
+          fingers.current.delete(e.pointerId);
+          if (fingers.current.size < 2) pinchStart.current = null;
           drag.current = null;
           // Keep the centre where the crop actually is (it stops at the photo's edges).
           const v = manualCrop(srcW, srcH, aspect, draft);

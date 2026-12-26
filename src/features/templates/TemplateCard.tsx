@@ -21,7 +21,7 @@ export function TemplateCard() {
     const t = await loadTemplate(file);
     setNote(
       t
-        ? { text: `Using "${t.name}". Press Make all three (or remake one) to see it.` }
+        ? { text: `Using "${t.name}". Press Make all four (or remake one) to see it.` }
         : { text: "That file isn't a Momento template.", warn: true },
     );
     if (input.current) input.current.value = '';

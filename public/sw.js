@@ -4,7 +4,7 @@
  * stores your photos, videos, music or anything you make: those live in the
  * page's memory and are not fetched over the network.
  */
-const CACHE = 'momento-app-v1';
+const CACHE = 'momento-app-v3';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png'];
 /** Big, rarely changing files: keep them once fetched. */
 const KEEP = /^\/(assets|models|ort|mediapipe|ffmpeg|icons)\//;

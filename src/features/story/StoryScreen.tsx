@@ -1,3 +1,4 @@
+import { EditGroups } from '../edit/EditGroups.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { canShareFiles, downloadBlob, shareFiles, slugify } from '../../lib/download.ts';
 import { isTouchDevice } from '../../lib/device.ts';
@@ -34,11 +35,15 @@ import {
 } from './store.ts';
 import { ReferenceBox } from '../reference/ReferenceBox.tsx';
 import './story.css';
+import { BottomSheet, CarouselCount, carouselKeys } from '../output/ResultsChrome.tsx';
+import { PHONE, useMatchMedia } from '../../lib/useMatchMedia.ts';
 import { KindBadge, KindFilter } from '../kinds/KindFilter.tsx';
 import { useKinds, visibleByKind } from '../kinds/kinds.ts';
 
 export function StoryScreen({ onBack }: { onBack: () => void }) {
   const { phase, setPhase, answer, variants, selected, select } = useStory();
+  const phone = useMatchMedia(PHONE);
+  const [sheet, setSheet] = useState(false);
   const othersReady = useUnsaved(
     (s) => s.pending.post !== undefined && s.pending.album !== undefined,
   );
@@ -129,7 +134,31 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
               />
               <div className="detail-side">
                 <StoryRender variant={chosen} />
-                <StoryEdit variant={chosen} />
+                {phone ? (
+                  <BottomSheet
+                    title="Make changes"
+                    open={sheet}
+                    onOpenChange={setSheet}
+                    action={
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          setSheet(false);
+                          document
+                            .querySelector('.download-panel')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }}
+                      >
+                        Make video
+                      </button>
+                    }
+                  >
+                    <StoryEdit variant={chosen} />
+                  </BottomSheet>
+                ) : (
+                  <StoryEdit variant={chosen} />
+                )}
               </div>
             </section>
           )}
@@ -205,6 +234,7 @@ function OptionCarousel({
   musicStart: number;
 }) {
   const track = useRef<HTMLUListElement>(null);
+  const phone = useMatchMedia(PHONE);
   const kindsOn = useKinds((k) => k.on);
   const all = variants;
   variants = visibleByKind(all, kindsOn);
@@ -238,7 +268,12 @@ function OptionCarousel({
           </button>
         </div>
       </div>
-      <ul ref={track} className="variant-grid story-grid carousel-track" aria-label="Options">
+      <ul
+        ref={track}
+        className="variant-grid story-grid carousel-track"
+        aria-label="Options"
+        onKeyDown={carouselKeys}
+      >
         {variants.map((v, k) => (
           <li key={v.id} className={`variant-card card${v.id === selected ? ' is-selected' : ''}`}>
             {k < 3 ? (
@@ -292,6 +327,7 @@ function OptionCarousel({
           </li>
         ))}
       </ul>
+      {phone && variants.length > 1 && <CarouselCount list={track} count={variants.length} />}
     </div>
   );
 }
@@ -657,8 +693,8 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
           </div>
         )}
       </div>
-      <div className="edit-groups">
-        <fieldset className="edit-group">
+      <EditGroups>
+        <fieldset className="edit-group" data-group="Text">
           <legend>Text</legend>
           <div className="edit-grid">
             <TitleFields
@@ -715,7 +751,7 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
             </div>
           </div>
         </fieldset>
-        <fieldset className="edit-group">
+        <fieldset className="edit-group" data-group="Look">
           <legend>Look</legend>
           <div className="edit-grid">
             <label className="edit-field">
@@ -747,7 +783,7 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
             </label>
           </div>
         </fieldset>
-        <fieldset className="edit-group">
+        <fieldset className="edit-group" data-group="Pace">
           <legend>Pace</legend>
           <div className="edit-grid">
             <div className="edit-field">
@@ -799,7 +835,7 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
             </div>
           </div>
         </fieldset>
-        <fieldset className="edit-group">
+        <fieldset className="edit-group" data-group="Ending">
           <legend>Ending</legend>
           <div className="edit-grid">
             <div className="edit-field">
@@ -830,7 +866,7 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
             </div>
           </div>
         </fieldset>
-      </div>
+      </EditGroups>
       <LiveToggle variant={variant} />
       <VideoTrims variant={variant} onTrim={(trims) => setOptions(variant.id, { trims })} />
       <SpeechPanel variant={variant} />

@@ -6,6 +6,9 @@ import { BookCover, BookPages } from './BookView.tsx';
 import { PageEditor } from './PageEditor.tsx';
 import type { OutputState, Variant } from './outputStore.ts';
 import './output.css';
+import { BottomSheet, CarouselCount, carouselKeys, PreviewDialog } from './ResultsChrome.tsx';
+import { PHONE, useMatchMedia } from '../../lib/useMatchMedia.ts';
+import { useRef, useState } from 'react';
 
 interface VariantResultsProps {
   store: UseBoundStore<StoreApi<OutputState>>;
@@ -31,9 +34,55 @@ export function VariantResults({
   canShuffle,
 }: VariantResultsProps) {
   const { variants: all, previews, selected, rendering, history, feedback } = store();
+  const phone = useMatchMedia(PHONE);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
   const kindsOn = useKinds((k) => k.on);
   const variants = visibleByKind(all, kindsOn);
   const chosen = all.find((v) => v.id === selected) ?? null;
+
+  const editPanel = (c: Variant) => {
+    const panel = (
+      <EditPanel
+        variantId={c.id}
+        pages={c.pages}
+        store={store.getState}
+        feedback={feedback}
+        canUndo={(history[c.id]?.length ?? 0) > 0}
+        busy={!!rendering[c.id]}
+        unit={unit}
+      />
+    );
+    if (!phone) return panel;
+    // Phones: edits in a sheet from the bottom, with the preview at its top.
+    const url = previews[c.id]?.[0];
+    return (
+      <BottomSheet
+        title="Make changes"
+        open={sheet}
+        onOpenChange={setSheet}
+        preview={
+          url ? <img src={url} alt={`${c.name} preview`} style={{ aspectRatio: aspect }} /> : null
+        }
+        action={
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() =>
+              document
+                .querySelector('.download-panel')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+          >
+            Download
+          </button>
+        }
+      >
+        {panel}
+      </BottomSheet>
+    );
+  };
 
   if (all.length === 0) {
     return (
@@ -50,8 +99,10 @@ export function VariantResults({
         </p>
       )}
       <ul
-        className={`variant-grid${variants.length > 3 ? ' variant-carousel' : ''}`}
+        ref={list}
+        className={`variant-grid${variants.length > 3 || phone ? ' variant-carousel' : ''}`}
         aria-label="Options"
+        onKeyDown={carouselKeys}
       >
         {variants.length === 0 && (
           <li className="muted">No options of this kind. Choose another above, or All.</li>
@@ -90,6 +141,15 @@ export function VariantResults({
                   {isSel ? 'Selected' : 'Choose this'}
                 </span>
               </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost variant-view"
+                disabled={!urls[0]}
+                onClick={() => setViewing(v.id)}
+                aria-label={`View larger: ${v.name}`}
+              >
+                View larger
+              </button>
               {onShuffle && (canShuffle?.(v.id) ?? true) && (
                 <button
                   type="button"
@@ -105,6 +165,22 @@ export function VariantResults({
           );
         })}
       </ul>
+      {phone && variants.length > 1 && <CarouselCount list={list} count={variants.length} />}
+      {viewing &&
+        (() => {
+          const v = all.find((x) => x.id === viewing);
+          if (!v) return null;
+          return (
+            <PreviewDialog
+              title={v.name}
+              urls={previews[v.id] ?? []}
+              aspect={aspect}
+              chosen={v.id === selected}
+              onChoose={() => store.getState().select(v.id)}
+              onClose={() => setViewing(null)}
+            />
+          );
+        })()}
 
       {chosen && mode === 'book' && (
         <section className="book-detail" aria-label={`${chosen.name}, selected`}>
@@ -122,15 +198,7 @@ export function VariantResults({
             aspect={aspect}
           />
           <div className="book-side">
-            <EditPanel
-              variantId={chosen.id}
-              pages={chosen.pages}
-              store={store.getState}
-              feedback={feedback}
-              canUndo={(history[chosen.id]?.length ?? 0) > 0}
-              busy={!!rendering[chosen.id]}
-              unit={unit}
-            />
+            {editPanel(chosen)}
             {renderDownload(chosen)}
           </div>
           <PageEditor
@@ -156,15 +224,7 @@ export function VariantResults({
             {rendering[chosen.id] && <div className="detail-busy">Updating…</div>}
           </div>
           <div className="detail-side">
-            <EditPanel
-              variantId={chosen.id}
-              pages={chosen.pages}
-              store={store.getState}
-              feedback={feedback}
-              canUndo={(history[chosen.id]?.length ?? 0) > 0}
-              busy={!!rendering[chosen.id]}
-              unit={unit}
-            />
+            {editPanel(chosen)}
             {renderDownload(chosen)}
           </div>
         </section>

@@ -75,7 +75,7 @@ export function PeopleSearch() {
     <section className="card people-search" aria-label="Choose photos">
       <h2 className="people-h">Choose photos</h2>
       <p className="muted">
-        Optional. Pick people or describe what you want; all three outputs then use only those
+        Optional. Pick people or describe what you want; all four outputs then use only those
         photos. Make them again after changing this.
       </p>
 
@@ -142,7 +142,7 @@ export function PeopleSearch() {
                     focus.set(found.ids, `for "${query.trim()}"`);
                   }}
                 >
-                  Use these for all three
+                  Use these for all four
                 </button>
               </>
             )}

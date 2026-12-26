@@ -1,3 +1,4 @@
+import { EditGroups } from './EditGroups.tsx';
 import { useState } from 'react';
 import { FONT_LABEL } from '../../lib/render/fonts.ts';
 import type { FontId, LookMood, Page, TextPosition } from '../../lib/render/recipe.ts';
@@ -170,8 +171,8 @@ export function EditPanel({
         )}
       </div>
 
-      <div className="edit-groups">
-        <fieldset className="edit-group">
+      <EditGroups>
+        <fieldset className="edit-group" data-group="Text">
           <legend>Text</legend>
           <div className="edit-grid">
             <TextInputs
@@ -230,7 +231,7 @@ export function EditPanel({
             </div>
           </div>
         </fieldset>
-        <fieldset className="edit-group">
+        <fieldset className="edit-group" data-group="Look">
           <legend>Look</legend>
           <div className="edit-grid">
             <label className="edit-field">
@@ -270,7 +271,7 @@ export function EditPanel({
             </div>
           </div>
         </fieldset>
-      </div>
+      </EditGroups>
       <p className="muted edit-privacy">Changes are kept only while this page is open.</p>
     </section>
   );

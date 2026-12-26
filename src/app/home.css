@@ -1,11 +1,5 @@
-/* The landing page. Marigold, indigo and rose; tall reel-title type. */
+/* The landing page: deep indigo, silver serif type and one gold line. */
 .screen.home {
-  --mari: #f4a51c;
-  --mari-deep: #e08c06;
-  --indigo: #1c2152;
-  --rose: #e8577b;
-  --teal: #1f7a72;
-  --paper: #fff9ee;
   max-width: none;
   padding: 0;
 }
@@ -17,15 +11,16 @@
   align-items: center;
   gap: clamp(1.5rem, 4vw, 4rem);
   padding: clamp(2rem, 5vw, 4rem) clamp(1.25rem, 6vw, 6rem) clamp(2.5rem, 5vw, 4.5rem);
-  background: var(--mari);
-  color: var(--indigo);
+  background:
+    radial-gradient(60% 80% at 85% 40%, var(--accent-soft), transparent 70%), var(--bg-deep);
+  color: var(--ink-2);
   overflow: hidden;
   outline: 3px dashed transparent;
   outline-offset: -14px;
   transition: outline-color 0.2s;
 }
 .home-hero.is-over {
-  outline-color: var(--indigo);
+  outline-color: var(--accent);
 }
 /* A contact-sheet strip of film edges along the bottom of the hero. */
 .home-hero::after {
@@ -34,27 +29,26 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 14px;
-  background: repeating-linear-gradient(90deg, var(--indigo) 0 18px, transparent 18px 30px);
-  opacity: 0.85;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, var(--gold) 0 14px, transparent 14px 26px);
+  opacity: 0.7;
 }
 
 .hero-title {
-  font-family: 'Bebas Neue', 'Inter Variable', Impact, sans-serif;
-  font-weight: 400;
-  font-size: clamp(3.2rem, 6.6vw, 6.6rem);
-  line-height: 0.88;
-  letter-spacing: 0.01em;
-  margin: 0 0 1.25rem;
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-weight: 380;
+  font-variation-settings: 'opsz' 144;
+  font-size: clamp(2.7rem, 6vw, 5.6rem);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+  margin: 0 0 1.4rem;
+  color: var(--ink);
 }
 .hero-title span {
   display: block;
 }
 .hero-title span + span {
-  color: var(--paper);
-  -webkit-text-stroke: 2px var(--indigo);
-  paint-order: stroke fill;
+  color: var(--ink-3);
 }
 .hero-lead {
   font-size: clamp(1.02rem, 1.4vw, 1.2rem);
@@ -75,30 +69,34 @@
   border-radius: 999px;
   padding: 0.95rem 1.6rem;
   cursor: pointer;
-  border: 2px solid var(--indigo);
+  border: 1px solid var(--line-strong);
   transition:
-    transform 0.12s,
-    box-shadow 0.12s;
+    transform 0.08s,
+    background 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .hero-cta {
-  background: var(--indigo);
-  color: var(--paper);
-  box-shadow: 4px 4px 0 var(--rose);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 10px 26px -10px var(--accent);
 }
 .hero-cta:hover {
-  transform: translate(-1px, -1px);
-  box-shadow: 6px 6px 0 var(--rose);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
-.hero-cta:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--rose);
+.hero-cta:active,
+.hero-try:active {
+  transform: scale(0.98);
 }
 .hero-try {
   background: transparent;
-  color: var(--indigo);
+  color: var(--ink);
 }
 .hero-try:hover {
-  background: rgb(28 33 82 / 8%);
+  background: var(--surface);
+  border-color: var(--ink-3);
 }
 .hero-cta:focus-visible,
 .hero-try:focus-visible,
@@ -106,13 +104,13 @@
 .device-play:focus-visible,
 .demo-album:focus-visible,
 .post-dots button:focus-visible {
-  outline: 3px solid var(--paper);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 .hero-drop {
   margin: 1rem 0 0;
   font-size: 0.92rem;
-  opacity: 0.8;
+  color: var(--ink-3);
 }
 
 /* The phone. */
@@ -123,7 +121,8 @@
 }
 .device-tabs {
   display: inline-flex;
-  background: rgb(28 33 82 / 12%);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 999px;
   padding: 4px;
 }
@@ -132,24 +131,25 @@
   font-weight: 600;
   border: 0;
   background: transparent;
-  color: var(--indigo);
+  color: var(--ink-3);
   border-radius: 999px;
   padding: 0.45rem 1.1rem;
   cursor: pointer;
 }
 .device-tabs button.on {
-  background: var(--indigo);
-  color: var(--paper);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .device {
   width: min(280px, 62vw, 36vh);
   aspect-ratio: 9 / 18.5;
-  background: var(--indigo);
+  background: #0f1233;
   border-radius: 38px;
-  padding: 11px;
+  padding: 10px;
   box-shadow:
-    0 30px 60px rgb(28 33 82 / 35%),
-    inset 0 0 0 2px rgb(255 255 255 / 10%);
+    0 30px 70px rgb(6 8 30 / 45%),
+    inset 0 0 0 1.5px #8d93ad,
+    inset 0 0 0 3px #2b3068;
   transform: rotate(2.5deg);
 }
 .device-screen {
@@ -165,7 +165,7 @@
   font-size: 0.85rem;
   border: 0;
   background: transparent;
-  color: var(--indigo);
+  color: var(--accent);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -309,7 +309,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--mari), var(--rose));
+  background: linear-gradient(135deg, #c29b3a, #6fa0f0);
 }
 .post-track {
   display: flex;
@@ -382,7 +382,7 @@
 }
 .album-page.left {
   left: 0;
-  background: var(--paper);
+  background: #fffaf0;
   padding: 12%;
   box-shadow: inset -8px 0 12px -8px rgb(0 0 0 / 30%);
 }
@@ -408,7 +408,7 @@
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  background: var(--paper);
+  background: #fffaf0;
   overflow: hidden;
 }
 .album-face.back {
@@ -422,7 +422,7 @@
   font-family: 'Caveat Variable', cursive;
   font-style: normal;
   font-size: 1.1rem;
-  color: var(--indigo);
+  color: #23275c;
 }
 .album-spot {
   width: 66%;
@@ -478,20 +478,14 @@
   gap: clamp(1.25rem, 3vw, 2.5rem);
 }
 .make {
-  border-top: 6px solid var(--mari);
-  padding-top: 1rem;
-}
-.make-post {
-  border-top-color: var(--rose);
-}
-.make-album {
-  border-top-color: var(--teal);
+  border-top: 1px solid var(--line-strong);
+  padding-top: 1.1rem;
 }
 .make h2 {
-  font-family: 'Bebas Neue', Impact, sans-serif;
-  font-weight: 400;
-  font-size: 2.2rem;
-  letter-spacing: 0.01em;
+  font-family: var(--font-display);
+  font-weight: 440;
+  font-size: 1.6rem;
+  letter-spacing: -0.01em;
   margin: 0 0 0.4rem;
 }
 .make p {
@@ -502,10 +496,11 @@
 }
 .home-steps h2,
 .home-private h2 {
-  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-family: var(--font-display);
   font-weight: 400;
-  font-size: 2.6rem;
-  margin: 0 0 1rem;
+  font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+  letter-spacing: -0.015em;
+  margin: 0 0 1.2rem;
 }
 .home-steps ol {
   list-style: none;
@@ -524,10 +519,11 @@
 }
 .home-steps li::before {
   content: counter(step);
-  font-family: 'Bebas Neue', Impact, sans-serif;
-  font-size: 3.5rem;
+  font-family: var(--font-display);
+  font-weight: 340;
+  font-size: 3rem;
   line-height: 1;
-  color: var(--mari-deep);
+  color: var(--gold-text);
 }
 .home-steps span {
   color: var(--ink-2);
@@ -623,7 +619,7 @@
   font-family: 'Caveat Variable', cursive;
   font-size: 1.7rem;
   font-weight: 600;
-  color: var(--indigo);
+  color: #23275c;
 }
 .image-hint {
   position: absolute;
@@ -633,11 +629,8 @@
   font-size: 0.75rem;
   color: #6b6478;
 }
-.make-image {
-  border-top-color: var(--indigo);
-}
 .demo-image:focus-visible {
-  outline: 3px solid var(--paper);
+  outline: 2px solid var(--focus);
   outline-offset: -4px;
 }
 
@@ -646,9 +639,10 @@
   max-width: none;
   margin-top: clamp(2.5rem, 6vw, 4.5rem);
   padding: clamp(2.5rem, 6vw, 4rem) max(clamp(1.25rem, 4vw, 2rem), calc((100% - 1120px) / 2 + 2rem));
-  background: var(--indigo);
-  color: var(--paper);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
 }
 .home .home-private h2 {
-  color: var(--mari);
+  color: var(--gold-text);
 }

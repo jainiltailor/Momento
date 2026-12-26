@@ -1,0 +1,455 @@
+/*
+ * Every screen (M27): small phones (320 px) to large ones, tablets in both
+ * directions, computers, and TV-sized screens. Loaded last.
+ *
+ * Phones      ≤ 640 px wide, or short and touch (phones turned sideways)
+ * Tablets     641–1024 px
+ * Computers   1025–1599 px
+ * Big screens and TVs ≥ 1700 px: the whole app is drawn larger (zoom)
+ */
+
+/* ---------- Every screen ---------- */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.app {
+  min-height: 100dvh;
+}
+
+.app .app-header {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+.app img,
+.app video,
+.app canvas {
+  max-width: 100%;
+}
+
+/* Nothing inside the page may push it wider than the screen. */
+.app .app-main > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Tabs never widen the page: they scroll on their own. */
+.app .module-tabs {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app .module-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.app .module-tab {
+  flex: none;
+  scroll-snap-align: start;
+  white-space: nowrap;
+}
+
+/* Long words (file names, places) wrap instead of pushing the page wider. */
+.app .screen {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.app .card-actions,
+.app .download-actions,
+.app .pe-row,
+.app .pe-page-actions {
+  flex-wrap: wrap;
+}
+
+.app .variant-view {
+  margin: 0 0.8rem 0.4rem;
+}
+
+.carousel-count {
+  margin: 0.4rem 0 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Photos waiting to be swapped with the one picked. */
+.pe-cell.is-swap-target {
+  outline: 2px dashed var(--rose, #e8577b);
+  outline-offset: -4px;
+}
+
+.pe-crop canvas,
+.pe-text,
+.pe-box {
+  touch-action: none;
+}
+
+/* Touch screens: fingers need bigger targets than a mouse. */
+@media (pointer: coarse) {
+  .app .btn,
+  .app .module-tab,
+  .app .kind-chip,
+  .app .segmented > button,
+  .app select,
+  .app input[type='text'],
+  .app input[type='search'] {
+    min-height: 44px;
+  }
+
+  .app .btn-sm {
+    min-height: 40px;
+    padding-inline: 0.9rem;
+  }
+
+  .app input[type='range'] {
+    min-height: 32px;
+  }
+
+  /* No hover on touch: show what hover would reveal. */
+  .app .media-tile .tile-remove {
+    opacity: 1;
+  }
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .app .screen {
+    padding-left: max(0.9rem, env(safe-area-inset-left));
+    padding-right: max(0.9rem, env(safe-area-inset-right));
+  }
+
+  .app .screen-title {
+    font-size: clamp(1.9rem, 9vw, 2.4rem);
+    margin-bottom: 0.8rem;
+  }
+
+  .app .module-tabs {
+    justify-content: flex-start;
+    padding-inline: 0.9rem;
+  }
+
+  /* Results: one option at a time, swiped, with the next one peeking in. */
+  .app .variant-grid.variant-carousel > li,
+  .app .carousel-track > li {
+    flex: 0 0 84%;
+    scroll-snap-align: center;
+  }
+
+  .app .variant-grid.variant-carousel,
+  .app .carousel-track {
+    margin-inline: -0.9rem;
+    padding-inline: 8%;
+    scroll-padding-inline: 8%;
+    gap: 0.75rem;
+  }
+
+  .app .carousel-arrows {
+    display: none;
+  }
+
+  .app .results-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  /* The next step is always in thumb reach. */
+  .app .wizard-actions,
+  .app .action-bar,
+  .app .picker-continue {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin-inline: -0.9rem;
+    padding: 0.7rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 -1px 0 var(--line);
+  }
+
+  .app .wizard {
+    padding: 1rem 0.9rem 0;
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+    margin-inline: -0.9rem;
+  }
+
+  .app .choice {
+    min-height: 84px;
+  }
+
+  .app .choice-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+
+  .app .choice-grid.is-compact {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  /* Leave room for the sheet's bar at the bottom. */
+  .app .variant-detail,
+  .app .book-detail {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+
+  .app .detail-strip {
+    gap: 0.5rem;
+  }
+
+  .app .edit-groups.is-tabbed .edit-group {
+    border: 0;
+    padding: 0;
+  }
+
+  .app .edit-groups.is-tabbed .edit-group legend {
+    display: none;
+  }
+
+  .app .edit-group-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    background: var(--surface);
+  }
+
+  .app .edit-group-tabs > button {
+    flex: 1;
+  }
+
+  .app .edit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .app .image-download-options {
+    grid-template-columns: 1fr;
+  }
+
+  .app .download-actions .btn {
+    flex: 1 1 100%;
+  }
+
+  .app .app-footer {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .toasts {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* The smallest phones (iPhone SE, older Androids). */
+@media (max-width: 360px) {
+  .app .brand-name {
+    font-size: 1.35rem;
+  }
+
+  .app .choice-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .app .choice-grid.is-compact {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .app .kind-note {
+    display: none;
+  }
+}
+
+/* Phones turned sideways: little height, so keep chrome thin. */
+@media (max-height: 480px) and (pointer: coarse) and (orientation: landscape) {
+  .app .app-header {
+    position: static;
+  }
+
+  .app .variant-grid.variant-carousel > li,
+  .app .carousel-track > li {
+    flex-basis: 40%;
+  }
+
+  .sheet.is-open .sheet-body {
+    max-height: 70dvh;
+  }
+
+  .sheet-preview img {
+    max-height: 30dvh;
+  }
+}
+
+/* ---------- Tablets ---------- */
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .app .screen {
+    padding-inline: 1.5rem;
+  }
+
+  .app .variant-grid.variant-carousel > li,
+  .app .carousel-track > li {
+    flex-basis: min(320px, 42vw);
+  }
+
+  .app .choice-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  /* Portrait tablets: preview above the panels, panels side by side. */
+  .app .detail-side {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .app .detail-side > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1024px) and (orientation: landscape) {
+  .app .detail-side {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Computers ---------- */
+
+@media (min-width: 1025px) {
+  .app .variant-grid.variant-carousel {
+    scroll-padding-inline: 0.25rem;
+  }
+}
+
+/* ---------- Big screens and TVs ---------- */
+
+/* A computer on a TV is read from across the room: everything scales up together. */
+/*
+ * Big screens and TVs: the whole app is drawn larger, as if the screen were
+ * a 1920 px one seen from further away. zoom scales every size together
+ * (text, gaps, tap targets), so nothing ends up tiny on a 4K TV.
+ */
+@media (min-width: 1700px) {
+  .app {
+    zoom: 1.12;
+  }
+}
+
+@media (min-width: 2200px) {
+  .app {
+    zoom: 1.4;
+  }
+
+  .app :focus-visible {
+    outline-width: 4px;
+    outline-offset: 4px;
+  }
+}
+
+@media (min-width: 3200px) {
+  .app {
+    zoom: 2;
+  }
+}
+
+/* Remotes and keyboards: the focused card is easy to see from a sofa. */
+@media (min-width: 1600px) {
+  .app .variant-card:focus-within {
+    box-shadow: 0 0 0 4px var(--accent);
+  }
+}
+
+/* ---------- Printing ---------- */
+
+@media print {
+  .app .app-header,
+  .app .module-tabs,
+  .app .app-footer,
+  .sheet,
+  .toasts {
+    display: none !important;
+  }
+}
+
+/* Landing preview switch: words never break, and the switch fits the screen. */
+.device-tabs button {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .device-tabs {
+    max-width: 100%;
+  }
+
+  .device-tabs button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 0.7rem;
+  }
+}
+
+/* The story timeline scrolls inside its own box, never the page. */
+.app .timeline {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* Phones: arrows give way to swiping and the count below the cards. */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .app .carousel-arrows {
+    display: none;
+  }
+}
+
+/* The chosen story preview shrinks to the screen. */
+.app .variant-detail > * {
+  min-width: 0;
+}
+
+.app .story-preview.is-large {
+  max-width: 100%;
+}
+
+.app .story-preview.is-large canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+.app .story-preview-bar {
+  flex-wrap: wrap;
+}
+
+.app .detail-side,
+.app .detail-side > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .app .variant-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Card headers with a button: the button never squeezes into a column. */
+.app .reference-head .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .app .reference-head {
+    flex-wrap: wrap;
+  }
+}

@@ -19,9 +19,9 @@
 }
 
 .kind-chip.is-on {
-  background: var(--indigo, #1c2152);
-  border-color: var(--indigo, #1c2152);
-  color: var(--paper, #fff9ee);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .kind-count {
@@ -47,19 +47,15 @@
 }
 
 .kind-badge.is-trending {
-  background: #f4a51c;
-  color: #1c2152;
+  background: var(--gold);
+  color: var(--gold-ink);
 }
 
 .kind-badge.is-reference {
-  background: #1f7a72;
-  color: #fff;
+  background: var(--good);
+  color: var(--accent-ink);
 }
 
-@media (prefers-color-scheme: dark) {
-  .kind-chip.is-on {
-    background: var(--mari, #f4a51c);
-    border-color: var(--mari, #f4a51c);
-    color: #11132e;
-  }
+.kind-chip.is-on .kind-count {
+  opacity: 1;
 }

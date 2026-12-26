@@ -1,0 +1,22 @@
+feat(m27): new indigo look with a light theme, and a layout for every screen
+
+- New look: deep indigo, silver text, electric-blue buttons and links,
+  gold only for highlights (Trending badges, the landing line, step
+  numbers); Fraunces headings instead of Bebas Neue
+- Dark is the main theme; a sun/moon button in the header switches to
+  light (white and light silver). Kept in memory only, so a refresh goes
+  back to dark. All colours come from one set of role tokens
+- New logo: a silver M drawn as a strip of film with gold perforations,
+  used for the header, favicon, Android and iPhone home-screen icons
+- Phones: bottom sheet for edits (Text, Look, Pace, Ending tabs), full
+  screen preview with swipe, "2 of 9 · swipe for more" count, sticky
+  action buttons, tap targets of at least 44 px, safe areas
+- Touch editing by hand: tap to swap photos, pinch and twist text and
+  stickers, long-press, pinch to zoom a crop
+- Story video: the same phone sheet and count; the timeline and the
+  chosen preview no longer widen the page
+- Tablets, desktops and TVs: no sideways scrolling at 320 to 3840 px;
+  big screens and TVs draw the whole app larger (zoom 1.12 / 1.4 / 2)
+- Fixes: the tabs no longer made phone pages 650 px wide; the landing
+  switch no longer breaks words; "all three" now says "all four"
+- Accessibility: axe-core clean on every screen in both themes
