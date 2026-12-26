@@ -13,6 +13,7 @@ import type { PhotoInsight } from '../captions/themes.ts';
 import type { PhotoInfo } from '../post/layouts.ts';
 import { usablePhotos } from '../post/store.ts';
 import { useProject } from '../project/store.ts';
+import { pickTrends } from '../trends/pack.ts';
 import { personName, usePeople } from '../people/store.ts';
 import { withDefaults, type Answers } from '../wizard/types.ts';
 import { useCutouts } from '../cutout/store.ts';
@@ -200,8 +201,24 @@ export async function generateAlbums() {
         r.pages.flatMap((p) => p.cells.filter((c) => c.breakout).map((c) => c.itemId)),
       ),
     );
+  // Trending looks: the best album again in a trend's colours (albums take a trend's look only).
+  const trending = smart
+    ? pickTrends(useProject.getState().context, hints.occasion, photos.length, 'album')
+        .filter((p) => p.trend.mood && recipes[0])
+        .map((p) => ({
+          id: `album-trend-${p.trend.id}`,
+          name: `${recipes[0]!.name} · ${p.trend.name}`,
+          description: p.why,
+          pages: recipes[0]!.pages.map((pg) => ({
+            ...pg,
+            look: { ...pg.look, mood: p.trend.mood! },
+          })),
+          kind: 'trending' as const,
+        }))
+    : [];
+  const all = [...recipes.slice(0, 3), ...trending, ...recipes.slice(3)];
   useAlbum.getState().setPhase('results');
-  await useAlbumOutput.getState().setVariants(recipes);
+  await useAlbumOutput.getState().setVariants(all);
 }
 
 /** How each smart option was made, so Shuffle can make it again with other layouts. Memory only. */

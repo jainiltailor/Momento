@@ -9,6 +9,7 @@ import { sortByDate, useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
 import { createOutputStore, type Variant } from '../output/outputStore.ts';
 import { useProject } from '../project/store.ts';
+import { pickTrends } from '../trends/pack.ts';
 import type { Answers } from '../wizard/types.ts';
 import { withDefaults } from '../wizard/types.ts';
 import { buildPostRecipes, type PhotoInfo } from './layouts.ts';
@@ -130,7 +131,7 @@ export async function generatePosts() {
       : null;
   const hints = useProject.getState().hints;
 
-  const recipesFor = (format: PostFormat) => {
+  const recipesFor = (format: PostFormat, mood?: Mood) => {
     const chosen = manual ? [...manual] : usablePhotos().slice(0, FORMAT_LIMITS[format].auto);
     const dates = dateRangeLabel(sortByDate(chosen).map((i) => i.takenAt));
     const title = hints.title || (a.text === 'title' ? dates : '');
@@ -140,7 +141,7 @@ export async function generatePosts() {
     return buildPostRecipes(chosen.map(info), {
       format,
       ratio: (a.ratio as PostRatio) ?? '3:4',
-      mood: a.mood as Mood,
+      mood: mood ?? (a.mood as Mood),
       text: a.text as 'none' | 'title' | 'titleDate',
       strength: a.strength as 'natural' | 'light' | 'strong',
       title,
@@ -149,6 +150,9 @@ export async function generatePosts() {
   };
 
   // No kind of post chosen: the three that suit these photos best, one of each.
+  const suggestedFormats = new Set<PostFormat>(
+    answers.format ? [] : suggestPosts(currentProfile()).map((pk) => pk.value),
+  );
   const recipes = answers.format
     ? recipesFor(a.format as PostFormat)
     : suggestPosts(currentProfile()).flatMap((pk) => {
@@ -157,6 +161,28 @@ export async function generatePosts() {
           ? [{ ...first, name: `${FORMAT_NAME[pk.value]} · ${first.name}`, description: pk.why }]
           : [];
       });
+  // Trending: the trends that fit what was written, as posts made with these photos.
+  const count = manual ? manual.length : usablePhotos().length;
+  const trending = answers.format
+    ? []
+    : pickTrends(useProject.getState().context, hints.occasion, count, 'post').flatMap((p) => {
+        const mood = p.trend.mood && p.trend.mood !== 'mono' ? p.trend.mood : undefined;
+        // The same kind of post as a suggestion above, with no look of its own, would be a copy.
+        if (!mood && suggestedFormats.has(p.trend.post!)) return [];
+        const first = recipesFor(p.trend.post!, mood)[0];
+        return first
+          ? [
+              {
+                ...first,
+                id: `post-trend-${p.trend.id}`,
+                name: p.trend.name,
+                description: p.why,
+                kind: 'trending' as const,
+              },
+            ]
+          : [];
+      });
+  const all = [...recipes.slice(0, 3), ...trending, ...recipes.slice(3)];
   usePost.getState().setPhase('results');
-  await usePostOutput.getState().setVariants(recipes);
+  await usePostOutput.getState().setVariants(all);
 }

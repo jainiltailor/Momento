@@ -4,7 +4,9 @@ import { currentProfile } from '../suggest/current.ts';
 import { rankStories, type StoryChoice } from '../suggest/story.ts';
 import { designById } from './design/library.ts';
 import { useCutouts } from '../cutout/store.ts';
+import type { OptionKind } from '../kinds/kinds.ts';
 import { useReference } from '../reference/store.ts';
+import { pickTrends } from '../trends/pack.ts';
 import { onStartOver } from '../../app/session.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import { inputTier, lowerTier, STORY_SIZE, TIER_LABEL, type Tier } from '../analysis/capability.ts';
@@ -39,6 +41,8 @@ export interface StoryVariantState {
   id: string;
   name: string;
   description: string;
+  /** Suggested (default), Trending or from the user's reference reel. */
+  kind?: OptionKind;
   options: StoryOptions;
   plan: StoryPlan;
   /** Earlier options, for Undo. Memory only. */
@@ -433,6 +437,26 @@ export function generateStories() {
           future: [],
         };
       });
+  // Trending: designs for the trends that fit what was written, after the first three.
+  if (smart) {
+    const p = currentProfile();
+    const have = new Set(variants.slice(0, 3).map((v) => v.options.design));
+    const trending = pickTrends(useProject.getState().context, p.occasion, p.photos, 'story')
+      .filter((t) => designById(t.trend.story) && !have.has(t.trend.story))
+      .map((t) => ({
+        ...fromChoice(
+          { template: 'auto', variant: 'montage', design: t.trend.story! },
+          t.why,
+          `trend-${t.trend.id}`,
+        ),
+        name: t.trend.name,
+        kind: 'trending' as const,
+      }));
+    // A trend's design shouldn't also appear further down as a suggestion.
+    const trendDesigns = new Set(trending.map((t) => t.options.design));
+    const rest = variants.slice(3).filter((v) => !trendDesigns.has(v.options.design));
+    variants.splice(3, variants.length, ...trending, ...rest);
+  }
   const ref = referenceVariant();
   if (ref && smart) variants.splice(Math.min(3, variants.length), 0, ref);
   useStory.setState({ variants, selected: null, phase: 'results', feedback: null });
@@ -449,6 +473,8 @@ function referenceVariant(): StoryVariantState | null {
     r.summary.join('; ') + '.',
     'ref',
   );
+  v.kind = 'reference';
+  v.name = `From your reference: ${v.name}`;
   if (!r.loops) return v;
   const options = { ...v.options, loop: true };
   return { ...v, options, original: options, plan: makePlan(options) };

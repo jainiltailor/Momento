@@ -10,6 +10,7 @@ import { useCutouts } from '../cutout/store.ts';
 import { createOutputStore, type Variant } from '../output/outputStore.ts';
 import { usablePhotos } from '../post/store.ts';
 import { useProject } from '../project/store.ts';
+import { pickTrends } from '../trends/pack.ts';
 import type { Answers } from '../wizard/types.ts';
 import { withDefaults } from '../wizard/types.ts';
 import { forgetColors, photoColors } from './colors.ts';
@@ -84,7 +85,7 @@ export function currentImageAnswers(): Answers {
 
 const STRENGTH = 0.6;
 
-function lookFor(mood: Mood): Look {
+function lookFor(mood: Mood | Look['mood']): Look {
   return { mood, strength: STRENGTH, brightness: 0, warmth: 0 };
 }
 
@@ -233,8 +234,44 @@ export async function generateImages() {
     if (!pages.length) return;
     const id = `image-${pick.template.id}`;
     builds.set(id, b);
-    variants.push({ id, name: pick.template.name, description: pick.why, pages });
+    variants.push({
+      id,
+      name: pick.template.name,
+      description: pick.why,
+      pages,
+      kind: 'suggested',
+    });
   });
+  // Trending: the trends that fit what was written, made with these photos, after the first three.
+  const trending: Variant[] = [];
+  for (const [k, pick] of pickTrends(
+    useProject.getState().context,
+    hints.occasion,
+    photos.length,
+    'image',
+  ).entries()) {
+    const t = templateById(pick.trend.image!);
+    if (!t || t.min > photos.length || (t.cutout && !canCut)) continue;
+    // The same template as a suggestion above, with no look of its own, would be a copy.
+    if (!pick.trend.mood && variants.slice(0, 3).some((v) => builds.get(v.id)?.template === t.id))
+      continue;
+    const use = (t.cutout ? withSubject : photos).slice(0, Math.min(t.max, photos.length));
+    if (use.length < t.min) continue;
+    const b: Build = {
+      template: t.id,
+      ids: use.map((p) => p.id),
+      aspects: use.map(aspectOf),
+      seed: 51 + k,
+      ctx: pick.trend.mood ? { ...ctx, look: lookFor(pick.trend.mood) } : ctx,
+      words: a.text !== 'none',
+    };
+    const pages = buildPages(b);
+    if (!pages.length) continue;
+    const id = `image-trend-${pick.trend.id}`;
+    builds.set(id, b);
+    trending.push({ id, name: pick.trend.name, description: pick.why, pages, kind: 'trending' });
+  }
+  variants.splice(Math.min(3, variants.length), 0, ...trending);
   // Cut-outs: the subject masks are made when a page needs them.
   const cut = [...new Set(variants.flatMap((v) => cutoutIds(v.pages)))];
   if (cut.length) useCutouts.getState().want(cut);

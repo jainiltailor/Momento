@@ -1,5 +1,7 @@
 import type { StoreApi, UseBoundStore } from 'zustand';
 import { EditPanel } from '../edit/EditPanel.tsx';
+import { KindBadge, KindFilter } from '../kinds/KindFilter.tsx';
+import { useKinds, visibleByKind } from '../kinds/kinds.ts';
 import { BookCover, BookPages } from './BookView.tsx';
 import { PageEditor } from './PageEditor.tsx';
 import type { OutputState, Variant } from './outputStore.ts';
@@ -28,10 +30,12 @@ export function VariantResults({
   onShuffle,
   canShuffle,
 }: VariantResultsProps) {
-  const { variants, previews, selected, rendering, history, feedback } = store();
-  const chosen = variants.find((v) => v.id === selected) ?? null;
+  const { variants: all, previews, selected, rendering, history, feedback } = store();
+  const kindsOn = useKinds((k) => k.on);
+  const variants = visibleByKind(all, kindsOn);
+  const chosen = all.find((v) => v.id === selected) ?? null;
 
-  if (variants.length === 0) {
+  if (all.length === 0) {
     return (
       <p className="muted">No photos to work with yet. Add some photos to the library first.</p>
     );
@@ -39,6 +43,7 @@ export function VariantResults({
 
   return (
     <div className="results">
+      <KindFilter items={all} />
       {variants.length > 3 && (
         <p className="muted carousel-note">
           {variants.length} options, best first. Scroll sideways to see them all.
@@ -48,6 +53,9 @@ export function VariantResults({
         className={`variant-grid${variants.length > 3 ? ' variant-carousel' : ''}`}
         aria-label="Options"
       >
+        {variants.length === 0 && (
+          <li className="muted">No options of this kind. Choose another above, or All.</li>
+        )}
         {variants.map((v) => {
           const urls = previews[v.id] ?? [];
           const isSel = v.id === selected;
@@ -76,6 +84,7 @@ export function VariantResults({
                   </div>
                 )}
                 <span className="variant-name">{v.name}</span>
+                <KindBadge kind={v.kind} />
                 <span className="variant-desc muted">{v.description}</span>
                 <span className="btn btn-sm variant-choose">
                   {isSel ? 'Selected' : 'Choose this'}

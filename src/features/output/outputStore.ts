@@ -5,6 +5,7 @@ import { renderPage } from '../../lib/render/compose.ts';
 import type { Page } from '../../lib/render/recipe.ts';
 import { SourceCache } from '../../lib/render/sources.ts';
 import { useCutouts } from '../cutout/store.ts';
+import type { OptionKind } from '../kinds/kinds.ts';
 import { applyOps } from '../edit/applyEdit.ts';
 import { parseEdit, type TargetedOp } from '../edit/parseEdit.ts';
 import { makeLookup } from './lookup.ts';
@@ -15,6 +16,8 @@ export interface Variant {
   name: string;
   description: string;
   pages: Page[];
+  /** Suggested (default), Trending or from the user's reference. */
+  kind?: OptionKind;
 }
 
 export interface EditFeedback {

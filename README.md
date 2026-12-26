@@ -6,6 +6,11 @@ three. Nothing is uploaded to a server and nothing is stored.
 
 ## What it makes
 
+Every tab shows three kinds of option, each with a badge: **Suggested**
+(made for your photos), **Trending** (popular Instagram formats that fit
+what you wrote, from a dated, built-in trend pack) and **Your reference**
+(copied from a reel you upload). A filter shows All or any mix.
+
 Four tabs share one upload: Story video, Story image, E-album and Post.
 
 **Story image**

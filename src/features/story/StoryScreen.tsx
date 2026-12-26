@@ -34,6 +34,8 @@ import {
 } from './store.ts';
 import { ReferenceBox } from '../reference/ReferenceBox.tsx';
 import './story.css';
+import { KindBadge, KindFilter } from '../kinds/KindFilter.tsx';
+import { useKinds, visibleByKind } from '../kinds/kinds.ts';
 
 export function StoryScreen({ onBack }: { onBack: () => void }) {
   const { phase, setPhase, answer, variants, selected, select } = useStory();
@@ -203,12 +205,16 @@ function OptionCarousel({
   musicStart: number;
 }) {
   const track = useRef<HTMLUListElement>(null);
+  const kindsOn = useKinds((k) => k.on);
+  const all = variants;
+  variants = visibleByKind(all, kindsOn);
   const scroll = (dir: number) => {
     const el = track.current;
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: 'smooth' });
   };
   return (
     <div className="story-carousel">
+      <KindFilter items={all} />
       <div className="carousel-head">
         <p className="muted">
           {variants.length} options, best first. Swipe or use the arrows to see more.
@@ -252,6 +258,7 @@ function OptionCarousel({
             )}
             <div className="story-card-text">
               <span className="variant-name">{v.name}</span>
+              <KindBadge kind={v.kind} />
               <span className="variant-desc muted">
                 {v.description} {v.plan.shots.length} shots.
               </span>
@@ -268,6 +275,7 @@ function OptionCarousel({
                   type="button"
                   className="btn btn-sm btn-ghost"
                   onClick={() => shuffleStory(v.id)}
+                  aria-label={`Shuffle ${v.name}`}
                 >
                   Shuffle
                 </button>
@@ -275,6 +283,7 @@ function OptionCarousel({
                   type="button"
                   className="btn btn-sm btn-ghost"
                   onClick={() => moreLikeStory(v.id)}
+                  aria-label={`More like ${v.name}`}
                 >
                   More like this
                 </button>

@@ -1,0 +1,17 @@
+feat(m26): Suggested, Trending and reference options in every tab
+
+- Each option carries a kind and a badge: Suggested, Trending or Your
+  reference; a filter above the results shows All or any mix (switching
+  the last kind off shows everything again)
+- A built-in, dated trend pack (December 2026): 12 Instagram formats
+  (photo dump, year in review, film camera, soft life, seamless carousel,
+  main character, travel diary, this or that, countdown, glow-up,
+  scrapbook, night out), each with hashtags and the designs, templates
+  and post formats that make it
+- Trends are picked from the description, the occasion and the number of
+  photos; up to 3 Trending options per tab, placed after the first three
+  suggestions, each saying why and naming its hashtags
+- Story video: trend designs; Story image: trend templates in the trend's
+  look; Post: trend formats; E-album: the best album in a trend's look
+- A Trending option that would copy a suggestion above is left out
+- The reference reel's option is now marked Your reference
