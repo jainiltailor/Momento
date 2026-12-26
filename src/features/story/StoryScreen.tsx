@@ -641,154 +641,179 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
           </div>
         )}
       </div>
-      <div className="edit-grid">
-        <TitleFields
-          key={`${variant.id}|${o.title}|${o.subtitle}`}
-          title={o.text === 'none' ? '' : o.title}
-          subtitle={o.text === 'none' ? '' : o.subtitle}
-          onCommit={(title, subtitle) => {
-            const ops = [];
-            if (title !== o.title) ops.push({ type: 'title' as const, value: title });
-            if (subtitle !== o.subtitle) ops.push({ type: 'subtitle' as const, value: subtitle });
-            if (ops.length) edit(variant.id, ops);
-          }}
-        />
-        <label className="edit-field">
-          <span>Font</span>
-          <select
-            value={o.font}
-            onChange={(e) => run({ type: 'font', font: e.target.value as FontId })}
-          >
-            {(Object.keys(FONT_LABEL) as FontId[]).map((f) => (
-              <option key={f} value={f}>
-                {FONT_LABEL[f]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="edit-field">
-          <span>Title style</span>
-          <select
-            value={variant.plan.title?.style ?? 'pop'}
-            onChange={(e) => setOptions(variant.id, { titleStyle: e.target.value as TitleStyle })}
-          >
-            {TITLE_STYLES.map(([v, label]) => (
-              <option key={v} value={v}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="edit-field">
-          <span>Look</span>
-          <select
-            value={o.mood}
-            onChange={(e) => run({ type: 'mood', mood: e.target.value as LookMood })}
-          >
-            {MOODS.map(([m, label]) => (
-              <option key={m} value={m}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="edit-field">
-          <span>Pace</span>
-          <div className="segmented">
-            <button type="button" onClick={() => run({ type: 'pace', factor: 0.75 })}>
-              Slower
-            </button>
-            <button type="button" onClick={() => run({ type: 'pace', factor: 1.35 })}>
-              Faster
-            </button>
+      <div className="edit-groups">
+        <fieldset className="edit-group">
+          <legend>Text</legend>
+          <div className="edit-grid">
+            <TitleFields
+              key={`${variant.id}|${o.title}|${o.subtitle}`}
+              title={o.text === 'none' ? '' : o.title}
+              subtitle={o.text === 'none' ? '' : o.subtitle}
+              onCommit={(title, subtitle) => {
+                const ops = [];
+                if (title !== o.title) ops.push({ type: 'title' as const, value: title });
+                if (subtitle !== o.subtitle)
+                  ops.push({ type: 'subtitle' as const, value: subtitle });
+                if (ops.length) edit(variant.id, ops);
+              }}
+            />
+            <label className="edit-field">
+              <span>Font</span>
+              <select
+                value={o.font}
+                onChange={(e) => run({ type: 'font', font: e.target.value as FontId })}
+              >
+                {(Object.keys(FONT_LABEL) as FontId[]).map((f) => (
+                  <option key={f} value={f}>
+                    {FONT_LABEL[f]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="edit-field">
+              <span>Title style</span>
+              <select
+                value={variant.plan.title?.style ?? 'pop'}
+                onChange={(e) =>
+                  setOptions(variant.id, { titleStyle: e.target.value as TitleStyle })
+                }
+              >
+                {TITLE_STYLES.map(([v, label]) => (
+                  <option key={v} value={v}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="edit-field">
+              <span>Text</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={o.text === 'none' ? 'is-on' : ''}
+                  onClick={() => run({ type: 'removeText' })}
+                >
+                  Off
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-        <label className="edit-field">
-          <span>Sound effects</span>
-          <select
-            value={String(o.sfx ?? 0)}
-            onChange={(e) => setOptions(variant.id, { sfx: Number(e.target.value) || undefined })}
-          >
-            <option value="0">Off</option>
-            <option value="0.35">Soft</option>
-            <option value="0.7">Normal</option>
-            <option value="1">Loud</option>
-          </select>
-        </label>
-        <div className="edit-field">
-          <span>Length</span>
-          <div className="segmented">
-            <button
-              type="button"
-              className={o.length <= 12 ? 'is-on' : ''}
-              title="7 to 15 seconds keeps the most viewers watching to the end"
-              onClick={() =>
-                setOptions(variant.id, { length: Math.min(10, variant.original.length) })
-              }
-            >
-              Short (10 s)
-            </button>
-            <button
-              type="button"
-              className={o.length === variant.original.length ? 'is-on' : ''}
-              onClick={() => setOptions(variant.id, { length: variant.original.length })}
-            >
-              Full ({Math.round(variant.original.length)} s)
-            </button>
+        </fieldset>
+        <fieldset className="edit-group">
+          <legend>Look</legend>
+          <div className="edit-grid">
+            <label className="edit-field">
+              <span>Look</span>
+              <select
+                value={o.mood}
+                onChange={(e) => run({ type: 'mood', mood: e.target.value as LookMood })}
+              >
+                {MOODS.map(([m, label]) => (
+                  <option key={m} value={m}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="edit-field">
+              <span>Sound effects</span>
+              <select
+                value={String(o.sfx ?? 0)}
+                onChange={(e) =>
+                  setOptions(variant.id, { sfx: Number(e.target.value) || undefined })
+                }
+              >
+                <option value="0">Off</option>
+                <option value="0.35">Soft</option>
+                <option value="0.7">Normal</option>
+                <option value="1">Loud</option>
+              </select>
+            </label>
           </div>
-        </div>
-        <div className="edit-field">
-          <span>Ending</span>
-          <div className="segmented">
-            <button
-              type="button"
-              className={o.loop ? 'is-on' : ''}
-              aria-pressed={!!o.loop}
-              title="The last moment matches the first, so it plays round without a jump"
-              onClick={() => setOptions(variant.id, { loop: !o.loop })}
-            >
-              Loop to start
-            </button>
-            <button
-              type="button"
-              className={o.endCard ? 'is-on' : ''}
-              aria-pressed={!!o.endCard}
-              onClick={() =>
-                setOptions(variant.id, {
-                  endCard: o.endCard ? undefined : o.title.trim() || 'thanks for watching',
-                })
-              }
-            >
-              Closing card
-            </button>
+        </fieldset>
+        <fieldset className="edit-group">
+          <legend>Pace</legend>
+          <div className="edit-grid">
+            <div className="edit-field">
+              <span>Pace</span>
+              <div className="segmented">
+                <button type="button" onClick={() => run({ type: 'pace', factor: 0.75 })}>
+                  Slower
+                </button>
+                <button type="button" onClick={() => run({ type: 'pace', factor: 1.35 })}>
+                  Faster
+                </button>
+              </div>
+            </div>
+            <div className="edit-field">
+              <span>Length</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={o.length <= 12 ? 'is-on' : ''}
+                  title="7 to 15 seconds keeps the most viewers watching to the end"
+                  onClick={() =>
+                    setOptions(variant.id, { length: Math.min(10, variant.original.length) })
+                  }
+                >
+                  Short (10 s)
+                </button>
+                <button
+                  type="button"
+                  className={o.length === variant.original.length ? 'is-on' : ''}
+                  onClick={() => setOptions(variant.id, { length: variant.original.length })}
+                >
+                  Full ({Math.round(variant.original.length)} s)
+                </button>
+              </div>
+            </div>
+            <div className="edit-field">
+              <span>Opening</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={o.hook !== false ? 'is-on' : ''}
+                  aria-pressed={o.hook !== false}
+                  title="Open on your strongest photo or clip, to stop the scroll"
+                  onClick={() => setOptions(variant.id, { hook: o.hook === false })}
+                >
+                  Best moment first
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="edit-field">
-          <span>Opening</span>
-          <div className="segmented">
-            <button
-              type="button"
-              className={o.hook !== false ? 'is-on' : ''}
-              aria-pressed={o.hook !== false}
-              title="Open on your strongest photo or clip, to stop the scroll"
-              onClick={() => setOptions(variant.id, { hook: o.hook === false })}
-            >
-              Best moment first
-            </button>
+        </fieldset>
+        <fieldset className="edit-group">
+          <legend>Ending</legend>
+          <div className="edit-grid">
+            <div className="edit-field">
+              <span>Ending</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={o.loop ? 'is-on' : ''}
+                  aria-pressed={!!o.loop}
+                  title="The last moment matches the first, so it plays round without a jump"
+                  onClick={() => setOptions(variant.id, { loop: !o.loop })}
+                >
+                  Loop to start
+                </button>
+                <button
+                  type="button"
+                  className={o.endCard ? 'is-on' : ''}
+                  aria-pressed={!!o.endCard}
+                  onClick={() =>
+                    setOptions(variant.id, {
+                      endCard: o.endCard ? undefined : o.title.trim() || 'thanks for watching',
+                    })
+                  }
+                >
+                  Closing card
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="edit-field">
-          <span>Text</span>
-          <div className="segmented">
-            <button
-              type="button"
-              className={o.text === 'none' ? 'is-on' : ''}
-              onClick={() => run({ type: 'removeText' })}
-            >
-              Off
-            </button>
-          </div>
-        </div>
+        </fieldset>
       </div>
       <LiveToggle variant={variant} />
       <VideoTrims variant={variant} onTrim={(trims) => setOptions(variant.id, { trims })} />

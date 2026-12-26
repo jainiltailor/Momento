@@ -1,4 +1,5 @@
 import { zipSync } from 'fflate';
+import { toast } from './toast.ts';
 
 /** Save a blob as a file through the browser's download. */
 export function downloadBlob(blob: Blob, filename: string) {
@@ -12,6 +13,7 @@ export function downloadBlob(blob: Blob, filename: string) {
   a.remove();
   // Give the browser time to start the download before freeing the memory.
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  toast(`Downloaded ${filename}`);
 }
 
 /** True when the share sheet can take these files (phones: "Save to Photos"). */

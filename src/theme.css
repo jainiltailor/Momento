@@ -1,0 +1,640 @@
+/*
+ * The app-wide look (M38). Loaded last, so it sets the shared tokens and the
+ * shared controls for every screen. Same palette as the landing page:
+ * marigold, indigo, rose and teal on warm paper, tall Bebas headings.
+ */
+@import '@fontsource/bebas-neue';
+
+:root {
+  --mari: #f4a51c;
+  --mari-deep: #e08c06;
+  --indigo: #1c2152;
+  --rose: #e8577b;
+  --teal: #1f7a72;
+  --paper: #fff9ee;
+
+  --bg: var(--paper);
+  --surface: #ffffff;
+  --surface-2: #f7efe0;
+  --ink: var(--indigo);
+  --ink-2: #565a7c;
+  --line: #e6dcc9;
+  --accent: var(--rose);
+  --accent-ink: #ffffff;
+  --accent-2: var(--mari);
+  --good: var(--teal);
+  --focus: var(--mari-deep);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 0 rgb(28 33 82 / 6%), 0 6px 18px rgb(28 33 82 / 6%);
+  --font-head: 'Bebas Neue', 'Oswald', Impact, 'Arial Narrow', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11132e;
+    --surface: #1a1d42;
+    --surface-2: #242856;
+    --ink: #fff4e0;
+    --ink-2: #b8b9d8;
+    --line: #34386b;
+    --accent: #f06d8e;
+    --good: #3fb3a7;
+    --focus: var(--mari);
+    --shadow: 0 1px 0 rgb(0 0 0 / 25%), 0 8px 22px rgb(0 0 0 / 30%);
+  }
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--mari) 55%, transparent);
+}
+
+/* Headings: the same tall type as the landing page, for screen titles only. */
+.app .screen-title,
+.app .wizard-step h2,
+.app .music-step h2 {
+  font-family: var(--font-head);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 0.95;
+}
+
+.app .music-step h2 {
+  font-size: 2rem;
+}
+
+.app .screen-title {
+  font-size: clamp(2.2rem, 5vw, 3.2rem);
+  margin-bottom: 1.1rem;
+}
+
+/* Header: brand on the left, a film-perforation edge underneath. */
+.app .app-header {
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  border-bottom: 0;
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.app .brand-mark {
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 50% 50%, var(--paper) 0 3px, transparent 3.5px),
+    linear-gradient(135deg, var(--mari) 0 50%, var(--rose) 50%);
+  box-shadow: 2px 2px 0 var(--indigo);
+}
+
+.app .brand-name {
+  font-family: var(--font-head);
+  font-weight: 400;
+  font-size: 1.65rem;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+/* Buttons: one set everywhere. Primary is indigo with a rose offset shadow. */
+.app .btn {
+  border: 1.5px solid var(--line);
+  font-weight: 650;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.12s ease,
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.app .btn:hover:not(:disabled) {
+  border-color: var(--ink-2);
+}
+
+.app .btn-primary {
+  background: var(--indigo);
+  border-color: var(--indigo);
+  color: var(--paper);
+  box-shadow: 3px 3px 0 var(--rose);
+}
+
+.app .btn-primary:hover:not(:disabled) {
+  border-color: var(--indigo);
+  box-shadow: 4px 4px 0 var(--rose);
+  transform: translate(-1px, -1px);
+}
+
+.app .btn-primary:active:not(:disabled) {
+  box-shadow: 1px 1px 0 var(--rose);
+  transform: translate(2px, 2px);
+}
+
+.app .btn-ghost,
+.app .btn-ghost:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+.app .btn-ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+@media (prefers-color-scheme: dark) {
+  .app .btn-primary,
+  .app .btn-primary:hover:not(:disabled) {
+    background: var(--mari);
+    border-color: var(--mari);
+    color: #11132e;
+  }
+}
+
+/* Form controls share one shape. */
+.app input[type='text'],
+.app input[type='search'],
+.app input[type='number'],
+.app textarea,
+.app select {
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.app input[type='text']:focus,
+.app textarea:focus,
+.app select:focus {
+  border-color: var(--indigo);
+}
+
+.app input[type='range'] {
+  accent-color: var(--rose);
+}
+
+.app input[type='checkbox'],
+.app input[type='radio'] {
+  accent-color: var(--indigo);
+}
+
+@media (prefers-color-scheme: dark) {
+  .app input[type='checkbox'],
+  .app input[type='radio'] {
+    accent-color: var(--mari);
+  }
+
+  .app input[type='text']:focus,
+  .app textarea:focus,
+  .app select:focus {
+    border-color: var(--mari);
+  }
+}
+
+.app .card {
+  border: 1.5px solid var(--line);
+}
+
+/* Module tabs: a segmented bar, the current one filled. */
+.app .module-tabs {
+  gap: 0.35rem;
+  justify-content: center;
+}
+
+.app .module-tab {
+  border: 1.5px solid var(--line);
+  min-height: 42px;
+  padding: 0.4rem 1.1rem;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.app .module-tab:hover {
+  border-color: var(--ink-2);
+}
+
+.app .module-tab.is-current {
+  background: var(--indigo);
+  border-color: var(--indigo);
+  color: var(--paper);
+}
+
+.app .tab-dot.is-ready {
+  background: var(--mari);
+}
+
+.app .tab-dot.is-saved {
+  background: var(--teal);
+}
+
+@media (prefers-color-scheme: dark) {
+  .app .module-tab.is-current {
+    background: var(--mari);
+    border-color: var(--mari);
+    color: #11132e;
+  }
+}
+
+/* Library: a big, friendly drop area while empty. */
+.app .picker:not(.is-compact) {
+  align-items: center;
+  text-align: center;
+  min-height: min(52vh, 380px);
+  justify-content: center;
+  padding: 2.5rem 1.5rem;
+  border: 2.5px dashed color-mix(in srgb, var(--indigo) 30%, var(--line));
+  background: var(--surface);
+}
+
+.app .picker:not(.is-compact)::before {
+  content: '';
+  width: 92px;
+  height: 72px;
+  margin-bottom: 0.5rem;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 70% 32%, var(--mari) 0 9px, transparent 10px),
+    linear-gradient(160deg, transparent 55%, var(--teal) 55%), var(--paper);
+  border: 3px solid var(--indigo);
+  box-shadow:
+    -10px 8px 0 -3px var(--rose),
+    -10px 8px 0 0 var(--indigo);
+  rotate: -4deg;
+}
+
+.app .picker:not(.is-compact) .picker-text h2 {
+  font-family: var(--font-head);
+  font-weight: 400;
+  font-size: 2rem;
+  letter-spacing: 0.02em;
+}
+
+.app .picker:not(.is-compact) .picker-actions {
+  justify-content: center;
+}
+
+.app .picker.is-dragging {
+  border-color: var(--rose);
+  background: color-mix(in srgb, var(--rose) 8%, var(--surface));
+}
+
+/* Photo grid: details on hover or keyboard focus. */
+.app .media-tile {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.app .tile-info {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: grid;
+  gap: 1px;
+  padding: 1.4rem 0.5rem 0.4rem;
+  background: linear-gradient(transparent, rgb(17 19 46 / 82%));
+  color: #fff;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.app .tile-name {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app .media-tile:hover .tile-info,
+.app .media-tile:focus-within .tile-info {
+  opacity: 1;
+}
+
+.app .media-tile:hover .tile-date,
+.app .media-tile:focus-within .tile-date {
+  opacity: 0;
+}
+
+@media (hover: none) {
+  .app .tile-info {
+    display: none;
+  }
+}
+
+.app .meter-fill {
+  background: var(--teal);
+}
+
+.app .meter-fill.is-high {
+  background: var(--mari-deep);
+}
+
+/* Questions: one at a time, large choices and a progress bar. */
+.app .wizard {
+  max-width: 48rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.app .wizard-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 0.6rem;
+  margin-bottom: 1.5rem;
+}
+
+.app .wizard-kicker {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  color: var(--ink-2);
+}
+
+.app .wizard-count {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.app .wizard-dots {
+  grid-column: 1 / -1;
+  gap: 4px;
+}
+
+.app .wizard-dots li,
+.app .wizard-dots li.is-current {
+  flex: 1;
+  width: auto;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  transition: background 0.2s ease;
+}
+
+.app .wizard-dots li.is-done,
+.app .wizard-dots li.is-current {
+  background: var(--mari);
+}
+
+.app .wizard-step h2 {
+  font-size: clamp(2rem, 4.5vw, 2.7rem);
+  margin-bottom: 0.6rem;
+}
+
+.app .choice-grid {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.app .choice {
+  position: relative;
+  min-height: 96px;
+  padding: 1rem 1.1rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  transition:
+    border-color 0.15s ease,
+    transform 0.08s ease;
+}
+
+.app .choice:hover {
+  border-color: var(--ink-2);
+}
+
+.app .choice:active {
+  transform: scale(0.985);
+}
+
+.app .choice-label {
+  font-size: 1.08rem;
+}
+
+.app .choice.is-selected {
+  border-color: var(--indigo);
+  background: color-mix(in srgb, var(--mari) 14%, var(--surface));
+}
+
+/* A tick in the corner of the selected choice. */
+.app .choice.is-selected::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--indigo);
+}
+
+.app .choice.is-selected::before {
+  content: '✓';
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  line-height: 22px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--paper);
+}
+
+@media (prefers-color-scheme: dark) {
+  .app .choice.is-selected {
+    border-color: var(--mari);
+  }
+
+  .app .choice.is-selected::after {
+    background: var(--mari);
+  }
+
+  .app .choice.is-selected::before {
+    color: #11132e;
+  }
+}
+
+.app .context-input {
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-size: 1.15rem;
+  padding: 0.95rem 1.1rem;
+}
+
+/* Results: bigger previews and an unmistakable selected state. */
+.app .variant-grid {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.25rem;
+}
+
+.app .variant-card {
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.app .variant-card:hover {
+  transform: translateY(-2px);
+}
+
+.app .variant-card.is-selected {
+  outline: 0;
+  border-color: var(--indigo);
+  box-shadow: 5px 5px 0 var(--mari);
+}
+
+.app .variant-name {
+  font-size: 1.05rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .app .variant-card.is-selected {
+    border-color: var(--mari);
+    box-shadow: 5px 5px 0 var(--rose);
+  }
+}
+
+/* Edit panel: controls grouped into Text, Look, Pace and Ending. */
+.app .edit-groups {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+
+.app .edit-group {
+  margin: 0;
+  padding: 0.75rem 0.9rem 0.9rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.app .edit-group legend {
+  padding: 0 0.4rem;
+  font-family: var(--font-head);
+  font-size: 1.35rem;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}
+
+.app .edit-group .edit-grid {
+  margin: 0;
+}
+
+.app .segmented .is-on,
+.app .segmented [aria-pressed='true'] {
+  background: var(--indigo);
+  color: var(--paper);
+}
+
+@media (prefers-color-scheme: dark) {
+  .app .segmented .is-on,
+  .app .segmented [aria-pressed='true'] {
+    background: var(--mari);
+    color: #11132e;
+  }
+}
+
+/* Progress bars while making videos, PDFs and ZIPs. */
+.app progress {
+  accent-color: var(--rose);
+}
+
+.app .notice {
+  border-left: 4px solid var(--mari);
+}
+
+.app .notice.is-warn {
+  border-left-color: var(--mari-deep);
+}
+
+/* Toasts: a short note when a download starts. */
+.app .toasts {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  display: grid;
+  gap: 0.5rem;
+  width: min(92vw, 26rem);
+  pointer-events: none;
+}
+
+.app .toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.65rem 0.6rem 0.65rem 1rem;
+  border-radius: var(--radius);
+  background: var(--indigo);
+  color: var(--paper);
+  box-shadow: 4px 4px 0 var(--mari);
+  font-size: 0.95rem;
+  pointer-events: auto;
+  animation: toast-in 0.2s ease-out;
+}
+
+.app .toast span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app .toast-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .app .toast {
+    background: var(--paper);
+    color: #11132e;
+    box-shadow: 4px 4px 0 var(--rose);
+  }
+}
+
+.app .app-footer {
+  border-top: 0;
+  background: repeating-linear-gradient(90deg, var(--line) 0 14px, transparent 14px 24px) top / 100%
+    3px no-repeat;
+}
+
+/* Phones: full-width actions and roomier tap targets. */
+@media (max-width: 560px) {
+  .app .wizard-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .app .wizard-actions-right {
+    flex-direction: column-reverse;
+  }
+
+  .app .wizard-actions .btn {
+    width: 100%;
+  }
+
+  .app .choice-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .app .module-tabs {
+    justify-content: flex-start;
+  }
+}

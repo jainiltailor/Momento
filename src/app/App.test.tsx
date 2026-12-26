@@ -9,6 +9,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Story video' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Insta post' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'E-album' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Story image' })).toBeInTheDocument();
     expect(screen.getByText(/never leave your device/i)).toBeInTheDocument();
   });
 
@@ -20,6 +21,19 @@ describe('App', () => {
     expect(
       screen.getByRole('button', { name: /choose files|choose from gallery/i }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('Landing page demo', () => {
+  it('switches the phone between story, image, post and album', () => {
+    useScreen.setState({ screen: 'home' });
+    render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Album' }));
+    expect(screen.getByRole('button', { name: /turn the page/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }));
+    expect(screen.getByRole('button', { name: /another layout/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Post' }));
+    expect(screen.getByRole('button', { name: 'Slide 2' })).toBeInTheDocument();
   });
 });
 

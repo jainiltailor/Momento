@@ -12,6 +12,7 @@ import { useLeaveWarning } from '../features/output/unsaved.ts';
 import { HomeScreen } from './HomeScreen.tsx';
 import { useScreen } from './screens.ts';
 import { startOver } from './session.ts';
+import { Toasts } from './Toasts.tsx';
 
 // The output modules are loaded on first use, keeping the first load small.
 const PostScreen = lazy(() =>
@@ -134,6 +135,7 @@ export function App() {
           </Suspense>
         </ErrorBoundary>
       </div>
+      <Toasts />
       <footer className="app-footer">
         <p>Momento runs entirely in your browser. No uploads, no storage, no tracking.</p>
       </footer>

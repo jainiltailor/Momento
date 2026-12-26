@@ -161,96 +161,106 @@ export function EditPanel({
         )}
       </div>
 
-      <div className="edit-grid">
-        <TextInputs
-          key={`${variantId}|${target}|${currentTitle}|${currentSubtitle}`}
-          title={currentTitle}
-          subtitle={currentSubtitle}
-          onCommit={commitText}
-        />
-        <label className="edit-field">
-          <span>Font</span>
-          <select
-            value={font ?? ''}
-            onChange={(e) => run({ type: 'font', font: e.target.value as FontId })}
-          >
-            {!font && <option value="">Choose…</option>}
-            {(Object.keys(FONT_LABEL) as FontId[]).map((f) => (
-              <option key={f} value={f}>
-                {FONT_LABEL[f]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="edit-field">
-          <span>Text size</span>
-          <div className="segmented">
-            <button
-              type="button"
-              onClick={() => run({ type: 'textSize', factor: 0.85 })}
-              aria-label="Smaller text"
-            >
-              A−
-            </button>
-            <button
-              type="button"
-              onClick={() => run({ type: 'textSize', factor: 1.18 })}
-              aria-label="Bigger text"
-            >
-              A+
-            </button>
-          </div>
-        </div>
-        <div className="edit-field">
-          <span>Text position</span>
-          <div className="segmented">
-            {(['top', 'center', 'bottom'] as TextPosition[]).map((p) => (
-              <button
-                key={p}
-                type="button"
-                className={position === p ? 'is-on' : ''}
-                onClick={() => run({ type: 'textPosition', position: p })}
+      <div className="edit-groups">
+        <fieldset className="edit-group">
+          <legend>Text</legend>
+          <div className="edit-grid">
+            <TextInputs
+              key={`${variantId}|${target}|${currentTitle}|${currentSubtitle}`}
+              title={currentTitle}
+              subtitle={currentSubtitle}
+              onCommit={commitText}
+            />
+            <label className="edit-field">
+              <span>Font</span>
+              <select
+                value={font ?? ''}
+                onChange={(e) => run({ type: 'font', font: e.target.value as FontId })}
               >
-                {p === 'center' ? 'Middle' : p[0]!.toUpperCase() + p.slice(1)}
-              </button>
-            ))}
+                {!font && <option value="">Choose…</option>}
+                {(Object.keys(FONT_LABEL) as FontId[]).map((f) => (
+                  <option key={f} value={f}>
+                    {FONT_LABEL[f]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="edit-field">
+              <span>Text size</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  onClick={() => run({ type: 'textSize', factor: 0.85 })}
+                  aria-label="Smaller text"
+                >
+                  A−
+                </button>
+                <button
+                  type="button"
+                  onClick={() => run({ type: 'textSize', factor: 1.18 })}
+                  aria-label="Bigger text"
+                >
+                  A+
+                </button>
+              </div>
+            </div>
+            <div className="edit-field">
+              <span>Text position</span>
+              <div className="segmented">
+                {(['top', 'center', 'bottom'] as TextPosition[]).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    className={position === p ? 'is-on' : ''}
+                    onClick={() => run({ type: 'textPosition', position: p })}
+                  >
+                    {p === 'center' ? 'Middle' : p[0]!.toUpperCase() + p.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-        <label className="edit-field">
-          <span>Look</span>
-          <select
-            value={mood}
-            onChange={(e) => run({ type: 'mood', mood: e.target.value as LookMood })}
-          >
-            {MOODS.map(([m, label]) => (
-              <option key={m} value={m}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="edit-field">
-          <span>Light</span>
-          <div className="segmented">
-            <button type="button" onClick={() => run({ type: 'brightness', delta: -0.06 })}>
-              Darker
-            </button>
-            <button type="button" onClick={() => run({ type: 'brightness', delta: 0.06 })}>
-              Brighter
-            </button>
+        </fieldset>
+        <fieldset className="edit-group">
+          <legend>Look</legend>
+          <div className="edit-grid">
+            <label className="edit-field">
+              <span>Look</span>
+              <select
+                value={mood}
+                onChange={(e) => run({ type: 'mood', mood: e.target.value as LookMood })}
+              >
+                {MOODS.map(([m, label]) => (
+                  <option key={m} value={m}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="edit-field">
+              <span>Light</span>
+              <div className="segmented">
+                <button type="button" onClick={() => run({ type: 'brightness', delta: -0.06 })}>
+                  Darker
+                </button>
+                <button type="button" onClick={() => run({ type: 'brightness', delta: 0.06 })}>
+                  Brighter
+                </button>
+              </div>
+            </div>
+            <div className="edit-field">
+              <span>Colour</span>
+              <div className="segmented">
+                <button type="button" onClick={() => run({ type: 'warmth', delta: -0.06 })}>
+                  Cooler
+                </button>
+                <button type="button" onClick={() => run({ type: 'warmth', delta: 0.06 })}>
+                  Warmer
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="edit-field">
-          <span>Colour</span>
-          <div className="segmented">
-            <button type="button" onClick={() => run({ type: 'warmth', delta: -0.06 })}>
-              Cooler
-            </button>
-            <button type="button" onClick={() => run({ type: 'warmth', delta: 0.06 })}>
-              Warmer
-            </button>
-          </div>
-        </div>
+        </fieldset>
       </div>
       <p className="muted edit-privacy">Changes are kept only while this page is open.</p>
     </section>

@@ -8,6 +8,12 @@ interface MediaGridProps {
   renderBadges?: (item: MediaItem) => React.ReactNode;
 }
 
+function formatSize(bytes: number): string {
+  return bytes >= 1e6
+    ? `${(bytes / 1e6).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1e3))} KB`;
+}
+
 const dateFmt = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
   month: 'short',
@@ -30,6 +36,15 @@ export function MediaGrid({ items, onRemove, renderBadges }: MediaGridProps) {
           {renderBadges?.(item)}
           {item.status === 'ready' && (
             <span className="tile-date">{dateFmt.format(item.takenAt)}</span>
+          )}
+          {item.status === 'ready' && (
+            <span className="tile-info" aria-hidden="true">
+              <span className="tile-name">{item.name}</span>
+              <span>
+                {item.width && item.height ? `${item.width} × ${item.height} · ` : ''}
+                {formatSize(item.size)}
+              </span>
+            </span>
           )}
           {onRemove && (
             <button

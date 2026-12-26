@@ -61,6 +61,9 @@ export function Wizard({
     <section className="wizard card" aria-label={title}>
       <header className="wizard-head">
         <p className="wizard-kicker">{title}</p>
+        <p className="wizard-count" aria-hidden="true">
+          {step + 1} of {total}
+        </p>
         <ol className="wizard-dots" aria-label={`Step ${step + 1} of ${total}`}>
           {Array.from({ length: total }, (_, i) => (
             <li key={i} className={i === step ? 'is-current' : i < step ? 'is-done' : ''} />
