@@ -4,6 +4,9 @@ import { CLIP_LENGTHS, ENERGY_STEP, type MusicAnalysis } from './beats.ts';
 import { MUSIC_ACCEPT } from './decode.ts';
 import { clipBeats, useMusic } from './store.ts';
 import { sectionName } from './structure.ts';
+import { FreeMusic } from './FreeMusic.tsx';
+import { TapBeat } from './TapBeat.tsx';
+import { formatClock } from './tapFormat.ts';
 import './music.css';
 
 const PACE_LABEL = { fast: 'Fast pace', medium: 'Medium pace', slow: 'Slow pace' } as const;
@@ -28,6 +31,7 @@ export function MusicStep() {
     setLength,
     skip,
     clear,
+    tapped,
   } = useMusic();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -93,7 +97,33 @@ export function MusicStep() {
           />
         </div>
       )}
+      {status !== 'ready' && (
+        <>
+          <FreeMusic />
+          <TapBeat />
+        </>
+      )}
       {error && <p className="notice is-warn">{error}</p>}
+
+      {status === 'ready' && tapped && analysis && (
+        <div className="music-head">
+          <div>
+            <p className="music-name">{tapped.song || 'Your song'} · tapped beat</p>
+            <p className="muted music-facts">
+              {tapped.bpm} BPM · {PACE_LABEL[analysis.pace]}
+              {tapped.drop !== null ? ` · big moment at ${formatClock(tapped.drop)}` : ''} · start
+              it in Instagram at {formatClock(tapped.igStart)}
+            </p>
+            <p className="music-hint">
+              The video is cut to this beat and made without sound. Add the song in Instagram:
+              you'll see how when it's ready.
+            </p>
+          </div>
+          <button type="button" className="btn btn-sm" onClick={clear}>
+            Change
+          </button>
+        </div>
+      )}
 
       {status === 'ready' && analysis && url && (
         <>

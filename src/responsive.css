@@ -453,3 +453,12 @@ html {
     flex-wrap: wrap;
   }
 }
+
+.app .music-head {
+  flex-wrap: wrap;
+}
+
+.app .music-head .btn {
+  flex: none;
+  white-space: nowrap;
+}

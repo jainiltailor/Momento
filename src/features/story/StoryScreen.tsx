@@ -35,6 +35,7 @@ import {
 } from './store.ts';
 import { ReferenceBox } from '../reference/ReferenceBox.tsx';
 import './story.css';
+import { InstagramSongCard } from '../music/InstagramSongCard.tsx';
 import { BottomSheet, CarouselCount, carouselKeys } from '../output/ResultsChrome.tsx';
 import { PHONE, useMatchMedia } from '../../lib/useMatchMedia.ts';
 import { KindBadge, KindFilter } from '../kinds/KindFilter.tsx';
@@ -351,6 +352,16 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
   const title = useProject((s) => s.hints.title);
   const hasSong = !!useMusic((s) => s.file);
   const [withSong, setWithSong] = useState(true);
+  const tapped = useMusic((s) => s.tapped);
+  const songFile = useMusic((s) => s.file?.name ?? '');
+  const songStart = useMusic((s) => s.start);
+  const songLength = useMusic((s) => s.length);
+  // Made without sound but timed to a song: show how to add it in Instagram.
+  const igSong = tapped
+    ? { song: tapped.song, start: tapped.igStart }
+    : hasSong && !withSong
+      ? { song: songFile.replace(/\.[^.]+$/, ''), start: songStart }
+      : null;
   const key = JSON.stringify(variant.options) + quality.tier + (withSong ? '' : '|silent');
   const fresh = result && result.key === key ? result : null;
   const [cover, setCover] = useState<{ file: File; url: string; key: string } | null>(null);
@@ -570,6 +581,9 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
               {isTouchDevice() ? 'Save to gallery' : 'Download MP4'}
             </button>
           </div>
+          {igSong && (
+            <InstagramSongCard song={igSong.song} start={igSong.start} length={songLength} />
+          )}
         </>
       )}
       {result && !fresh && !progress && (
