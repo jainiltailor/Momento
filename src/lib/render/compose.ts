@@ -5,6 +5,7 @@ import {
   createCanvas,
   type AnyCanvas,
   type AnyContext2D,
+  releaseCanvas,
 } from '../canvas.ts';
 import { cropCutsFaces, faceAwareCrop, manualCrop, type CropRect } from './crop.ts';
 import { stickerOf, subjectLayer, swapBackground } from './subject.ts';
@@ -48,8 +49,24 @@ function hashSeed(s: string): number {
   return h >>> 0;
 }
 
+/** Texture tiles never change: made once, reused by every page. */
+let paperTile: AnyCanvas | null = null;
+let grainTile: AnyCanvas | null = null;
+
 function drawPaper(ctx: AnyContext2D, W: number, H: number) {
   // Soft fibres: low-contrast speckle that reads as paper at print size.
+  paperTile ??= makePaperTile();
+  const pattern = ctx.createPattern(paperTile as CanvasImageSource, 'repeat');
+  if (pattern) {
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+}
+
+function makePaperTile(): AnyCanvas {
   const tile = createCanvas(256, 256);
   // The tile must keep its transparency, or it paints over the paper.
   const t = alphaContext2d(tile);
@@ -64,14 +81,7 @@ function drawPaper(ctx: AnyContext2D, W: number, H: number) {
     img.data[i + 3] = v;
   }
   t.putImageData(img, 0, 0);
-  const pattern = ctx.createPattern(tile as CanvasImageSource, 'repeat');
-  if (pattern) {
-    ctx.save();
-    ctx.globalAlpha = 0.35;
-    ctx.fillStyle = pattern;
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  }
+  return tile;
 }
 
 /** Fine woven threads, for wedding linen. */
@@ -96,6 +106,17 @@ function drawLinen(ctx: AnyContext2D, W: number, H: number) {
 
 /** Light film grain over a dark page. */
 function drawGrain(ctx: AnyContext2D, W: number, H: number) {
+  grainTile ??= makeGrainTile();
+  const pattern = ctx.createPattern(grainTile as CanvasImageSource, 'repeat');
+  if (pattern) {
+    ctx.save();
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+}
+
+function makeGrainTile(): AnyCanvas {
   const tile = createCanvas(192, 192);
   const t = alphaContext2d(tile);
   const img = t.createImageData(192, 192);
@@ -110,13 +131,7 @@ function drawGrain(ctx: AnyContext2D, W: number, H: number) {
     img.data[i + 3] = v > 236 ? 26 : v > 200 ? 9 : 0;
   }
   t.putImageData(img, 0, 0);
-  const pattern = ctx.createPattern(tile as CanvasImageSource, 'repeat');
-  if (pattern) {
-    ctx.save();
-    ctx.fillStyle = pattern;
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  }
+  return tile;
 }
 
 const seeded = (seed: number) => {
@@ -610,7 +625,13 @@ async function drawCell(
     );
   }
   ctx.restore();
-  if (!cell.front || !subject) return null;
+  // Drawn onto the page: free the cell's own canvases now (see releaseCanvas).
+  releaseCanvas(tmp);
+  if (breakout) releaseCanvas(breakout.layer);
+  if (!cell.front || !subject) {
+    releaseCanvas(subject);
+    return null;
+  }
   // Text behind the person: draw them again over the page's text later.
   const layer = subject;
   return () => {
@@ -643,6 +664,7 @@ function outlineInPlace(canvas: AnyCanvas, color: string, r: number) {
   const c = alphaContext2d(canvas);
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.drawImage(o as CanvasImageSource, 0, 0);
+  releaseCanvas(o);
 }
 
 /** Photos with things removed by hand, kept for a few re-renders. */
@@ -705,6 +727,7 @@ function drawFill(
     t.imageSmoothingEnabled = true;
     t.imageSmoothingQuality = 'high';
     t.drawImage(small as CanvasImageSource, 0, 0, dw, dh);
+    releaseCanvas(small);
     t.fillStyle = 'rgba(0,0,0,0.18)';
     t.fillRect(0, 0, dw, dh);
     return;
@@ -1390,5 +1413,9 @@ export async function renderPageBlob(
   quality = 0.92,
 ) {
   const canvas = await renderPage(page, W, H, lookup);
-  return canvasToBlob(canvas, 'image/jpeg', quality);
+  try {
+    return await canvasToBlob(canvas, 'image/jpeg', quality);
+  } finally {
+    releaseCanvas(canvas);
+  }
 }

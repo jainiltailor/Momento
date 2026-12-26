@@ -4,6 +4,7 @@
  * first page load stays small.
  */
 import { downloadBlob, slugify, zipFiles } from '../../lib/download.ts';
+import { lowMemoryDevice } from '../../lib/device.ts';
 import { ensureFonts } from '../../lib/render/fonts.ts';
 import { useUnsaved } from '../output/unsaved.ts';
 import { useProject } from '../project/store.ts';
@@ -19,6 +20,21 @@ export function statusOf(pending: Record<string, boolean>, id: ModuleId): Module
 }
 
 /**
+ * On phones, a short pause between modules lets the browser free the last
+ * module's canvases and photos before the next starts. Without it, making
+ * three modules back to back can pass a phone's memory limit, and the
+ * browser reloads the tab (everything is lost, as nothing is stored).
+ */
+export function breathe(ms = lowMemoryDevice() ? 600 : 0): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const idle = (globalThis as { requestIdleCallback?: (cb: () => void, o?: object) => void })
+      .requestIdleCallback;
+    setTimeout(() => (idle ? idle(() => resolve(), { timeout: 1000 }) : resolve()), ms);
+  });
+}
+
+/**
  * Make the post and album options with default answers (modules already
  * started are left alone), and the story too when its music is decided.
  * Returns 'needs-music' when the story still waits for a song.
@@ -29,14 +45,17 @@ export async function makeAll(): Promise<'done' | 'needs-music'> {
   if (pending.post === undefined) {
     const { generatePosts } = await import('../post/store.ts');
     await generatePosts();
+    await breathe();
   }
   if (pending.album === undefined) {
     const { generateAlbums } = await import('../album/store.ts');
     await generateAlbums();
+    await breathe();
   }
   if (pending.image === undefined) {
     const { generateImages } = await import('../image/store.ts');
     await generateImages();
+    await breathe();
   }
   if (pending.story !== undefined) return 'done';
   const { useMusic } = await import('../music/store.ts');

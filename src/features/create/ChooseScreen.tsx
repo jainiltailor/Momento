@@ -49,6 +49,11 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
       } else {
         setNote('All four are ready. Open a tab to pick and change, or download everything.');
       }
+    } catch (err) {
+      console.error('Make all four failed', err);
+      setNote(
+        'Something went wrong while making them. Open each tab to make it on its own, or try again with fewer photos.',
+      );
     } finally {
       setBusy(null);
     }

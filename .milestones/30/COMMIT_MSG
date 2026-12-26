@@ -1,0 +1,20 @@
+fix(m30): phones no longer reload the page on Make all four
+
+Phone browsers cap how much memory canvases may use (iPhone Safari most
+strictly). Make all four drew about 430 canvases in a few seconds (74
+million pixels, up to ~280 MB) and left each one for the garbage
+collector. On a phone that can pass the cap before anything is freed,
+and the browser reloads the tab: everything was lost, as nothing is
+stored.
+
+- releaseCanvas(): frees a canvas's pixels at once (width/height 0)
+- Used after every preview, large preview, full-size render and album
+  PDF page, and on the renderer's temporary canvases (each photo cell,
+  blur fills, sticker outlines, cut-out layers once drawn)
+- Paper and grain texture tiles are made once and reused
+- On phones, Make all four pauses briefly between modules so the
+  browser can free memory before the next one
+- If making fails, a plain note says so instead of nothing happening
+- Measured with 40 phone-size photos: unfreed canvas memory at the peak
+  went from 20 MB to 3 MB in Chrome (Safari, which frees later, could
+  hold up to ~280 MB before)

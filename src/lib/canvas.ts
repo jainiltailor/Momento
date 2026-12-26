@@ -12,6 +12,29 @@ export function createCanvas(width: number, height: number): AnyCanvas {
   return canvas;
 }
 
+/**
+ * Free a canvas's pixels now instead of waiting for the garbage collector.
+ * Phones (iPhones most of all) cap the memory all canvases may use, and a
+ * burst of renders can pass that cap before old canvases are collected:
+ * the browser then reloads the tab. Call this once a canvas is turned into
+ * a blob or drawn where it was needed.
+ */
+export function releaseCanvas(canvas: AnyCanvas | null | undefined): void {
+  if (!canvas) return;
+  try {
+    canvas.width = 0;
+    canvas.height = 0;
+  } catch {
+    // Some browsers refuse 0 on an OffscreenCanvas; 1×1 frees nearly as much.
+    try {
+      canvas.width = 1;
+      canvas.height = 1;
+    } catch {
+      /* nothing more to free */
+    }
+  }
+}
+
 export function context2d(canvas: AnyCanvas): AnyContext2D {
   const ctx = canvas.getContext('2d', { alpha: false }) as AnyContext2D | null;
   if (!ctx) throw new Error('Canvas 2D is not available in this browser.');
