@@ -1,0 +1,70 @@
+feat(m21): story effects, kinetic text, cut-out moments and reference reels
+
+Motion effects pack, GPU picture effects and film overlays:
+- Picture effects run as one WebGL2 shader on the GPU (built into the
+  browser, free), with a plain-canvas fallback: ripple wobble, vertical
+  stretch blur, zoom blur, RGB split, saturation and exposure
+- New transitions: whip up, whip down, stretch, flash ripple (white flash
+  with a wobble, landing bright and settling), blink, snap zoom, film
+  burn, RGB split; all on the timeline too
+- Shot effects: black and white into colour, exposure settling after a
+  flash, shake and RGB pulses on every beat
+- Generated overlays: light leak, VHS lines, dust and scratches, bokeh,
+  and a light bar that sweeps across at the end
+- New camera move: punch-in and reframe
+- Designs use them (Travel title reveal opens in black and white, lands
+  with ripples and stretches, ends on the light bar), plus two new
+  designs: Flash montage and VHS tape
+
+Kinetic text, letter-by-letter titles, accent words, two new fonts:
+- Titles and words land one letter or word at a time, on the beat or at a
+  steady step, with a style: blur-in, drop, pop, typewriter, slide, rise,
+  flip or wave; everything lands well before the shot ends
+- Accent words: *stars* in a text, or the last words of a subtitle, get
+  their own colour and font (a gold "of Krishna")
+- Highlight bar that grows behind words as they land
+- Text stays on top during a transition and fades; through a dip it stays
+  bright while the photo goes dark
+- New free fonts (OFL, bundled): Tall display (Bebas Neue) and Typewriter
+  (Space Mono); "tall font" and "typewriter font" work in edits
+- Every design now has kinetic titles (Travel title reveal builds the
+  place name letter by letter on the beat in the tall font)
+
+Subject cut-out effects, the held cut-out reveal, stickers, depth, match cuts:
+- Subject masks for any photo: BiRefNet lite (MIT, optional download) for
+  any subject, MODNet for people, and with no model a quick check of what
+  stands out from the photo's top and side edges (a temple against the
+  sky); a quick check on the best photos steers cut-out effects to photos
+  with a clear subject
+- Cut-out reveal (as in the Dwarka reel): the subject holds still while the
+  photos just shown flick past behind it, then the whole photo lands with
+  a flash and a ripple and settles
+- Sticker pop: the subject pops out with a white edge and a bounce over a
+  dimmed, softened copy
+- 3D photos: the subject moves more than a background with the subject
+  filled in
+- Freeze and lift: a clip freezes, the background dims, the subject glows
+- Shape reveal transition: circle, heart, arch or the title's letters
+- Match cuts keep the subject in the same spot across shots
+- Text behind the subject (Magazine cover, 3D photos)
+- New designs: Cut-out reveal, Sticker pop, 3D photos; reveals, lifts and
+  shape reveals added to Travel title reveal, Hype drop, Velocity, Wedding
+  film, Festival lights and Polaroid drop
+- Fix: photos on layers (polaroid drops) and behind cut-outs are now
+  loaded for the preview and the video
+
+Match a reference reel, a fourth option with its edit:
+- Optional "Got a reel you like?" box on the story results: drop in a
+  saved or screen-recorded reel and get a fourth option, Like your
+  reference, after the three smart ones
+- The reel is read on this device from small frames ten times a second:
+  cuts, how each cut looks (flash, dip to black, blur, whip, vertical
+  whip, fade), the camera move in each shot (push, pull, pans, punch,
+  shake), splits and grids, the colour look, a black-and-white opening,
+  text placement and size and whether it builds letter by letter, held
+  cut-out moments, a flash ending and a loop
+- Its music gives the beat the edit is timed to, so the option re-times
+  to the user's song; the edit becomes a design like the built-in ones
+  and can be shuffled, edited and downloaded
+- Only the structure is reused: the reel's footage, words and song never
+  go into the output, and it's kept in memory only; links aren't opened

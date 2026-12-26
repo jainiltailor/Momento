@@ -239,6 +239,10 @@ function parseClause(raw: string): TargetedOp[] | null {
   }
   if (/\b(handwrit\w*|script|cursive|calligraph\w*|signature)\b/.test(lower))
     ops.push({ type: 'font', font: 'script' });
+  else if (/\b(tall|condensed|display|poster|headline) (font|text|letters|title)\b/.test(lower))
+    ops.push({ type: 'font', font: 'display' });
+  else if (/\b(typewriter|courier)\b|\bmono(space)? (font|text|letters)\b/.test(lower))
+    ops.push({ type: 'font', font: 'mono' });
   else if (/\b(serif|classic font|elegant|old.?style|traditional font)\b/.test(lower))
     ops.push({ type: 'font', font: 'serif' });
   else if (/\b(bold|heavy|thick|strong font)\b/.test(lower))

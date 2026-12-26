@@ -5,6 +5,7 @@ import { decodeScaled } from '../analysis/decode.ts';
 import { useMedia } from '../media/store.ts';
 import type { CutoutWorkerApi, Mask } from './cutout.worker.ts';
 import { maskCoverage } from './mask.ts';
+import { saliencyMask } from './saliency.ts';
 
 /** Masks are made on a copy this size (long side); plenty for soft edges. */
 const MASK_SIDE = 1024;
@@ -17,6 +18,14 @@ interface CutoutState {
   check: () => Promise<boolean>;
   /** The subject mask of a photo, made once. */
   ensure: (itemId: string) => Promise<Mask | null>;
+  /** Any subject (temple, plate, pet, person) for story effects: object model, person model, or no model. */
+  subject: (itemId: string) => Promise<Mask | null>;
+  /** Subject masks per photo id (null: none found), memory only. */
+  subjects: Record<string, Mask | null>;
+  /** Quick check per photo (no model): does something clearly stand out? */
+  quick: Record<string, boolean>;
+  /** Runs the quick check on these photos. Resolves true if anything new was learned. */
+  warm: (ids: readonly string[]) => Promise<boolean>;
   reset: () => void;
 }
 
@@ -59,6 +68,36 @@ export const useCutouts = create<CutoutState>((set, get) => ({
   available: null,
   masks: {},
   busy: {},
+  subjects: {},
+  quick: {},
+
+  async warm(ids) {
+    const gen = generation;
+    const found: Record<string, boolean> = {};
+    for (const id of ids) {
+      if (get().quick[id] !== undefined || found[id] !== undefined) continue;
+      const item = useMedia.getState().items.find((i) => i.id === id);
+      if (!item || item.kind !== 'image') continue;
+      try {
+        const small = await decodeScaled(item.blob, item.width, item.height, 160);
+        const c = new OffscreenCanvas(small.width, small.height);
+        const cx = c.getContext('2d')!;
+        cx.drawImage(small, 0, 0);
+        small.close?.();
+        found[id] = !!saliencyMask(
+          cx.getImageData(0, 0, c.width, c.height).data,
+          c.width,
+          c.height,
+        );
+      } catch {
+        found[id] = false;
+      }
+      if (gen !== generation) return false;
+    }
+    if (!Object.keys(found).length) return false;
+    set((s) => ({ quick: { ...s.quick, ...found } }));
+    return true;
+  },
 
   async check() {
     const a = get().available;
@@ -97,12 +136,52 @@ export const useCutouts = create<CutoutState>((set, get) => ({
     }
   },
 
+  async subject(itemId) {
+    const have = get().subjects[itemId];
+    if (have !== undefined) return have;
+    const item = useMedia.getState().items.find((i) => i.id === itemId);
+    if (!item || item.kind !== 'image') return null;
+    const gen = generation;
+    let mask: Mask | null = null;
+    try {
+      const objects = await getApi()
+        .objectAvailable()
+        .catch(() => false);
+      if (objects) {
+        const bitmap = await decodeScaled(item.blob, item.width, item.height, MASK_SIDE);
+        const blob = await toJpeg(bitmap, bitmap.width, bitmap.height);
+        bitmap.close?.();
+        mask = await getApi().mask(transfer(blob, []), 'object');
+        const cover = maskCoverage(mask.alpha);
+        if (cover > 0.88 || cover < 0.01) mask = null;
+      }
+      // People: the person model is sharper on hair and hands.
+      if (!mask) mask = get().masks[itemId] ?? null;
+      if (!mask) {
+        // No model: what stands out from the photo's edges.
+        const small = await decodeScaled(item.blob, item.width, item.height, 160);
+        const c = new OffscreenCanvas(small.width, small.height);
+        const cx = c.getContext('2d')!;
+        cx.drawImage(small, 0, 0);
+        small.close?.();
+        const data = cx.getImageData(0, 0, c.width, c.height).data;
+        mask = saliencyMask(data, c.width, c.height);
+      }
+    } catch (err) {
+      console.error('Subject mask failed', err);
+      mask = null;
+    }
+    if (gen !== generation) return null;
+    set((s) => ({ subjects: { ...s.subjects, [itemId]: mask } }));
+    return mask;
+  },
+
   reset() {
     generation += 1;
     worker?.terminate();
     worker = null;
     api = null;
-    set({ available: null, masks: {}, busy: {} });
+    set({ available: null, masks: {}, busy: {}, subjects: {}, quick: {} });
   },
 }));
 

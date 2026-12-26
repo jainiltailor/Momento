@@ -57,7 +57,7 @@ const TITLE_STYLES: TitleStyle[] = ['pop', 'typewriter', 'slide', 'boxed', 'clea
 const CAPTION_STYLES: CaptionStyle[] = ['pop', 'karaoke', 'boxed', 'clean', 'bold'];
 const PLATFORMS: Platform[] = ['instagram', 'tiktok', 'shorts', 'whatsapp'];
 const MOODS: LookMood[] = ['clean', 'vibrant', 'vintage', 'pastel', 'mono'];
-const FONTS: FontId[] = ['sans', 'serif', 'script', 'bold'];
+const FONTS: FontId[] = ['sans', 'serif', 'script', 'bold', 'display', 'mono'];
 
 /** Only answers to known questions, with one of that question's own values. */
 export function cleanAnswers(questions: readonly Question[], raw: unknown): Answers | undefined {

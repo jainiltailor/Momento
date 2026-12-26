@@ -165,3 +165,78 @@ describe('smart options with designs', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+describe('kinetic text', () => {
+  it('splits accent words marked with stars', async () => {
+    const { textRuns } = await import('./layers.ts');
+    expect(textRuns('The kingdom *of Krishna*')).toEqual([
+      { text: 'The kingdom ', accent: false },
+      { text: 'of Krishna', accent: true },
+    ]);
+  });
+
+  it('lands letters on the beats, and all before the shot ends', async () => {
+    const { unitTimes, textUnits } = await import('./compile.ts');
+    expect(textUnits('DW A', 'letter')).toEqual(['D', 'W', 'A']);
+    const l = { anim: { by: 'letter', style: 'blur', onBeats: true, at: 0 } } as never;
+    expect(unitTimes(l, 'DWA', { len: 4, beats: [0.5, 1, 1.5, 2] })).toEqual([0.5, 1, 1.5]);
+    const many = unitTimes(l, 'DWARKAKINGDOM', { len: 2, beats: [] });
+    expect(many.at(-1)!).toBeLessThanOrEqual(1.6 + 1e-9);
+  });
+
+  it('gives the travel title letter-by-letter landing and a gold accent subtitle', () => {
+    const plan = buildDesignPlan(
+      designById('travel-title')!,
+      media(10),
+      music(100),
+      opts({ title: 'Dwarka', subtitle: 'The kingdom of Krishna' }),
+    );
+    const texts = plan.shots[0]!.layers!.filter((l) => l.kind === 'text');
+    const title = texts.find((l) => l.kind === 'text' && l.text === 'Dwarka')!;
+    expect(title.kind === 'text' && title.times?.length).toBe(6);
+    const sub = texts.find((l) => l.kind === 'text' && l.text.includes('*'))!;
+    expect(sub.kind === 'text' && sub.text).toBe('The kingdom *of Krishna*');
+  });
+});
+
+describe('subject effects', () => {
+  it('holds the subject over the photos just shown, then reveals', async () => {
+    const plan = buildDesignPlan(
+      designById('cutout-reveal')!,
+      media(14),
+      music(100, 40),
+      opts({ length: 30 }),
+    );
+    const k = plan.shots.findIndex((s) => s.cutout?.kind === 'reveal');
+    expect(k).toBeGreaterThan(0);
+    const shot = plan.shots[k]!;
+    if (shot.cutout?.kind !== 'reveal') throw new Error('no reveal');
+    expect(shot.cutout.backs.length).toBe(3);
+    expect(shot.cutout.backs.every((b) => b.id !== shot.items[0]!.id)).toBe(true);
+    expect(shot.items[0]!.kind).toBe('image');
+    expect(shot.match).toBe(true);
+    const { itemsInPlan } = await import('../frame.ts');
+    for (const b of shot.cutout.backs) expect(itemsInPlan(plan).has(b.id)).toBe(true);
+    const { subjectNeeds } = await import('../subjects.ts');
+    expect(subjectNeeds(plan).has(shot.items[0]!.id)).toBe(true);
+  });
+
+  it('freezes a video for the lift, and gives depth a filled-in background', async () => {
+    const lift = buildDesignPlan(
+      designById('velocity-flash')!,
+      media(10, 6),
+      music(128, 40),
+      opts({ length: 30 }),
+    );
+    const s = lift.shots.find((x) => x.cutout?.kind === 'lift');
+    expect(s?.freezeAt).toBe(0.5);
+    const { videoTime } = await import('../frame.ts');
+    const it = s!.items[0]!;
+    const len = s!.end - s!.start;
+    expect(videoTime({ ...s!, ramp: undefined }, it, len)).toBeCloseTo(it.srcIn + len / 2);
+    const depth = buildDesignPlan(designById('depth')!, media(8), music(80), opts());
+    const { subjectNeeds } = await import('../subjects.ts');
+    expect([...subjectNeeds(depth).values()].some((v) => v.plate)).toBe(true);
+    expect(depth.shots.some((x) => x.transition === 'shape' && x.maskShape)).toBe(true);
+  });
+});

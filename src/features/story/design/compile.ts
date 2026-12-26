@@ -24,6 +24,7 @@ import type {
   LayerSpec,
   PickRule,
   ShotLayer,
+  TextLayer,
   TextRole,
 } from './types.ts';
 
@@ -57,6 +58,10 @@ const CAMERA: Record<Camera, Motion> = {
   punch: { from: { scale: 1.32, x: 0, y: 0 }, to: { scale: 1.06, x: 0, y: 0 } },
   still: { from: { scale: 1.03, x: 0, y: 0 }, to: { scale: 1.03, x: 0, y: 0 } },
   drift: { from: { scale: 1.08, x: -0.02, y: 0.01 }, to: { scale: 1.13, x: 0.02, y: -0.01 } },
+  reframe: {
+    from: { scale: 1.3, x: 0.05, y: -0.03, rot: 2 },
+    to: { scale: 1.1, x: -0.03, y: 0.02, rot: 0 },
+  },
 };
 
 const NEED: Record<ShotLayout, number> = {
@@ -149,6 +154,7 @@ class Picker {
   constructor(
     private pool: Candidate[],
     private aspect: Map<string, number>,
+    private subject: Set<string> = new Set(),
   ) {}
   get size() {
     return this.pool.length;
@@ -168,8 +174,13 @@ class Picker {
     const c = this.pool.find((x) => x.id === id);
     return c ? this.take(c) : null;
   }
-  pick(rule: PickRule, images = false): Candidate | null {
+  pick(rule: PickRule, images = false, subject = false): Candidate | null {
     let list = images ? this.pool.filter((c) => c.kind === 'image') : this.pool;
+    // Subject effects: photos where something clearly stands out, when any are known.
+    if (subject) {
+      const clear = list.filter((c) => this.subject.has(c.id));
+      if (clear.length) list = clear;
+    }
     if (list.length === 0) list = this.pool;
     if (list.length === 0) return null;
     if (list.every((c) => !this.fresh(c))) {
@@ -249,7 +260,7 @@ export function buildDesignPlan(
   }
 
   const aspect = new Map(media.map((m) => [m.id, m.aspect ?? 0.5625]));
-  const picker = new Picker(pool, aspect);
+  const picker = new Picker(pool, aspect, new Set(media.filter((m) => m.subject).map((m) => m.id)));
   const startMs = pool[0]!.takenAt;
   const dayKeys = [...new Set(pool.map((c) => new Date(c.takenAt).toDateString()))];
   const title = o.title.trim() || design.defaultTitle;
@@ -262,8 +273,12 @@ export function buildDesignPlan(
     const end = edges[i + 1]!;
     if (end - start < MIN_SHOT) return;
     const len = end - start;
+    // Subject effects need a photo (a still to lift the subject from).
+    const needsPhoto = block.cutout && block.cutout !== 'lift';
     const first =
-      shots.length === 0 && o.firstId ? picker.byId(o.firstId) : picker.pick(block.pick ?? 'next');
+      shots.length === 0 && o.firstId
+        ? picker.byId(o.firstId)
+        : picker.pick(block.pick ?? (needsPhoto ? 'best' : 'next'), !!needsPhoto, !!needsPhoto);
     if (!first) return;
     const layout = block.layout ?? 'single';
     const items: ShotItem[] = [item(first)];
@@ -295,7 +310,11 @@ export function buildDesignPlan(
     };
     const layers: ShotLayer[] = [];
     for (const l of block.layers ?? []) {
-      const resolved = resolveLayer(l, values, extras, o);
+      const timing = {
+        len,
+        beats: beats.filter((b) => b >= start && b < end).map((b) => round(b - start)),
+      };
+      const resolved = resolveLayer(l, values, extras, o, timing);
       if (resolved) layers.push(resolved);
     }
 
@@ -304,8 +323,9 @@ export function buildDesignPlan(
     else if (shots.length > 0 && TRANSITION_TIME[transition] * 1.4 > len) transition = 'cut';
     previous = transition;
 
+    const beatFx = block.fx?.some((f) => f.kind === 'beatShake' || f.kind === 'beatRgb');
     const pulses =
-      block.pulse && beats.length
+      (block.pulse || beatFx) && beats.length
         ? beats.filter((b) => b > start + 0.05 && b < end - 0.05).map((b) => round(b - start))
         : undefined;
     const shot: Shot = {
@@ -319,6 +339,10 @@ export function buildDesignPlan(
       ...(block.fit ? { fit: block.fit } : {}),
       ...(pulses?.length ? { pulses } : {}),
       ...(block.shake ? { shake: true } : {}),
+      ...(block.fx?.length ? { fx: block.fx } : {}),
+      ...cutoutFor(block, first, shots, picker),
+      ...(block.match ? { match: true } : {}),
+      ...(block.maskShape ? { maskShape: block.maskShape } : {}),
       ...(block.ramp && first.kind === 'video' ? { ramp: block.ramp } : {}),
       ...(block.card
         ? {
@@ -341,6 +365,41 @@ export function buildDesignPlan(
   return { duration: shots.at(-1)!.end, shots, mood: o.mood };
 }
 
+/** The subject effect of a block, with the photos that flick behind a reveal (the ones just shown). */
+function cutoutFor(
+  block: BlockSpec,
+  first: Candidate,
+  shots: readonly Shot[],
+  picker: Picker,
+): Pick<Shot, 'cutout' | 'freezeAt'> {
+  switch (block.cutout) {
+    case 'reveal': {
+      const want = block.flicks ?? 3;
+      const backs: ShotItem[] = [];
+      for (let k = shots.length - 1; k >= 0 && backs.length < want; k -= 1)
+        for (const it of shots[k]!.items)
+          if (it.kind === 'image' && it.id !== first.id && !backs.some((b) => b.id === it.id))
+            backs.unshift(it);
+      while (backs.length < want) {
+        const extra = picker.pick('next', true);
+        if (!extra || extra.id === first.id || backs.some((b) => b.id === extra.id)) break;
+        backs.push(item(extra));
+      }
+      return { cutout: { kind: 'reveal', backs: backs.slice(-want), until: 0.55 } };
+    }
+    case 'pop':
+      return { cutout: { kind: 'pop', until: 0.5 } };
+    case 'parallax':
+      return { cutout: { kind: 'parallax' } };
+    case 'lift':
+      return first.kind === 'video'
+        ? { cutout: { kind: 'lift', at: 0.5 }, freezeAt: 0.5 }
+        : { cutout: { kind: 'lift', at: 0.5 } };
+    default:
+      return {};
+  }
+}
+
 /** Gentle moves trade places on a shuffle; strong ones (punch, tilt) stay as designed. */
 const SWAPPABLE: Camera[] = ['push', 'drift', 'panLeft', 'panRight', 'pull', 'panUp'];
 function cameraFor(c: Camera, seed: number | undefined, i: number): Camera {
@@ -353,17 +412,64 @@ function d0(d: Design) {
   return Math.max(1, d.body.length);
 }
 
+interface ShotTiming {
+  len: number;
+  /** Song beats inside the shot, seconds from its start. */
+  beats: number[];
+}
+
+/** Letters or words of a kinetic text: how many land one by one. */
+export function textUnits(text: string, by: 'letter' | 'word'): string[] {
+  const plain = text.replace(/\*/g, '');
+  return by === 'word' ? plain.split(/\s+/).filter(Boolean) : [...plain].filter((c) => c.trim());
+}
+
+/** When each letter or word lands: on the beats if asked, else every `step` seconds. */
+export function unitTimes(l: TextLayer, text: string, t: ShotTiming): number[] {
+  const a = l.anim!;
+  const n = textUnits(text, a.by).length;
+  const start = (a.at ?? 0.04) * t.len;
+  const step = a.step ?? (a.by === 'letter' ? 0.08 : 0.2);
+  const beats = a.onBeats ? t.beats.filter((b) => b >= start - 0.02) : [];
+  const out: number[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const prev = out.at(-1) ?? start - step;
+    out.push(round(beats[i] ?? Math.max(start, prev + step)));
+  }
+  // Everything has landed well before the shot ends.
+  const last = t.len * 0.8;
+  if (out.length && out.at(-1)! > last) {
+    const k = (last - start) / Math.max(0.001, out.at(-1)! - start);
+    return out.map((x) => round(start + (x - start) * k));
+  }
+  return out;
+}
+
 function resolveLayer(
   l: LayerSpec,
   values: SlotValues,
   extras: ShotItem[],
   o: StoryOptions,
+  ctx: ShotTiming,
 ): ShotLayer | null {
   if (l.kind === 'text') {
     if (!keepRole(l.role, o.text)) return null;
-    const text = fillSlots(l.text, values);
+    let text = fillSlots(l.text, values);
     if (!text) return null;
-    return { ...l, text, font: l.font === 'auto' ? o.font : l.font };
+    if (l.accent && l.accentWords && !text.includes('*')) {
+      const w = text.split(' ');
+      const k = Math.max(1, Math.floor(w.length / 2));
+      text =
+        l.accentWords === 'last'
+          ? [...w.slice(0, w.length - k), `*${w.slice(w.length - k).join(' ')}*`].join(' ').trim()
+          : [`*${w.slice(0, k).join(' ')}*`, ...w.slice(k)].join(' ').trim();
+    }
+    return {
+      ...l,
+      text,
+      font: l.font === 'auto' ? o.font : l.font,
+      ...(l.anim ? { times: unitTimes(l, text, ctx) } : {}),
+    };
   }
   if (l.kind === 'photo') {
     const it = extras[l.slot];

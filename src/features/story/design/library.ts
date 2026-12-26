@@ -83,6 +83,28 @@ const caption = (t: string, o: TextOpts = {}) =>
 const shade = (color = 'rgba(0,0,0,0.38)'): LayerSpec => ({ kind: 'shape', shape: 'tint', color });
 const vignette: LayerSpec = { kind: 'shape', shape: 'vignette', color: 'rgba(0,0,0,0.55)' };
 const grain: LayerSpec = { kind: 'shape', shape: 'grain', color: 'rgba(255,255,255,0.08)' };
+const dust: LayerSpec = { kind: 'shape', shape: 'dust', color: 'rgba(255,255,255,0.55)' };
+const leak: LayerSpec = { kind: 'shape', shape: 'leak', color: '#ffb070' };
+const vhs: LayerSpec = { kind: 'shape', shape: 'vhs', color: '#fff' };
+const bokeh = (color = 'rgba(255,214,140,0.5)'): LayerSpec => ({
+  kind: 'shape',
+  shape: 'bokeh',
+  color,
+});
+/** The white light bar that sweeps across at the very end. */
+const lightbar: LayerSpec = {
+  kind: 'shape',
+  shape: 'lightbar',
+  color: '#fff',
+  x: 0,
+  w: 0.2,
+  keys: [
+    { at: 0, x: -0.3, opacity: 0 },
+    { at: 0.6, x: -0.3, opacity: 0 },
+    { at: 0.62, opacity: 1 },
+    { at: 1, x: 1.3, opacity: 1, ease: 'inOut' },
+  ],
+};
 const letterbox = (w = 0.11): LayerSpec => ({
   kind: 'shape',
   shape: 'letterbox',
@@ -115,6 +137,7 @@ export const DESIGNS: Design[] = [
         pick: 'best',
         camera: 'push',
         transition: 'fade',
+        fx: [{ kind: 'bw', until: 0.3 }],
         layers: [
           text('{title}', { upper: true, size: 0.13, y: 0.4, spacing: 0.12, keys: K.blurIn }),
           text('{subtitle}', {
@@ -133,15 +156,16 @@ export const DESIGNS: Design[] = [
       b(1, { camera: 'still', transition: 'flash' }),
       b(1, { camera: 'still', transition: 'cut' }),
       b(1, { camera: 'still', transition: 'cut' }),
-      b(4, { camera: 'tilt', transition: 'zoomblur' }),
-      b(4, { pick: 'landscape', camera: 'panRight', transition: 'whip' }),
+      b(4, { camera: 'tilt', transition: 'ripple', fx: [{ kind: 'settle', until: 0.25 }] }),
+      b(4, { pick: 'landscape', camera: 'reframe', transition: 'stretch' }),
+      b(4, { camera: 'push', transition: 'whipUp' }),
     ],
     outro: [
       b(6, {
         pick: 'best',
         camera: 'pull',
-        transition: 'lightleak',
-        layers: [text('{title}', { upper: true, size: 0.08, y: 0.48, keys: K.rise })],
+        transition: 'stretch',
+        layers: [text('{title}', { upper: true, size: 0.08, y: 0.48, keys: K.rise }), lightbar],
       }),
     ],
     fit: (p) =>
@@ -180,7 +204,7 @@ export const DESIGNS: Design[] = [
         pulse: true,
         layers: [caption('{date}', { x: 0.08, y: 0.12, align: 'left', size: 0.04, keys: K.hold })],
       }),
-      b(2, { camera: 'panLeft', transition: 'zoomblur' }),
+      b(2, { camera: 'panLeft', transition: 'snap' }),
       b(2, { layout: 'split2', transition: 'cut' }),
       b(2, { camera: 'push', transition: 'whip', pulse: true }),
     ],
@@ -282,6 +306,7 @@ export const DESIGNS: Design[] = [
   },
   {
     id: 'day-by-day',
+    twin: 'wrapped',
     name: 'Day by day',
     hint: '"Day 1, Day 2…" chapters through the trip',
     mood: 'clean',
@@ -410,8 +435,8 @@ export const DESIGNS: Design[] = [
       }),
     ],
     body: [
-      b(8, { camera: 'push', transition: 'fade', layers: [letterbox(), grain] }),
-      b(8, { camera: 'panRight', transition: 'lightleak', layers: [letterbox(), grain] }),
+      b(8, { camera: 'push', transition: 'fade', layers: [letterbox(), grain, dust] }),
+      b(8, { camera: 'panRight', transition: 'burn', layers: [letterbox(), grain, leak] }),
     ],
     outro: [
       b(8, {
@@ -524,8 +549,8 @@ export const DESIGNS: Design[] = [
       }),
     ],
     body: [
-      b(4, { layout: 'split3', transition: 'cut', layers: [grain] }),
-      b(2, { camera: 'push', transition: 'flash', layers: [grain] }),
+      b(4, { layout: 'split3', transition: 'burn', layers: [grain, dust] }),
+      b(2, { camera: 'push', transition: 'flash', layers: [grain, dust] }),
     ],
     outro: [b(4, { camera: 'pull', transition: 'dip', layers: [grain] })],
     fit: (p) =>
@@ -667,7 +692,7 @@ export const DESIGNS: Design[] = [
       b(8, {
         camera: 'push',
         transition: 'lightleak',
-        layers: [vignette],
+        layers: [vignette, bokeh('rgba(255,236,200,0.35)')],
         ramp: { from: 0.6, to: 0.45 },
       }),
       b(8, { camera: 'panLeft', transition: 'fade', layers: [vignette] }),
@@ -716,6 +741,7 @@ export const DESIGNS: Design[] = [
         transition: 'fade',
         layers: [
           grain,
+          dust,
           deco('{date} {year}', {
             size: 0.036,
             x: 0.92,
@@ -826,9 +852,9 @@ export const DESIGNS: Design[] = [
       }),
     ],
     body: [
-      b(2, { camera: 'push', transition: 'glitch', pulse: true }),
-      b(2, { camera: 'tilt', transition: 'cut', shake: true }),
-      b(2, { camera: 'push', transition: 'shutter' }),
+      b(2, { camera: 'push', transition: 'glitch', pulse: true, layers: [vhs] }),
+      b(2, { camera: 'tilt', transition: 'rgbsplit', fx: [{ kind: 'beatRgb' }] }),
+      b(2, { camera: 'push', transition: 'shutter', layers: [vhs] }),
     ],
     outro: [
       b(4, {
@@ -861,10 +887,10 @@ export const DESIGNS: Design[] = [
     ],
     body: [
       b(1, { camera: 'punch', transition: 'flash', shake: true }),
-      b(1, { camera: 'punch', transition: 'cut' }),
-      b(2, { camera: 'tilt', transition: 'zoomblur', pulse: true }),
+      b(1, { camera: 'punch', transition: 'blink' }),
+      b(2, { camera: 'tilt', transition: 'snap', fx: [{ kind: 'beatShake' }] }),
       b(1, { layout: 'split3', transition: 'cut' }),
-      b(1, { camera: 'punch', transition: 'glitch' }),
+      b(1, { camera: 'punch', transition: 'rgbsplit' }),
     ],
     outro: [b(4, { pick: 'best', camera: 'pull', transition: 'flash' })],
     fit: (p) =>
@@ -1004,7 +1030,7 @@ export const DESIGNS: Design[] = [
       }),
     ],
     body: [
-      b(4, { camera: 'push', transition: 'lightleak', layers: [vignette] }),
+      b(4, { camera: 'push', transition: 'lightleak', layers: [vignette, bokeh()] }),
       b(2, { camera: 'tilt', transition: 'flash', pulse: true }),
       b(2, { layout: 'split2', transition: 'cut' }),
     ],
@@ -1094,11 +1120,17 @@ export const DESIGNS: Design[] = [
       b(4, {
         pick: 'video',
         camera: 'punch',
-        transition: 'whip',
+        transition: 'whipUp',
         ramp: { from: 2.2, to: 0.4 },
         shake: true,
       }),
       b(2, { camera: 'push', transition: 'flash' }),
+      b(4, {
+        pick: 'video',
+        camera: 'punch',
+        transition: 'whipDown',
+        ramp: { from: 2.2, to: 0.4 },
+      }),
     ],
     outro: [
       b(4, { pick: 'video', camera: 'pull', transition: 'flash', ramp: { from: 1.6, to: 0.5 } }),
@@ -1110,6 +1142,402 @@ export const DESIGNS: Design[] = [
   },
 ];
 
+DESIGNS.push(
+  {
+    id: 'burst-montage',
+    name: 'Flash montage',
+    hint: 'A title, then bursts of one photo per beat, landing with a flash ripple',
+    mood: 'vibrant',
+    font: 'bold',
+    defaultTitle: 'highlights',
+    minItems: 8,
+    intro: [
+      b(6, {
+        pick: 'best',
+        camera: 'push',
+        transition: 'fade',
+        fx: [{ kind: 'bw', until: 0.35 }],
+        layers: [text('{title}', { upper: true, size: 0.12, spacing: 0.1, keys: K.blurIn })],
+      }),
+    ],
+    body: [
+      b(1, { camera: 'still', transition: 'cut' }),
+      b(1, { camera: 'still', transition: 'cut' }),
+      b(1, { camera: 'still', transition: 'cut' }),
+      b(1, { camera: 'still', transition: 'cut' }),
+      b(4, {
+        pick: 'best',
+        camera: 'push',
+        transition: 'ripple',
+        fx: [{ kind: 'settle', until: 0.3 }],
+      }),
+      b(4, { camera: 'reframe', transition: 'stretch' }),
+    ],
+    outro: [b(4, { pick: 'best', camera: 'pull', transition: 'whipUp', layers: [lightbar] })],
+    fit: (p) =>
+      total(p) >= 8
+        ? {
+            score: 52 + (fast(p) ? 10 : 0) + (p.music?.hits ? 6 : 0),
+            why: 'Bursts of photos on the beat, landing with a flash',
+          }
+        : null,
+  },
+  {
+    id: 'vhs-tape',
+    name: 'VHS tape',
+    hint: 'Home-video look: scan lines, a date stamp and RGB wobble',
+    mood: 'vintage',
+    font: 'sans',
+    defaultTitle: 'home video',
+    minItems: 4,
+    intro: [
+      b(4, {
+        pick: 'oldest',
+        camera: 'still',
+        transition: 'blink',
+        layers: [
+          vhs,
+          deco('PLAY ▶', {
+            size: 0.05,
+            x: 0.08,
+            y: 0.1,
+            align: 'left',
+            font: 'sans',
+            keys: K.hold,
+            shadow: false,
+          }),
+          text('{title}', { size: 0.08, font: 'sans', keys: K.rise }),
+        ],
+      }),
+    ],
+    body: [
+      b(4, {
+        camera: 'drift',
+        transition: 'rgbsplit',
+        layers: [
+          vhs,
+          deco('{date} {year}', {
+            size: 0.04,
+            x: 0.92,
+            y: 0.9,
+            align: 'right',
+            font: 'sans',
+            keys: K.hold,
+            color: '#f6f1d0',
+            shadow: false,
+          }),
+        ],
+      }),
+      b(4, { camera: 'push', transition: 'blink', layers: [vhs] }),
+    ],
+    outro: [
+      b(4, {
+        camera: 'still',
+        transition: 'rgbsplit',
+        layers: [
+          vhs,
+          deco('STOP ■', {
+            size: 0.05,
+            x: 0.08,
+            y: 0.1,
+            align: 'left',
+            font: 'sans',
+            keys: K.hold,
+            shadow: false,
+          }),
+        ],
+      }),
+    ],
+    fit: (p) =>
+      p.years >= 0.5 || p.videos >= 2 || is(p, 'family', 'friends')
+        ? {
+            score: 44 + (p.videos >= 2 ? 8 : 0) + (p.years >= 1 ? 6 : 0),
+            why: 'A home-video look with a date stamp',
+          }
+        : null,
+  },
+);
+
+DESIGNS.push(
+  {
+    id: 'cutout-reveal',
+    name: 'Cut-out reveal',
+    hint: 'Title letter by letter, then the subject holds while photos flick behind it',
+    mood: 'vibrant',
+    font: 'display',
+    defaultTitle: 'the trip',
+    minItems: 7,
+    intro: [
+      b(8, {
+        pick: 'best',
+        camera: 'push',
+        transition: 'fade',
+        fx: [{ kind: 'bw', until: 0.3 }],
+        layers: [
+          text('{title}', {
+            upper: true,
+            size: 0.17,
+            y: 0.38,
+            spacing: 0.06,
+            font: 'display',
+            keys: K.hold,
+            anim: { by: 'letter', style: 'blur', onBeats: true, at: 0.04 },
+          }),
+          text('{subtitle}', {
+            size: 0.036,
+            y: 0.44,
+            font: 'serif',
+            italic: true,
+            accent: '#f2d27a',
+            accentWords: 'last',
+            keys: K.hold,
+            anim: { by: 'word', style: 'rise', at: 0.6, step: 0.18 },
+          }),
+        ],
+      }),
+    ],
+    body: [
+      b(4, { camera: 'push', transition: 'dip' }),
+      b(1, { camera: 'still', transition: 'cut' }),
+      b(1, { camera: 'still', transition: 'cut' }),
+      b(1, { camera: 'still', transition: 'cut' }),
+      b(1, { camera: 'still', transition: 'cut' }),
+      b(4, { cutout: 'reveal', flicks: 3, camera: 'still', transition: 'cut', match: true }),
+      b(4, { camera: 'still', transition: 'stretch', match: true }),
+      b(4, { camera: 'reframe', transition: 'whipUp' }),
+    ],
+    outro: [
+      b(4, {
+        pick: 'best',
+        camera: 'pull',
+        transition: 'stretch',
+        match: true,
+        layers: [lightbar],
+      }),
+    ],
+    fit: (p) =>
+      p.photos >= 7 && (is(p, 'trip', 'festival') || p.days >= 2 || p.landscapes > 0.3)
+        ? {
+            score: 64 + (is(p, 'trip') ? 10 : 0),
+            why: 'The subject holds still while photos flick behind it',
+          }
+        : null,
+  },
+  {
+    id: 'sticker-pop',
+    name: 'Sticker pop',
+    hint: 'Your people and things pop out as white-edged stickers on the beat',
+    mood: 'vibrant',
+    font: 'bold',
+    defaultTitle: 'best day ever',
+    minItems: 5,
+    intro: [
+      b(4, {
+        cutout: 'pop',
+        camera: 'push',
+        transition: 'fade',
+        layers: [
+          text('{title}', {
+            upper: true,
+            size: 0.12,
+            y: 0.16,
+            font: 'display',
+            keys: K.hold,
+            anim: { by: 'word', style: 'pop', onBeats: true },
+          }),
+        ],
+      }),
+    ],
+    body: [
+      b(4, { cutout: 'pop', camera: 'push', transition: 'snap' }),
+      b(2, { camera: 'drift', transition: 'cut', pulse: true }),
+      b(2, { camera: 'tilt', transition: 'blink' }),
+    ],
+    outro: [b(4, { cutout: 'pop', pick: 'best', camera: 'pull', transition: 'snap' })],
+    fit: (p) =>
+      p.photos >= 5 && (p.people > 0.3 || theme(p, 'dog', 'cat', 'food'))
+        ? {
+            score: 54 + (is(p, 'friends', 'birthday', 'party') ? 10 : 0),
+            why: 'People and things pop out as stickers',
+          }
+        : null,
+  },
+  {
+    id: 'depth',
+    name: '3D photos',
+    hint: 'The subject floats forward from the background, with shape reveals',
+    mood: 'clean',
+    font: 'serif',
+    defaultTitle: 'moments',
+    minItems: 4,
+    intro: [
+      b(8, {
+        cutout: 'parallax',
+        pick: 'best',
+        camera: 'push',
+        transition: 'fade',
+        layers: [
+          text('{title}', {
+            font: 'serif',
+            size: 0.11,
+            y: 0.3,
+            behind: true,
+            keys: K.hold,
+            anim: { by: 'letter', style: 'blur', step: 0.08 },
+          }),
+        ],
+      }),
+    ],
+    body: [
+      b(8, { cutout: 'parallax', camera: 'push', transition: 'shape', maskShape: 'circle' }),
+      b(8, { cutout: 'parallax', camera: 'panRight', transition: 'shape', maskShape: 'arch' }),
+    ],
+    outro: [b(8, { cutout: 'parallax', camera: 'pull', transition: 'fade' })],
+    fit: (p) =>
+      p.photos >= 4
+        ? {
+            score: 44 + (slow(p) ? 12 : 0) + (p.landscapes > 0.4 ? 4 : 0),
+            why: 'Photos with depth: the subject floats forward',
+          }
+        : null,
+  },
+);
+
+/**
+ * Kinetic text for each design's title and subtitle: how the letters or
+ * words land. Kept here, apart from the layouts, so each design reads simply.
+ */
+const KINETIC: Record<
+  string,
+  { title?: Partial<TextLayer>; subtitle?: Partial<TextLayer>; deco?: Partial<TextLayer> }
+> = {
+  'travel-title': {
+    title: {
+      font: 'display',
+      size: 0.17,
+      spacing: 0.06,
+      anim: { by: 'letter', style: 'blur', onBeats: true, at: 0.04 },
+      keys: K.hold,
+    },
+    subtitle: {
+      font: 'serif',
+      italic: true,
+      color: '#ffffff',
+      accent: '#f2d27a',
+      accentWords: 'last',
+      anim: { by: 'word', style: 'rise', at: 0.55, step: 0.18 },
+      keys: K.hold,
+    },
+  },
+  recap: {
+    title: {
+      font: 'display',
+      size: 0.18,
+      anim: { by: 'letter', style: 'pop', step: 0.05 },
+      keys: K.hold,
+    },
+  },
+  pov: { title: { anim: { by: 'word', style: 'rise', step: 0.14 } } },
+  countdown: { deco: { font: 'display', anim: { by: 'letter', style: 'flip', step: 0.05 } } },
+  'day-by-day': {
+    deco: {
+      box: undefined,
+      highlight: 'rgba(255,210,63,0.9)',
+      color: '#111',
+      shadow: false,
+      anim: { by: 'letter', style: 'type', step: 0.05 },
+    },
+  },
+  'magazine-cover': {
+    title: { behind: true, anim: { by: 'letter', style: 'drop', step: 0.06 } },
+    subtitle: { accent: '#ffd23f', accentWords: 'last' },
+  },
+  'birthday-bash': {
+    title: { font: 'display', size: 0.17, anim: { by: 'word', style: 'drop', onBeats: true } },
+  },
+  'wedding-film': { title: { anim: { by: 'word', style: 'blur', step: 0.35, at: 0.08 } } },
+  'neon-night': {
+    title: { font: 'display', size: 0.17, anim: { by: 'letter', style: 'pop', onBeats: true } },
+  },
+  'hype-drop': {
+    title: { font: 'display', size: 0.17, anim: { by: 'word', style: 'drop', onBeats: true } },
+  },
+  'slow-love': { title: { anim: { by: 'letter', style: 'blur', step: 0.09, at: 0.08 } } },
+  'weekend-diary': { title: { font: 'mono', anim: { by: 'letter', style: 'type', step: 0.06 } } },
+  'vhs-tape': {
+    title: { font: 'mono', anim: { by: 'letter', style: 'type', step: 0.07 } },
+    deco: { font: 'mono' },
+  },
+  'cinematic-bars': { title: { anim: { by: 'letter', style: 'blur', step: 0.08, at: 0.1 } } },
+  'burst-montage': {
+    title: {
+      font: 'display',
+      size: 0.18,
+      anim: { by: 'letter', style: 'blur', onBeats: true, at: 0.05 },
+    },
+  },
+  'festival-lights': { title: { anim: { by: 'word', style: 'rise', step: 0.25 } } },
+  'pet-cam': { title: { anim: { by: 'word', style: 'pop', step: 0.15 } } },
+  foodie: { title: { highlight: undefined, anim: { by: 'word', style: 'slide', step: 0.16 } } },
+  'polaroid-drop': { title: { anim: { by: 'letter', style: 'wave', step: 0.06 } } },
+  throwback: { title: { anim: { by: 'letter', style: 'blur', step: 0.08 } } },
+  'split-screen': {
+    title: { font: 'display', anim: { by: 'word', style: 'slide', onBeats: true } },
+  },
+  'photo-dump': { title: { anim: { by: 'letter', style: 'wave', step: 0.05 } } },
+};
+
+// Subject effects and shape reveals added to existing designs.
+const EXTRA: Record<string, BlockSpec[]> = {
+  'travel-title': [
+    b(4, { cutout: 'reveal', flicks: 3, camera: 'still', transition: 'cut', match: true }),
+  ],
+  'hype-drop': [b(4, { pick: 'video', cutout: 'lift', camera: 'punch', transition: 'flash' })],
+  'velocity-flash': [b(4, { pick: 'video', cutout: 'lift', camera: 'punch', transition: 'flash' })],
+  'wedding-film': [
+    b(8, { camera: 'push', transition: 'shape', maskShape: 'heart', layers: [vignette] }),
+  ],
+  'festival-lights': [
+    b(4, { camera: 'push', transition: 'shape', maskShape: 'circle', layers: [vignette, bokeh()] }),
+  ],
+  'polaroid-drop': [b(4, { cutout: 'pop', camera: 'drift', transition: 'cut' })],
+};
+for (const d of DESIGNS) d.body.push(...(EXTRA[d.id] ?? []));
+
+for (const d of DESIGNS) {
+  const k = KINETIC[d.id];
+  if (!k) continue;
+  for (const block of [...d.intro, ...d.body, ...d.outro]) {
+    block.layers = block.layers?.map((l) => {
+      if (l.kind !== 'text') return l;
+      const patch = l.text.includes('{title}')
+        ? k.title
+        : l.text.includes('{subtitle}')
+          ? k.subtitle
+          : l.role === 'deco'
+            ? k.deco
+            : undefined;
+      return patch ? { ...l, ...patch } : l;
+    });
+  }
+}
+
+for (const d of DESIGNS)
+  d.usesSubject = [...d.intro, ...d.body, ...d.outro].some(
+    (b) => !!b.cutout || !!b.match || !!b.layers?.some((l) => l.kind === 'text' && l.behind),
+  );
+
+/** Designs made while the page is open (from a reference reel). Memory only. */
+const RUNTIME = new Map<string, Design>();
+
+export function registerDesign(d: Design) {
+  RUNTIME.set(d.id, d);
+}
+
+export function forgetDesign(id: string) {
+  RUNTIME.delete(id);
+}
+
 export function designById(id: string | undefined): Design | undefined {
-  return id ? DESIGNS.find((d) => d.id === id) : undefined;
+  return id ? (RUNTIME.get(id) ?? DESIGNS.find((d) => d.id === id)) : undefined;
 }

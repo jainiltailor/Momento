@@ -15,6 +15,8 @@ import type { Platform, Shot, ShotItem } from './plan.ts';
 import { gradeForStory } from './grade.ts';
 import type { StoryPlan } from './plan.ts';
 import { useStoryClock } from './clock.ts';
+import { attachSubject, subjectNeeds } from './subjects.ts';
+import { useCutouts } from '../cutout/store.ts';
 import { playSfx, sfxCues } from './sfx.ts';
 
 const PREVIEW_W = 360;
@@ -106,6 +108,14 @@ export function StoryPreview({
           videos.current.set(id, v);
         }
       }
+      // Subjects for cut-out effects, made once per photo (memory only).
+      for (const [id, need] of subjectNeeds(plan)) {
+        if (cancelled) return;
+        const src = photos.current.get(id);
+        if (!src || (src.subject && (!need.plate || src.plate))) continue;
+        const mask = await useCutouts.getState().subject(id);
+        if (mask && !cancelled) photos.current.set(id, attachSubject(src, mask, need.plate));
+      }
       if (!cancelled) setReady(true);
     })();
     const photoMap = photos.current;
@@ -138,9 +148,16 @@ export function StoryPreview({
       // Slow motion: play at the ramp's speed so the preview matches the video.
       const rate = Math.min(4, Math.max(0.25, rateAt(shot, local)));
       if (Math.abs(v.playbackRate - rate) > 0.05) v.playbackRate = rate;
-      if (!playing || Math.abs(v.currentTime - want) > 0.3)
-        v.currentTime = Math.min(want, (v.duration || want) - 0.05);
-      if (playing && v.paused) void v.play().catch(() => undefined);
+      const frozen =
+        shot.freezeAt !== undefined && local >= shot.freezeAt * (shot.end - shot.start);
+      if (frozen) {
+        if (!v.paused) v.pause();
+        if (Math.abs(v.currentTime - want) > 0.05) v.currentTime = want;
+      } else {
+        if (!playing || Math.abs(v.currentTime - want) > 0.3)
+          v.currentTime = Math.min(want, (v.duration || want) - 0.05);
+        if (playing && v.paused) void v.play().catch(() => undefined);
+      }
       return { image: v, width: v.videoWidth, height: v.videoHeight, faces: null };
     };
     if (!playing) {

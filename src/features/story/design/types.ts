@@ -59,10 +59,47 @@ export interface TextLayer extends LayerBase {
   /** Extra space between letters, as a share of the letter size. */
   spacing?: number;
   italic?: boolean;
+  /**
+   * Kinetic text: letters or words come in one at a time with a style, every
+   * `step` seconds or on each beat, starting `at` (0..1) into the shot.
+   */
+  anim?: {
+    by: 'letter' | 'word';
+    style: TextAnim;
+    step?: number;
+    onBeats?: boolean;
+    at?: number;
+  };
+  /** Words wrapped in *stars* are drawn in this colour (and font, if given). */
+  accent?: string;
+  /** With no stars in the text: give the accent to the last words (half of them, at least one). */
+  accentWords?: 'last' | 'first';
+  accentFont?: FontId;
+  /** A highlight bar grows behind the text, in this colour. */
+  highlight?: string;
+  /** Drawn behind the shot's main subject (needs a cut-out; see M30). */
+  behind?: boolean;
+  /** Filled in by the compiler: seconds into the shot each letter or word lands. */
+  times?: number[];
 }
 
+export type TextAnim = 'blur' | 'drop' | 'pop' | 'type' | 'slide' | 'wave' | 'rise' | 'flip';
+
 export type ShapeKind =
-  'bar' | 'frame' | 'vignette' | 'tint' | 'letterbox' | 'circle' | 'line' | 'grain' | 'gradient';
+  | 'bar'
+  | 'frame'
+  | 'vignette'
+  | 'tint'
+  | 'letterbox'
+  | 'circle'
+  | 'line'
+  | 'grain'
+  | 'gradient'
+  | 'leak'
+  | 'vhs'
+  | 'dust'
+  | 'bokeh'
+  | 'lightbar';
 
 export interface ShapeLayer extends LayerBase {
   kind: 'shape';
@@ -103,7 +140,9 @@ export type Camera =
   | 'tilt'
   | 'punch'
   | 'still'
-  | 'drift';
+  | 'drift'
+  /** A punch-in that eases into a new framing. */
+  | 'reframe';
 
 /** What goes in a block's main photo. */
 export type PickRule =
@@ -123,6 +162,16 @@ export interface BlockSpec {
   shake?: boolean;
   /** Videos in this block play at this speed (velocity, slow motion). */
   ramp?: { from: number; to: number };
+  /** Picture effects across the shot: black and white into colour, exposure settling, beat pulses. */
+  fx?: import('../plan.ts').ShotFx[];
+  /** Subject effects: hold the cut-out while photos flick behind it, pop it out, depth, or freeze and lift. */
+  cutout?: 'reveal' | 'pop' | 'parallax' | 'lift';
+  /** reveal: how many photos flick past behind the subject. */
+  flicks?: number;
+  /** Keep the subject in the same spot as the shots around it (a match cut). */
+  match?: boolean;
+  /** For the 'shape' transition. */
+  maskShape?: import('../plan.ts').MaskShape;
   /** layout 'card': a plain title card. */
   card?: { title: string; subtitle?: string };
   /** A small corner label. */
@@ -148,6 +197,8 @@ export interface Design {
   /** Repeats until the song is filled. */
   body: BlockSpec[];
   outro: BlockSpec[];
+  /** Filled in: some block lifts the subject out (cut-out effects, text behind the subject). */
+  usesSubject?: boolean;
   /** How well it fits these photos and song: a score (higher is better) and why. Null = not suitable. */
   fit: (p: MediaProfile) => { score: number; why: string } | null;
 }

@@ -29,7 +29,8 @@ interface MusicState {
 
 let generation = 0;
 
-async function analyse(samples: Float32Array): Promise<MusicAnalysis> {
+/** Beat analysis off the main thread when possible (also used for reference reels). */
+export async function analyse(samples: Float32Array): Promise<MusicAnalysis> {
   if (typeof Worker !== 'undefined') {
     const worker = new Worker(new URL('./music.worker.ts', import.meta.url), { type: 'module' });
     try {

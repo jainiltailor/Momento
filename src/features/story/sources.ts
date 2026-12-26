@@ -8,7 +8,8 @@ import type { Shot, ShotItem, StoryPlan } from './plan.ts';
 import { itemsInPlan, videoTime } from './frame.ts';
 import { context2d, createCanvas, type AnyCanvas } from '../../lib/canvas.ts';
 import { subjectLayer, swapBackground } from '../../lib/render/subject.ts';
-import { maskOf } from '../cutout/store.ts';
+import { maskOf, useCutouts } from '../cutout/store.ts';
+import { attachSubject, subjectNeeds } from './subjects.ts';
 import { maskCoverage } from '../cutout/mask.ts';
 import type { Mask } from '../cutout/cutout.worker.ts';
 
@@ -78,6 +79,12 @@ export class RenderSources {
       }
       done += 1;
       onProgress?.(done, used.length);
+    }
+    for (const [id, need] of subjectNeeds(plan)) {
+      const src = this.photos.get(id);
+      if (!src) continue;
+      const mask = await useCutouts.getState().subject(id);
+      if (mask) this.photos.set(id, attachSubject(src, mask, need.plate));
     }
   }
 

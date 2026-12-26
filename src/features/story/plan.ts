@@ -34,7 +34,24 @@ export type Transition =
   /** A hard edge sweeps across, revealing the next shot (then and now). */
   | 'wipe'
   /** A book page turning (album flipbook). */
-  | 'pageturn';
+  | 'pageturn'
+  /** Vertical whips, up or down, with motion streaks. */
+  | 'whipUp'
+  | 'whipDown'
+  /** The old shot stretches and smears upward into the new one. */
+  | 'stretch'
+  /** White flash with a ripple wobble; the new shot lands bright and settles. */
+  | 'ripple'
+  /** A blink: two black frames, then the cut. */
+  | 'blink'
+  /** A fast snap zoom with a radial blur. */
+  | 'snap'
+  /** A warm film burn across the cross-fade. */
+  | 'burn'
+  /** RGB split that settles, softer than glitch. */
+  | 'rgbsplit'
+  /** The new shot opens inside a shape (circle, heart, arch or the title's letters) that grows. */
+  | 'shape';
 /** single, split screens, a grid, three vertical strips, or a "photo dump" stack of polaroids. */
 export type ShotLayout = 'single' | 'split2' | 'split3' | 'grid4' | 'stack' | 'card';
 
@@ -74,6 +91,15 @@ export const TRANSITION_TIME: Record<Transition, number> = {
   dip: 0.5,
   wipe: 0.45,
   pageturn: 0.7,
+  whipUp: 0.3,
+  whipDown: 0.3,
+  stretch: 0.36,
+  ripple: 0.5,
+  blink: 0.12,
+  snap: 0.22,
+  burn: 0.6,
+  rgbsplit: 0.26,
+  shape: 0.55,
 };
 
 export interface StoryMoment {
@@ -94,6 +120,8 @@ export interface StoryMedia {
   moments?: StoryMoment[];
   /** Width / height. */
   aspect?: number;
+  /** Something clearly stands out (a subject to lift out), when checked. */
+  subject?: boolean;
 }
 
 /** Music for the chosen clip, with times relative to the clip start. */
@@ -160,6 +188,32 @@ export interface StoryOptions {
   endCard?: string;
 }
 
+export type MaskShape = 'circle' | 'heart' | 'arch' | 'letters';
+
+/** Subject effects. Times are shares of the shot's length. */
+export type ShotCutout =
+  /** The subject stays put while these photos flick past behind it, then the whole photo lands. */
+  | { kind: 'reveal'; backs: ShotItem[]; until: number }
+  /** The subject pops out with a white outline over a dimmed copy, then the photo returns. */
+  | { kind: 'pop'; until: number }
+  /** The subject moves more than the background: depth. */
+  | { kind: 'parallax' }
+  /** From `at`, the picture freezes, the background dims and the subject glows. */
+  | { kind: 'lift'; at: number };
+
+/** Effects across a whole shot. Times are shares of the shot's length. */
+export type ShotFx =
+  /** Starts in black and white and turns to colour by `until`. */
+  | { kind: 'bw'; until: number }
+  /** Starts over-exposed and settles to normal by `until`. */
+  | { kind: 'settle'; until: number }
+  /** A small shake on every beat inside the shot. */
+  | { kind: 'beatShake' }
+  /** An RGB split pulse on every beat inside the shot. */
+  | { kind: 'beatRgb' }
+  /** The whole shot in black and white. */
+  | { kind: 'mono' };
+
 export interface ShotItem {
   id: string;
   kind: 'image' | 'video';
@@ -205,6 +259,16 @@ export interface Shot {
   transitionTime?: number;
   /** Words spoken in this shot's video, seconds from the shot's start (speech captions). */
   speech?: Array<{ text: string; start: number; end: number }>;
+  /** Picture effects across the shot (see fx/post.ts). */
+  fx?: ShotFx[];
+  /** Effects with the photo's subject lifted out (see fx/cutout.ts). */
+  cutout?: ShotCutout;
+  /** Frame the subject in the same place as the shots around it (a match cut). */
+  match?: boolean;
+  /** For the 'shape' transition. */
+  maskShape?: MaskShape;
+  /** Video shots: the picture freezes here (0..1 through the shot). */
+  freezeAt?: number;
   /** Design layers drawn over the shot: text, shapes and extra photos (see design/). */
   layers?: ShotLayer[];
 }

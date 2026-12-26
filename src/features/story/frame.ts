@@ -15,6 +15,9 @@ import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import type { FaceBox } from '../analysis/faces.ts';
 import { transitionTime } from './timeline.ts';
 import { drawLayers } from './design/layers.ts';
+import { applyPost } from './fx/post.ts';
+import { beatPulse, postFor } from './fx/schedule.ts';
+import { drawCutoutShot, hasSubject, shapePath } from './fx/cutout.ts';
 import type { Platform } from './plan.ts';
 import { type Shot, type ShotItem, type StoryPlan } from './plan.ts';
 
@@ -23,6 +26,14 @@ export interface FrameSource {
   width: number;
   height: number;
   faces: FaceBox[] | null;
+  /** The photo's subject alone (transparent elsewhere), same size, when a story effect needs it. */
+  subject?: CanvasImageSource;
+  /** Where the subject is, 0..1 of the picture. */
+  subjectBox?: { x0: number; y0: number; x1: number; y1: number };
+  /** The photo with the subject filled in from around it (for depth). */
+  plate?: CanvasImageSource;
+  /** Drawn as a layer over something else: no blurred backdrop. */
+  layer?: boolean;
 }
 
 /** Returns the picture for an item at `localTime` seconds into its shot. */
@@ -87,6 +98,8 @@ const side = () => Math.max(zone.left, zone.right);
 
 /** Where a video is, seconds, `local` seconds into its shot, following the shot's speed ramp. */
 export function videoTime(shot: Shot, item: ShotItem, local: number): number {
+  if (shot.freezeAt !== undefined)
+    local = Math.min(local, shot.freezeAt * Math.max(0.001, shot.end - shot.start));
   const r = shot.ramp;
   if (!r) return item.srcIn + local;
   const len = Math.max(0.001, shot.end - shot.start);
@@ -145,6 +158,12 @@ function beatFx(shot: Shot, local: number, W: number, H: number) {
   let dx = 0;
   let dy = 0;
   let rot = 0;
+  if (shot.fx?.some((f) => f.kind === 'beatShake')) {
+    const k = beatPulse(shot, local, 0.08);
+    dx += Math.sin(local * 97) * W * 0.012 * k;
+    dy += Math.cos(local * 73) * H * 0.008 * k;
+    rot += Math.sin(local * 51) * 0.01 * k;
+  }
   if (shot.shake && local < 0.4) {
     const decay = (1 - local / 0.4) ** 2;
     dx = Math.sin(local * 95) * W * 0.016 * decay;
@@ -215,14 +234,15 @@ function drawCover(
   scale: number,
   ox: number,
   oy: number,
+  anchor?: { x: number; y: number },
 ) {
-  if (cropCutsFaces(src.width, src.height, r.w / r.h, src.faces)) {
+  if (!anchor && cropCutsFaces(src.width, src.height, r.w / r.h, src.faces)) {
     // A crop would cut someone: show the whole picture on a soft copy instead.
     ctx.save();
     ctx.beginPath();
     ctx.rect(r.x, r.y, r.w, r.h);
     ctx.clip();
-    drawBlurred(ctx, src, r, 0.25);
+    if (!src.layer) drawBlurred(ctx, src, r, 0.25);
     const k = Math.min(r.w / src.width, r.h / src.height) * (1 + (scale - 1) * 0.4);
     const w = src.width * k;
     const h = src.height * k;
@@ -235,8 +255,15 @@ function drawCover(
   const sh = crop.sh / scale;
   let cx = Math.min(src.width - sw / 2, Math.max(sw / 2, crop.sx + crop.sw / 2 + ox * crop.sw));
   let cy = Math.min(src.height - sh / 2, Math.max(sh / 2, crop.sy + crop.sh / 2 + oy * crop.sh));
-  // Pans and push-ins never move faces out of the frame.
-  if (src.faces?.length) {
+  if (anchor && src.subjectBox) {
+    // Match cut: the subject's centre goes to the same spot of the frame every time.
+    const b = src.subjectBox;
+    const sx = ((b.x0 + b.x1) / 2) * src.width;
+    const sy = ((b.y0 + b.y1) / 2) * src.height;
+    cx = Math.min(src.width - sw / 2, Math.max(sw / 2, sx - (anchor.x - 0.5) * sw));
+    cy = Math.min(src.height - sh / 2, Math.max(sh / 2, sy - (anchor.y - 0.5) * sh));
+  } else if (src.faces?.length) {
+    // Pans and push-ins never move faces out of the frame.
     const b = faceBox(src.width, src.height, src.faces);
     if (b.x1 - b.x0 <= sw) cx = Math.min(Math.max(cx, b.x1 - sw / 2), b.x0 + sw / 2);
     if (b.y1 - b.y0 <= sh) cy = Math.min(Math.max(cy, b.y1 - sh / 2), b.y0 + sh / 2);
@@ -404,11 +431,21 @@ function drawShot(
   t: number,
   W: number,
   H: number,
-  sourceAt: SourceAt,
+  sourceAtIn: SourceAt,
   extraScale = 1,
   font: FontId = 'bold',
+  mode?: 'subject' | 'plate',
 ) {
   const local = t - shot.start;
+  // Subject mode draws only the lifted-out subject, in exactly the photo's place.
+  const sourceAt: SourceAt = mode
+    ? (item, s, l) => {
+        const src = sourceAtIn(item, s, l);
+        const img = mode === 'subject' ? src?.subject : (src?.plate ?? src?.image);
+        return src && img ? { ...src, image: img, layer: mode === 'subject' } : null;
+      }
+    : sourceAtIn;
+  const anchor = shot.match ? { x: 0.5, y: 0.44 } : undefined;
   if (shot.layout === 'stack') {
     drawStack(ctx, shot, t, W, H, sourceAt);
     return;
@@ -445,6 +482,7 @@ function drawShot(
     const item = shot.items[i] ?? shot.items[0]!;
     const src = sourceAt(item, shot, local);
     if (!src) {
+      if (mode) return;
       ctx.fillStyle = '#111';
       ctx.fillRect(r.x, r.y, r.w, r.h);
       return;
@@ -463,7 +501,7 @@ function drawShot(
       return;
     }
     if (shot.layout === 'single' && shot.fit === 'frame') {
-      drawBlurred(ctx, src, r);
+      if (!src.layer) drawBlurred(ctx, src, r);
       const ratio = src.width / src.height;
       const s = 1 + (scale - 1) * 0.5;
       let w = W * 0.9 * s;
@@ -474,20 +512,22 @@ function drawShot(
       }
       const x = (W - w) / 2 + ox * W * 0.5;
       const y = (H - h) / 2 - H * 0.02;
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.4)';
-      ctx.shadowBlur = W * 0.04;
-      ctx.shadowOffsetY = W * 0.012;
-      ctx.fillStyle = '#000';
-      ctx.fillRect(x, y, w, h);
-      ctx.restore();
+      if (!src.layer) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.4)';
+        ctx.shadowBlur = W * 0.04;
+        ctx.shadowOffsetY = W * 0.012;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+      }
       ctx.save();
       roundedClip(ctx, x, y, w, h, W * 0.018);
       ctx.drawImage(src.image, 0, 0, src.width, src.height, x, y, w, h);
       ctx.restore();
       return;
     }
-    drawCover(ctx, src, r, scale, ox, oy);
+    drawCover(ctx, src, r, scale, ox, oy, anchor);
   });
   ctx.restore();
 }
@@ -805,6 +845,42 @@ function glitchOverlay(ctx: AnyContext2D, raw: number, seed: number, W: number, 
 }
 
 /** A warm light leak sweeping across the frame. */
+let letters: { canvas: AnyCanvas; ctx: AnyContext2D } | null = null;
+function lettersScratch(W: number, H: number) {
+  if (!letters || letters.canvas.width !== W || letters.canvas.height !== H) {
+    const canvas = createCanvas(W, H);
+    letters = { canvas, ctx: canvas.getContext('2d', { alpha: true }) as AnyContext2D };
+  }
+  letters.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  letters.ctx.clearRect(0, 0, W, H);
+  return letters;
+}
+
+function firstText(shot: Shot): string | undefined {
+  const l = shot.layers?.find((x) => x.kind === 'text');
+  return l?.kind === 'text' ? l.text.replace(/\*/g, '') : undefined;
+}
+
+/** A warm film burn: hot orange blooms that flare and fade across the cut. */
+function filmBurn(ctx: AnyContext2D, raw: number, seed: number, W: number, H: number) {
+  const a = Math.sin(Math.PI * raw);
+  if (a <= 0.01) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 3; k += 1) {
+    const x = W * (0.2 + 0.6 * noise(seed + k, 1.7)) + W * 0.3 * (raw - 0.5) * (k % 2 ? 1 : -1);
+    const y = H * (0.15 + 0.7 * noise(seed + k, 4.1));
+    const r = Math.max(W, H) * (0.35 + 0.3 * raw);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,236,190,${0.95 * a})`);
+    g.addColorStop(0.35, `rgba(255,140,40,${0.7 * a})`);
+    g.addColorStop(1, 'rgba(120,20,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
+}
+
 function lightLeak(ctx: AnyContext2D, raw: number, W: number, H: number) {
   const a = Math.sin(Math.PI * raw);
   if (a <= 0.01) return;
@@ -859,7 +935,10 @@ export function drawFrame(
   const prev = plan.shots[index - 1];
   const active = raw < 1;
   const font = plan.title?.font ?? 'bold';
-  const draw = (s: Shot, scale = 1) => drawShot(ctx, s, t, W, H, sourceAt, scale, font);
+  const draw = (s: Shot, scale = 1) => {
+    if (!drawCutoutShot(ctx, s, t, W, H, sourceAt, drawShot, font, scale))
+      drawShot(ctx, s, t, W, H, sourceAt, scale, font);
+  };
 
   if (!active) {
     draw(shot);
@@ -970,11 +1049,90 @@ export function drawFrame(
         ctx.fillRect(0, 0, W, H);
         break;
       }
+      case 'whipUp':
+      case 'whipDown': {
+        // A vertical whip: the old shot leaves, the new one follows, smeared by the speed.
+        const dir = shot.transition === 'whipUp' ? -1 : 1;
+        const off = ease(raw);
+        ctx.save();
+        ctx.translate(0, dir * H * off);
+        if (prev) draw(prev);
+        ctx.translate(0, -dir * H);
+        draw(shot);
+        ctx.restore();
+        break;
+      }
+      case 'stretch': {
+        // The old shot stretches upward and away; the new one lands from the stretch.
+        const s = raw < 0.5 ? prev : shot;
+        const k = raw < 0.5 ? raw * 2 : (1 - raw) * 2;
+        ctx.save();
+        ctx.translate(W / 2, raw < 0.5 ? 0 : H);
+        ctx.scale(1 + 0.05 * k, 1 + 0.9 * k * k);
+        ctx.translate(-W / 2, raw < 0.5 ? 0 : -H);
+        if (s) draw(s);
+        ctx.restore();
+        break;
+      }
+      case 'ripple': {
+        if (raw < 0.42 && prev) draw(prev);
+        else draw(shot);
+        break;
+      }
+      case 'blink': {
+        if (raw >= 0.6) draw(shot);
+        break;
+      }
+      case 'snap':
+        draw(shot, 1 + 0.2 * (1 - easeOut(raw)));
+        break;
+      case 'shape': {
+        // The new shot opens inside a growing shape (or the title's letters).
+        if (prev) draw(prev);
+        const shape = shot.maskShape ?? 'circle';
+        const e = ease(raw);
+        if (shape === 'letters') {
+          const word = (plan.title?.text ?? firstText(shot) ?? '★').toUpperCase();
+          const s2 = lettersScratch(W, H);
+          drawShot(s2.ctx, shot, t, W, H, sourceAt, 1, font);
+          s2.ctx.globalCompositeOperation = 'destination-in';
+          s2.ctx.fillStyle = '#fff';
+          const px =
+            Math.min(H * 0.5, (W * 1.1) / Math.max(1, word.length * 0.55)) * (1 + 5 * e * e);
+          s2.ctx.font = fontCss('display', px);
+          s2.ctx.textAlign = 'center';
+          s2.ctx.textBaseline = 'middle';
+          s2.ctx.fillText(word, W / 2, H / 2);
+          if (e > 0.7) {
+            s2.ctx.globalAlpha = (e - 0.7) / 0.3;
+            s2.ctx.fillRect(0, 0, W, H);
+          }
+          s2.ctx.globalCompositeOperation = 'source-over';
+          s2.ctx.globalAlpha = 1;
+          ctx.drawImage(s2.canvas, 0, 0);
+        } else {
+          ctx.save();
+          shapePath(ctx, shape, W / 2, H / 2, Math.hypot(W, H) * 0.75 * e + 1);
+          ctx.clip();
+          draw(shot);
+          ctx.restore();
+        }
+        break;
+      }
+      case 'burn': {
+        if (prev) draw(prev);
+        ctx.save();
+        ctx.globalAlpha = q;
+        draw(shot);
+        ctx.restore();
+        break;
+      }
       default:
         draw(shot);
     }
   }
   setFilter(false);
+  applyPost(ctx, W, H, postFor(shot, t, raw, active));
 
   if (active) {
     if (shot.transition === 'flash') {
@@ -992,9 +1150,41 @@ export function drawFrame(
       ctx.fillRect(0, H - bar, W, H * 0.003);
     } else if (shot.transition === 'lightleak') {
       lightLeak(ctx, raw, W, H);
+    } else if (shot.transition === 'ripple') {
+      // The white flash at the middle of the ripple.
+      const a = Math.max(0, 1 - Math.abs(raw - 0.42) / 0.3);
+      ctx.fillStyle = `rgba(255,255,255,${0.85 * a})`;
+      ctx.fillRect(0, 0, W, H);
+    } else if (shot.transition === 'burn') {
+      filmBurn(ctx, raw, index, W, H);
     }
   }
-  drawLayers(ctx, shot, t, W, H, sourceAt);
+  if (active && prev?.layers?.length) {
+    // The old shot's text stays on top while the pictures change, then fades;
+    // through a dip it stays bright while the photo goes dark.
+    ctx.save();
+    ctx.globalAlpha = shot.transition === 'dip' ? (raw < 0.5 ? 1 : 1 - (raw - 0.5) * 2) : 1 - q;
+    drawLayers(ctx, prev, Math.min(t, prev.end - 0.001), W, H, sourceAt);
+    ctx.restore();
+  }
+  // Text behind the subject: the text, then the subject drawn again on top of it.
+  if (shot.layers?.some((l) => l.kind === 'text' && l.behind) && !active) {
+    drawLayers(ctx, shot, t, W, H, sourceAt, 'behind');
+    if (hasSubject(shot, sourceAt, t - shot.start)) {
+      setFilter(true);
+      drawShot(ctx, shot, t, W, H, sourceAt, 1, font, 'subject');
+      setFilter(false);
+    }
+    drawLayers(ctx, shot, t, W, H, sourceAt, 'front');
+  } else drawLayers(ctx, shot, t, W, H, sourceAt);
+  // The reveal lands with a flash.
+  if (shot.cutout?.kind === 'reveal') {
+    const d = t - shot.start - shot.cutout.until * (shot.end - shot.start);
+    if (d >= 0 && d < 0.22) {
+      ctx.fillStyle = `rgba(255,255,255,${0.85 * (1 - d / 0.22)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
   drawCaption(ctx, shot, t, W, H);
   drawLabel(ctx, shot, prev, t, W, H);
   drawWord(ctx, shot, t, W, H, font);
@@ -1019,6 +1209,17 @@ export function itemsInPlan(
       const entry = out.get(item.id) ?? { kind: item.kind, ranges: [] };
       if (item.kind === 'video')
         entry.ranges.push([item.srcIn, videoTime(shot, item, shot.end - shot.start)]);
+      out.set(item.id, entry);
+    }
+    // Photos drawn on layers (polaroid drops) and behind cut-outs.
+    const extra = [
+      ...(shot.layers ?? []).flatMap((l) => (l.kind === 'photo' ? [l.item] : [])),
+      ...(shot.cutout?.kind === 'reveal' ? shot.cutout.backs : []),
+    ];
+    for (const item of extra) {
+      const entry = out.get(item.id) ?? { kind: item.kind, ranges: [] };
+      if (item.kind === 'video')
+        entry.ranges.push([item.srcIn, item.srcIn + (shot.end - shot.start)]);
       out.set(item.id, entry);
     }
   }

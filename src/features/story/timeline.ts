@@ -33,6 +33,15 @@ export const TIMELINE_TRANSITIONS: Transition[] = [
   'lightleak',
   'dip',
   'wipe',
+  'whipUp',
+  'whipDown',
+  'stretch',
+  'ripple',
+  'blink',
+  'snap',
+  'burn',
+  'rgbsplit',
+  'shape',
 ];
 export const TRANSITION_LABEL: Record<Transition, string> = {
   cut: 'Cut',
@@ -48,6 +57,15 @@ export const TRANSITION_LABEL: Record<Transition, string> = {
   dip: 'Dip to black',
   wipe: 'Wipe',
   pageturn: 'Page turn',
+  whipUp: 'Whip up',
+  whipDown: 'Whip down',
+  stretch: 'Stretch',
+  ripple: 'Flash ripple',
+  blink: 'Blink',
+  snap: 'Snap zoom',
+  burn: 'Film burn',
+  rgbsplit: 'RGB split',
+  shape: 'Shape reveal',
 };
 
 const round = (v: number) => Math.round(v * 1000) / 1000;

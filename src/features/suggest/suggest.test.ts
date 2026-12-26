@@ -55,7 +55,7 @@ describe('story options follow the photos and the song', () => {
     // The richer "Then and now" design takes the place of the plain format.
     expect(templates(years, null)[0]).toBe('glow-up');
     const trip = Array.from({ length: 15 }, (_, i) => photo(day(1 + (i % 5), 10)));
-    expect(templates(trip, null)).toContain('wrapped');
+    expect(templates(trip, null).some((t) => t === 'wrapped' || t === 'day-by-day')).toBe(true);
   });
 
   it('every option says why it was picked, and they differ', () => {

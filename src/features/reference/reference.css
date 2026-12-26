@@ -1,0 +1,22 @@
+.reference-box {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.9rem 1rem;
+}
+.reference-head {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.reference-head p {
+  margin: 0.2rem 0 0;
+}
+.reference-small {
+  font-size: 0.82rem;
+  margin: 0;
+}
+.reference-done em {
+  font-style: normal;
+  font-weight: 600;
+}

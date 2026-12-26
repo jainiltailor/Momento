@@ -167,6 +167,16 @@ const HF_MODELS = [
     files: ['config.json', 'preprocessor_config.json', 'onnx/model_quantized.onnx'],
     feature: 'Cut-outs',
   },
+  {
+    // BiRefNet lite (MIT), half precision, about 115 MB: cut-outs of any subject (temples,
+    // food, pets, things) for story effects. Optional: without it Momento finds the subject
+    // by how it stands out from the photo's edges.
+    name: 'subject model',
+    base: 'https://huggingface.co/onnx-community/BiRefNet_lite/resolve/main',
+    dst: join(root, 'public/models/birefnet'),
+    files: ['config.json', 'preprocessor_config.json', 'onnx/model_fp16.onnx'],
+    feature: 'Sharper story cut-outs (optional)',
+  },
 ];
 for (const m of HF_MODELS) {
   let ok = true;

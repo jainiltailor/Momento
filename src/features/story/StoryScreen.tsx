@@ -32,6 +32,7 @@ import {
   useStory,
   type StoryVariantState,
 } from './store.ts';
+import { ReferenceBox } from '../reference/ReferenceBox.tsx';
 import './story.css';
 
 export function StoryScreen({ onBack }: { onBack: () => void }) {
@@ -103,6 +104,7 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
             <p className="muted">No photos or videos to use. Add some to the library first.</p>
           ) : (
             <>
+              <ReferenceBox />
               <SongParts />
               <OptionCarousel
                 variants={variants}

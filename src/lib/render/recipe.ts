@@ -5,7 +5,7 @@
  */
 
 export type LookMood = 'clean' | 'vibrant' | 'vintage' | 'pastel' | 'mono';
-export type FontId = 'sans' | 'serif' | 'script' | 'bold';
+export type FontId = 'sans' | 'serif' | 'script' | 'bold' | 'display' | 'mono';
 /** 'below' sits just under the photos, like a caption in a book. */
 export type TextPosition = 'top' | 'center' | 'bottom' | 'below';
 export type Frame = 'none' | 'border' | 'polaroid' | 'shadow';

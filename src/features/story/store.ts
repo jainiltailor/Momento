@@ -3,6 +3,8 @@ import { applyFocus } from '../people/focus.ts';
 import { currentProfile } from '../suggest/current.ts';
 import { rankStories, type StoryChoice } from '../suggest/story.ts';
 import { designById } from './design/library.ts';
+import { useCutouts } from '../cutout/store.ts';
+import { useReference } from '../reference/store.ts';
 import { onStartOver } from '../../app/session.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import { inputTier, lowerTier, STORY_SIZE, TIER_LABEL, type Tier } from '../analysis/capability.ts';
@@ -120,6 +122,7 @@ function storyMedia(items: readonly MediaItem[]): StoryMedia[] {
       duration: i.duration,
       moments: r?.kind === 'video' ? r.moments : undefined,
       aspect: i.width && i.height ? i.width / i.height : undefined,
+      subject: useCutouts.getState().quick[i.id],
     };
   });
 }
@@ -430,8 +433,57 @@ export function generateStories() {
           future: [],
         };
       });
+  const ref = referenceVariant();
+  if (ref && smart) variants.splice(Math.min(3, variants.length), 0, ref);
   useStory.setState({ variants, selected: null, phase: 'results', feedback: null });
   useUnsaved.getState().mark('story', true);
+  void warmSubjects();
+}
+
+/** The "+1" option made from the reference reel, when one was given. */
+function referenceVariant(): StoryVariantState | null {
+  const r = useReference.getState();
+  if (r.status !== 'ready' || !r.designId || !designById(r.designId)) return null;
+  const v = fromChoice(
+    { template: 'auto', variant: 'montage', design: r.designId },
+    r.summary.join('; ') + '.',
+    'ref',
+  );
+  if (!r.loops) return v;
+  const options = { ...v.options, loop: true };
+  return { ...v, options, original: options, plan: makePlan(options) };
+}
+
+/** Adds (or replaces) the reference option in the results, after the three best. */
+export function showReferenceOption() {
+  const ref = referenceVariant();
+  useStory.setState((s) => {
+    const rest = s.variants.filter((v) => v.id !== 'ref');
+    if (!ref) return { variants: rest, selected: s.selected === 'ref' ? null : s.selected };
+    rest.splice(Math.min(3, rest.length), 0, ref);
+    return { variants: rest };
+  });
+}
+
+/**
+ * The quick subject check on the best photos (no model, a few ms each). When
+ * it learns something, options with subject effects pick their photos again,
+ * so the cut-outs land on photos that have a clear subject.
+ */
+async function warmSubjects() {
+  const ids = storyMedia(storyItems())
+    .filter((m) => m.kind === 'image')
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 24)
+    .map((m) => m.id);
+  if (!(await useCutouts.getState().warm(ids))) return;
+  useStory.setState((s) => ({
+    variants: s.variants.map((v) =>
+      v.options.design && designById(v.options.design)?.usesSubject
+        ? { ...v, plan: makePlan(v.options) }
+        : v,
+    ),
+  }));
 }
 
 /** How many options the results show: the three best first, then more to swipe through. */
