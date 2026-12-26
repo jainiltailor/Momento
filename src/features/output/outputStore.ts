@@ -4,6 +4,7 @@ import { canvasToBlob } from '../../lib/canvas.ts';
 import { renderPage } from '../../lib/render/compose.ts';
 import type { Page } from '../../lib/render/recipe.ts';
 import { SourceCache } from '../../lib/render/sources.ts';
+import { useCutouts } from '../cutout/store.ts';
 import { applyOps } from '../edit/applyEdit.ts';
 import { parseEdit, type TargetedOp } from '../edit/parseEdit.ts';
 import { makeLookup } from './lookup.ts';
@@ -177,6 +178,11 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
           return fb;
         }
         const result = applyOps(variant.pages, ops, config.pool(variant));
+        // Cut-out edits need the subject masks of those photos.
+        const cut = result.pages.flatMap((p) =>
+          p.cells.filter((c) => c.subject || c.front || c.breakout).map((c) => c.itemId),
+        );
+        if (cut.length) useCutouts.getState().want([...new Set(cut)]);
         const fb = { applied: ops.length, unknown: [], notes: result.notes };
         set({ feedback: fb });
         await update(id, result.pages, true);
@@ -184,6 +190,32 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
       },
 
       async describeChange(id, text) {
+        // Spoken commands the panel's buttons also do.
+        const command = text
+          .trim()
+          .toLowerCase()
+          .replace(/[.!]+$/, '');
+        if (/^(undo|undo that|go back|take that back)$/.test(command)) {
+          await get().undo(id);
+          const fb = { applied: 1, unknown: [], notes: ['Undone.'] };
+          set({ feedback: fb });
+          return fb;
+        }
+        if (/^(redo|redo that)$/.test(command)) {
+          await get().redo(id);
+          const fb = { applied: 1, unknown: [], notes: ['Redone.'] };
+          set({ feedback: fb });
+          return fb;
+        }
+        if (/^(shuffle|shuffle it|another layout|mix it up)$/.test(command)) {
+          const fb = {
+            applied: 0,
+            unknown: [],
+            notes: ['Press Shuffle under the option to remake it with the photos moved round.'],
+          };
+          set({ feedback: fb });
+          return fb;
+        }
         const parsed = parseEdit(text);
         const fb = parsed.ops.length
           ? await get().applyOps(id, parsed.ops)

@@ -4,7 +4,7 @@
  * option next to the smart ones. The video is read in memory only and never
  * goes into the output: only its edit structure is reused.
  */
-import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
+
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import { analyse } from '../music/store.ts';
@@ -73,6 +73,8 @@ export const useReference = create<ReferenceState>((set, get) => ({
       summary: [],
     });
     try {
+      // The video reader loads only when a reference is read, keeping the first page light.
+      const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import('mediabunny');
       const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
       const track = await input.getPrimaryVideoTrack();
       if (!track) throw new Error('no video');

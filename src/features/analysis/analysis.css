@@ -38,15 +38,16 @@
   padding: 0.08rem 0.4rem;
   border-radius: 6px;
   color: #fff;
-  background: rgb(0 0 0 / 55%);
+  /* Dark enough for white text on any photo (WCAG AA). */
+  background: rgb(0 0 0 / 78%);
 }
 
 .tile-chip.is-warn {
-  background: color-mix(in srgb, var(--warn) 85%, black);
+  background: color-mix(in srgb, var(--warn) 55%, black);
 }
 
 .tile-chip.is-good {
-  background: color-mix(in srgb, var(--good) 85%, black);
+  background: color-mix(in srgb, var(--good) 60%, black);
 }
 
 .tile-chip.is-info {

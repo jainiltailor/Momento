@@ -19,7 +19,38 @@ const isolationHeaders = {
 const phone = process.env.MOMENTO_PHONE === '1';
 
 // The optional local server (Google Photos pass-through) runs on :5080.
-const proxy = { '/api': { target: 'http://localhost:5080', changeOrigin: false } };
+/**
+ * The Google Photos server is optional. When it isn't running, its status
+ * check answers "not set up" instead of a 502, so the console stays clean
+ * and the Google Photos button simply doesn't show.
+ */
+const proxy = {
+  '/api': {
+    target: 'http://localhost:5080',
+    changeOrigin: false,
+    configure: (p: {
+      on: (e: 'error', f: (err: Error, req: { url?: string }, res: unknown) => void) => void;
+    }) => {
+      p.on('error', (_err, req, res) => {
+        const out = res as {
+          headersSent?: boolean;
+          writeHead?: (code: number, h: Record<string, string>) => void;
+          end: (body?: string) => void;
+        };
+        if (!out.writeHead || out.headersSent) return out.end();
+        const status = (req.url ?? '').endsWith('/google/status');
+        out.writeHead(status ? 200 : 503, { 'Content-Type': 'application/json' });
+        out.end(
+          JSON.stringify(
+            status
+              ? { configured: false, signedIn: false, offline: true }
+              : { error: 'The Momento server is not running. Start it with npm run server.' },
+          ),
+        );
+      });
+    },
+  },
+};
 
 /**
  * The ONNX runtime (speech captions, cut-outs) loads its own .mjs files from
@@ -49,14 +80,31 @@ function serveOrt(): Plugin {
   };
 }
 
+/**
+ * The ONNX runtime loads its engine from /ort/ (public/ort, copied by
+ * setup:models), so the copy that bundling emits into assets/ is never used:
+ * leave it out of the build (about 26 MB).
+ */
+function dropBundledOrt(): Plugin {
+  return {
+    name: 'momento-drop-bundled-ort',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      for (const name of Object.keys(bundle))
+        if (/(^|\/)ort-wasm[^/]*\.wasm$/.test(name)) delete bundle[name];
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), serveOrt(), ...(phone ? [basicSsl()] : [])],
+  plugins: [react(), serveOrt(), dropBundledOrt(), ...(phone ? [basicSsl()] : [])],
   server: { headers: isolationHeaders, host: phone ? true : undefined, proxy },
   preview: { headers: isolationHeaders, proxy },
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [dropBundledOrt()] },
   // ffmpeg.wasm creates its own worker; pre-bundling breaks its URL.
   optimizeDeps: { exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'] },
-  build: { target: 'es2022', sourcemap: true },
+  // No source maps in the build: smaller, and the app's code is not shipped twice.
+  build: { target: 'es2022', sourcemap: false },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

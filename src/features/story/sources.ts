@@ -1,4 +1,4 @@
-import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
+import type { CanvasSink, Input } from 'mediabunny';
 import { decodeScaled } from '../analysis/decode.ts';
 import { useAnalysis } from '../analysis/store.ts';
 import { useMedia } from '../media/store.ts';
@@ -63,6 +63,7 @@ export class RenderSources {
           faces: r?.kind === 'image' ? r.faces : null,
         });
       } else {
+        const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import('mediabunny');
         const input = new Input({ source: new BlobSource(item.blob), formats: ALL_FORMATS });
         const track = await input.getPrimaryVideoTrack();
         if (track) {

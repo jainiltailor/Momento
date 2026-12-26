@@ -31,7 +31,27 @@ export type EditOp =
   | { type: 'removePage' }
   | { type: 'movePage'; to: 'start' | 'end' }
   | { type: 'addText'; text: string }
-  | { type: 'zoomPhoto'; index: number; factor: number };
+  | { type: 'zoomPhoto'; index: number; factor: number }
+  /** Move all the words up (dy < 0) or down, as a share of the page height. */
+  | { type: 'nudgeText'; dy: number }
+  | { type: 'removeSubtitle' }
+  | { type: 'textCase'; case: 'upper' | 'lower' }
+  | { type: 'addSticker'; shape?: StickerShape; emoji?: string }
+  | { type: 'removeStickers' }
+  | { type: 'ornament'; ornament: 'confetti' | 'none' }
+  | { type: 'tape'; on: boolean }
+  | { type: 'gap'; factor: number }
+  /** Photo tilt: 0 straightens, below 1 less, above 1 more. */
+  | { type: 'tilt'; factor: number }
+  | { type: 'growPhoto'; index: number; factor: number }
+  /** The words go behind the person in the main photo. */
+  | { type: 'textBehind' }
+  /** The main photo's subject is cut out with a white sticker edge. */
+  | { type: 'cutout' }
+  /** A countdown's number and unit: "5 days to go". */
+  | { type: 'countdown'; n: number; unit: string };
+
+type StickerShape = 'heart' | 'star' | 'sparkle' | 'arrow' | 'cloud';
 
 /** An op, optionally limited to one page or slide (1-based). */
 export type TargetedOp = EditOp & { page?: number };
@@ -60,7 +80,58 @@ export const EDIT_EXAMPLES = [
   'delete page 4',
   'add text "Happy birthday!"',
   'zoom in on photo 1',
+  'move the title up a bit',
+  'remove the date',
+  'add a heart sticker',
+  'no gaps',
+  'title all caps',
+  'straighten the photos',
+  'make photo 2 bigger',
+  'put the text behind me',
+  'cut me out',
+  'more contrast',
+  'add confetti',
+  'remove the stickers',
+  '5 days to go',
 ];
+
+const WORD = /[a-z0-9]+/g;
+
+/** The example closest in words to a request that wasn't understood, if any shares a word. */
+export function closestExample(
+  text: string,
+  list: readonly string[] = EDIT_EXAMPLES,
+): string | null {
+  const stop = new Set([
+    'the',
+    'a',
+    'an',
+    'to',
+    'it',
+    'make',
+    'on',
+    'of',
+    'and',
+    'my',
+    'me',
+    'bit',
+  ]);
+  const words = new Set((text.toLowerCase().match(WORD) ?? []).filter((w) => !stop.has(w)));
+  let best: string | null = null;
+  let bestScore = 0;
+  for (const e of list) {
+    const ew = (e.toLowerCase().match(WORD) ?? []).filter((w) => !stop.has(w));
+    const shared = ew.filter(
+      (w) => words.has(w) || [...words].some((x) => x.length > 3 && w.startsWith(x.slice(0, 4))),
+    ).length;
+    const score = shared / Math.max(1, ew.length);
+    if (score > bestScore) {
+      bestScore = score;
+      best = e;
+    }
+  }
+  return bestScore > 0 ? best : null;
+}
 
 const COLORS: Record<string, string> = {
   white: '#ffffff',
@@ -143,11 +214,120 @@ function parseClause(raw: string): TargetedOp[] | null {
   const out = (...ops: EditOp[]): TargetedOp[] => ops.map((op) => (page ? { ...op, page } : op));
   let lower = s.toLowerCase();
 
+  const bit = /\b(a (little|bit)|slightly|a touch)\b/.test(lower);
+
+  // Countdowns: "5 days to go", "countdown to 10", "2 weeks left".
+  const count =
+    lower.match(
+      /\b(\d{1,3}|\w+)\s+(days?|weeks?|sleeps?|hours?|months?)\s+(?:to go|left|until|till|more)\b/,
+    ) ?? lower.match(/\bcount ?down (?:to |from )?(\d{1,3})\b/);
+  if (count && num(count[1]) !== null && num(count[1])! > 0)
+    return out({ type: 'countdown', n: num(count[1])!, unit: count[2] ?? 'days' });
+
+  // Moving the words: "move the title to the top", "text down a bit".
+  const moveText =
+    lower.match(
+      /\b(?:move|put|place|shift|push|bring|drag)\b.*?\b(?:title|text|words?|caption|heading|date|writing)\b.*?\b(top|bottom|middle|cent(?:er|re)|up|down|higher|lower)\b/,
+    ) ??
+    lower.match(
+      /\b(?:title|text|words|caption|heading)\s+(?:a (?:little|bit)\s+)?(up|down|higher|lower)\b/,
+    );
+  if (moveText) {
+    const w = moveText[1]!;
+    if (/up|higher/.test(w)) return out({ type: 'nudgeText', dy: bit ? -0.03 : -0.07 });
+    if (/down|lower/.test(w)) return out({ type: 'nudgeText', dy: bit ? 0.03 : 0.07 });
+    return out({
+      type: 'textPosition',
+      position: w === 'top' ? 'top' : w === 'bottom' ? 'bottom' : 'center',
+    });
+  }
+
+  // The date or second line only.
+  if (
+    /\b(remove|delete|hide|no|without|drop|get rid of)\b.*\b(date|subtitle|sub-title|second line|date line)\b/.test(
+      lower,
+    )
+  )
+    return out({ type: 'removeSubtitle' });
+
+  // "add the place Goa", "put my name Riya".
+  const place = s.match(
+    /^\s*(?:add|put|write|show)\s+(?:the\s+)?(?:place|location|city|country)\s*(?::|as|=)?\s+(.+)$/i,
+  );
+  if (place && unquote(place[1]!)) return out({ type: 'subtitle', value: unquote(place[1]!) });
+  const name = s.match(
+    /^\s*(?:add|put|write)\s+(?:my|our|her|his|their|the)?\s*names?\s*(?::|as|=)?\s+(.+)$/i,
+  );
+  if (name && unquote(name[1]!)) return out({ type: 'addText', text: unquote(name[1]!) });
+
+  // Letter case.
+  if (/\b(all caps|caps lock|upper ?case|capitals|capital letters|shouty)\b/.test(lower))
+    return out({ type: 'textCase', case: 'upper' });
+  if (/\b(lower ?case|small letters|no caps)\b/.test(lower))
+    return out({ type: 'textCase', case: 'lower' });
+
+  // Stickers and emoji.
+  if (/\b(remove|delete|no|without|drop|clear|get rid of)\b.*\bstickers?\b/.test(lower))
+    return out({ type: 'removeStickers' });
+  const emoji = s.match(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u);
+  if (emoji && /\b(add|put|stick|with|emoji|sticker)\b/i.test(s))
+    return out({ type: 'addSticker', emoji: emoji[0] });
+  const shape = lower.match(/\b(heart|star|sparkle|arrow|cloud)s?\b/);
+  if (shape && /\b(add|put|stick|with|sticker|some)\b/.test(lower) && !/\bdoodles?\b/.test(lower))
+    return out({ type: 'addSticker', shape: shape[1] as StickerShape });
+
+  // Confetti and tape.
+  if (/\bconfetti\b/.test(lower))
+    return out({
+      type: 'ornament',
+      ornament: /\b(remove|no|without|drop)\b/.test(lower) ? 'none' : 'confetti',
+    });
+  if (/\btape\b/.test(lower))
+    return out({ type: 'tape', on: !/\b(remove|no|without|drop)\b/.test(lower) });
+
+  // Gaps between photos (before "bigger", which would read as text size).
+  if (/\b(gaps?|spacing|space between|gutters?)\b/.test(lower)) {
+    if (/\b(no|remove|without|zero|close)\b/.test(lower)) return out({ type: 'gap', factor: 0 });
+    if (/\b(smaller|less|tighter|thinner|narrower)\b/.test(lower))
+      return out({ type: 'gap', factor: 0.6 });
+    return out({ type: 'gap', factor: 1.6 });
+  }
+
+  // Photo tilt.
+  if (/\b(straighten|straight photos|no tilt|not tilted|level)\b/.test(lower))
+    return out({ type: 'tilt', factor: 0 });
+  if (/\b(rotat\w*|tilt\w*|crooked|wonky)\b/.test(lower))
+    return out({
+      type: 'tilt',
+      factor: /\b(less|fewer|not so|straighter)\b/.test(lower) ? 0.5 : 1.6,
+    });
+
+  // Cut-outs.
+  if (
+    /\b(text|title|words|writing)\b.*\bbehind\b|\bbehind (me|us|him|her|them|the person|the people)\b/.test(
+      lower,
+    )
+  )
+    return out({ type: 'textBehind' });
+  if (
+    /\bcut (me|us|him|her|them|the person|the people|the subject|it) out\b|\bcut.?out\b|\b(remove|no) (the )?background\b/.test(
+      lower,
+    )
+  )
+    return out({ type: 'cutout' });
+
   // New text box: 'add text "Happy birthday"', 'add the words Happy birthday'.
   const add = s.match(
     /^\s*(?:add|put|write|place)\s+(?:a\s+)?(?:text|words?|caption|label|sticker text)\s*(?:box\s*)?(?:saying|that says|:)?\s*(.+)$/i,
   );
-  if (add && unquote(add[1]!)) return out({ type: 'addText', text: unquote(add[1]!) });
+  if (add && unquote(add[1]!)) {
+    // "add a caption under each photo" asks for something else than the words "under each photo".
+    if (
+      /^(under|below|beneath|on|for|to|over|above)\s+(each|every|all|the)\b/i.test(unquote(add[1]!))
+    )
+      return null;
+    return out({ type: 'addText', text: unquote(add[1]!) });
+  }
 
   // Whole pages and slides: "delete page 4", "move slide 3 to the start".
   if (
@@ -193,6 +373,25 @@ function parseClause(raw: string): TargetedOp[] | null {
   if (first && /first|start|cover/.test(lower) && num(first[1]) !== null) {
     return out({ type: 'photoFirst', index: num(first[1])! });
   }
+  if (/\b(swap|switch)\s+(?:the\s+)?first two\b/.test(lower))
+    return out({ type: 'swapPhotos', a: 1, b: 2 });
+  if (
+    /\b(different|another|other|new|better)\s+(photo|picture|pic|image)\b.*\b(big|main|first|hero|large|top)\b/.test(
+      lower,
+    )
+  )
+    return out({ type: 'replacePhoto', index: 1 });
+  const grow = lower.match(
+    new RegExp(`${photo}.*?\\b(bigger|larger|smaller)\\b|\\b(bigger|larger|smaller)\\b.*?${photo}`),
+  );
+  if (grow) {
+    const index = num(grow[1] ?? grow[4]);
+    const w = grow[2] ?? grow[3];
+    if (index !== null)
+      return out({ type: 'growPhoto', index, factor: w === 'smaller' ? 0.87 : 1.15 });
+  }
+  if (/\b(crop tighter|crop closer|zoom in|closer)\b/.test(lower) && !new RegExp(photo).test(lower))
+    return out({ type: 'zoomPhoto', index: 0, factor: 1.25 });
   const swap = lower.match(
     /\b(?:swap|switch|exchange|trade)\s+(?:the\s+)?(?:photos?|pictures?|pics?|images?)\s+(\d+|\w+)\s+(?:and|with|&)\s+(?:photo\s+|picture\s+)?(\d+|\w+)/,
   );
@@ -288,7 +487,9 @@ function parseClause(raw: string): TargetedOp[] | null {
     /\b(black and white|black & white|b&w|b\/w|monochrome|mono|grayscale|greyscale)\b/.test(lower)
   )
     ops.push({ type: 'mood', mood: 'mono' });
-  else if (/\b(vintage|retro|film look|old look|nostalgic)\b/.test(lower))
+  else if (
+    /\b(vintage|retro|film look|old look|nostalgic|sepia|film|analog(ue)?|35 ?mm)\b/.test(lower)
+  )
     ops.push({ type: 'mood', mood: 'vintage' });
   else if (/\b(pastel|soft look|dreamy)\b/.test(lower)) ops.push({ type: 'mood', mood: 'pastel' });
   else if (/\b(vibrant|colou?rful|punchy|pop)\b/.test(lower))
@@ -308,6 +509,18 @@ function parseClause(raw: string): TargetedOp[] | null {
   if (/\b(warmer|warm|golden|sunnier)\b/.test(lower)) ops.push({ type: 'warmth', delta: amount });
   if (/\b(cooler|cool|colder|bluer)\b/.test(lower) && !/\bcool font\b/.test(lower))
     ops.push({ type: 'warmth', delta: -amount });
+  if (/\bmoody\b/.test(lower)) {
+    ops.push({ type: 'brightness', delta: -amount });
+    ops.push({ type: 'warmth', delta: -0.05 });
+  }
+  if (/\b(minimal(ist)?|simpler|less busy|cleaner)\b/.test(lower)) {
+    ops.push({ type: 'art', on: false });
+    ops.push({ type: 'removeStickers' });
+  }
+  if (/\b(more contrast|higher contrast|punchier|crisper)\b/.test(lower))
+    ops.push({ type: 'strength', delta: 0.3 });
+  if (/\b(less contrast|lower contrast|flatter)\b/.test(lower))
+    ops.push({ type: 'strength', delta: -0.3 });
   if (/\b(stronger filter|more filter|more saturat\w*|more colou?r)\b/.test(lower))
     ops.push({ type: 'strength', delta: 0.3 });
   if (
@@ -328,7 +541,11 @@ function parseClause(raw: string): TargetedOp[] | null {
     ops.push({ type: 'shape', shape: 'rect' });
 
   if (/\bpolaroid\b/.test(lower)) ops.push({ type: 'frame', frame: 'polaroid' });
-  else if (/\b(no border|no frame|remove (the )?(border|frame)|full.?bleed)\b/.test(lower))
+  else if (
+    /\b(no (white )?borders?|no frames?|remove (the )?(white )?(borders?|frames?)|without (the )?(white )?borders?|full.?bleed)\b/.test(
+      lower,
+    )
+  )
     ops.push({ type: 'frame', frame: 'none' });
   else if (/\b(border|frame|white edge)\b/.test(lower))
     ops.push({ type: 'frame', frame: 'border' });

@@ -292,6 +292,7 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
   const auto = storyQuality(variant.plan, device);
   // Users can choose a lower quality on slow or low-memory devices.
   const [override, setOverride] = useState<Tier | null>(null);
+  const [sizeNote, setSizeNote] = useState<string | null>(null);
   const quality = override
     ? { ...auto, tier: override, ...STORY_SIZE[override], notice: null }
     : auto;
@@ -356,6 +357,11 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
       const clipAudio = currentStoryAnswers().clipAudio === 'blend' || !!variant.options.speech;
       const webcodecs = await canUseWebCodecs(quality.width, quality.height);
       const size = webcodecs ? quality : { width: 720, height: 1280 };
+      setSizeNote(
+        webcodecs || quality.width <= 720
+          ? null
+          : `This browser couldn't make ${quality.width}×${quality.height}, so the video is 720×1280. Chrome or Edge on a computer can make 2K and 4K.`,
+      );
       const musicBuffer = music.file && withSong ? await decodeAudio(music.file) : null;
       const clips = new Map<string, AudioBuffer>();
       if (clipAudio) {
@@ -425,6 +431,7 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
         {variant.plan.duration.toFixed(0)} s, {quality.width}×{quality.height}, MP4.
       </p>
       {quality.notice && <p className="quality-notice">{quality.notice}</p>}
+      {sizeNote && <p className="quality-notice">{sizeNote}</p>}
       {!progress && (
         <label className="edit-row">
           <span>Made for</span>

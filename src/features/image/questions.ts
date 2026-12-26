@@ -16,6 +16,7 @@ export const IMAGE_QUESTIONS: Question[] = [
     title: 'How many photos on the story?',
     help: 'We suggest layouts that fit the number. Only used when we pick the photos.',
     compact: true,
+    when: (a) => a.photos !== 'manual',
     options: [
       { value: 'auto', label: 'Suggest for me', hint: 'Based on your photos' },
       { value: '1', label: '1', hint: 'One big photo' },

@@ -25,6 +25,7 @@ export function MovePanel({ variant, title }: { variant: Variant; title: string 
   const [error, setError] = useState<string | null>(null);
   const cancelled = useRef(false);
   const frames = variant.pages.length;
+  const poster = useImageOutput((st) => st.previews[variant.id]?.[0]);
   const base = slugify(`${title || 'momento'}-story`);
 
   useEffect(
@@ -214,7 +215,14 @@ export function MovePanel({ variant, title }: { variant: Variant; title: string 
       )}
       {result && !progress && (
         <>
-          <video className="move-video" src={result.url} controls playsInline loop />
+          <video
+            className="move-video"
+            src={result.url}
+            poster={poster}
+            controls
+            playsInline
+            loop
+          />
           <div className="download-actions">
             <button type="button" className="btn btn-primary" onClick={() => void saveVideo()}>
               {isTouchDevice() ? 'Save video' : 'Download video (MP4)'}

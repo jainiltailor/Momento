@@ -392,39 +392,44 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
                 Add title
               </button>
             )}
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={pi === 0}
-              onClick={() => {
-                commit(movePage(pages, pi, pi - 1));
-                setCurrent(pi - 1);
-              }}
-            >
-              ← Move {unit}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={pi >= pages.length - 1}
-              onClick={() => {
-                commit(movePage(pages, pi, pi + 1));
-                setCurrent(pi + 1);
-              }}
-            >
-              Move {unit} →
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              disabled={pages.length <= 1}
-              onClick={() => {
-                commit(removePage(pages, pi));
-                setSel(null);
-              }}
-            >
-              Remove {unit}
-            </button>
+            {/* A single story or post has no pages to move or remove. */}
+            {pages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={pi === 0}
+                  onClick={() => {
+                    commit(movePage(pages, pi, pi - 1));
+                    setCurrent(pi - 1);
+                  }}
+                >
+                  ← Move {unit}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={pi >= pages.length - 1}
+                  onClick={() => {
+                    commit(movePage(pages, pi, pi + 1));
+                    setCurrent(pi + 1);
+                  }}
+                >
+                  Move {unit} →
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  disabled={pages.length <= 1}
+                  onClick={() => {
+                    commit(removePage(pages, pi));
+                    setSel(null);
+                  }}
+                >
+                  Remove {unit}
+                </button>
+              </>
+            )}
           </div>
         </div>
 

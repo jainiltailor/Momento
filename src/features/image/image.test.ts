@@ -165,3 +165,12 @@ describe('photo colour', () => {
     expect(pickSwatch(px)).toBe('#c8c8c8');
   });
 });
+
+describe('story image questions', () => {
+  it('asks how many photos only when we pick them', async () => {
+    const { IMAGE_QUESTIONS } = await import('./questions.ts');
+    const count = IMAGE_QUESTIONS.find((q) => q.id === 'count')!;
+    expect(count.when!({ photos: 'auto' })).toBe(true);
+    expect(count.when!({ photos: 'manual' })).toBe(false);
+  });
+});

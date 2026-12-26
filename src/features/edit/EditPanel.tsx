@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FONT_LABEL } from '../../lib/render/fonts.ts';
 import type { FontId, LookMood, Page, TextPosition } from '../../lib/render/recipe.ts';
 import type { OutputState } from '../output/outputStore.ts';
-import { EDIT_EXAMPLES, type EditOp, type TargetedOp } from './parseEdit.ts';
+import { closestExample, EDIT_EXAMPLES, type EditOp, type TargetedOp } from './parseEdit.ts';
 import './edit.css';
 
 interface EditPanelProps {
@@ -142,16 +142,25 @@ export function EditPanel({
             {feedback.unknown.length > 0 && (
               <p>
                 I didn't understand “{feedback.unknown.join('”, “')}”. Try something like:{' '}
-                {EDIT_EXAMPLES.slice(0, 4).map((e) => (
-                  <button
-                    key={e}
-                    type="button"
-                    className="example-chip"
-                    onClick={() => setRequest(e)}
-                  >
-                    {e}
-                  </button>
-                ))}
+                {[
+                  ...new Set(
+                    [
+                      ...feedback.unknown.map((u) => closestExample(u)),
+                      ...EDIT_EXAMPLES.slice(0, 4),
+                    ].filter((e): e is string => !!e),
+                  ),
+                ]
+                  .slice(0, 4)
+                  .map((e) => (
+                    <button
+                      key={e}
+                      type="button"
+                      className="example-chip"
+                      onClick={() => setRequest(e)}
+                    >
+                      {e}
+                    </button>
+                  ))}
               </p>
             )}
             {feedback.notes.map((n) => (
@@ -191,14 +200,14 @@ export function EditPanel({
                 <button
                   type="button"
                   onClick={() => run({ type: 'textSize', factor: 0.85 })}
-                  aria-label="Smaller text"
+                  aria-label="A− smaller text"
                 >
                   A−
                 </button>
                 <button
                   type="button"
                   onClick={() => run({ type: 'textSize', factor: 1.18 })}
-                  aria-label="Bigger text"
+                  aria-label="A+ bigger text"
                 >
                   A+
                 </button>

@@ -8,6 +8,8 @@ export interface Question<V extends string = string> {
   id: string;
   title: string;
   help?: string;
+  /** Ask only when this is true of the answers so far. */
+  when?: (answers: Answers) => boolean;
   /** Short answers (numbers): smaller choices, more to a row. */
   compact?: boolean;
   options: ReadonlyArray<Choice<V>>;

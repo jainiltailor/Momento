@@ -5,6 +5,7 @@ import { dateRangeLabel, type Mood } from '../context/context.ts';
 import { sortByDate, useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
 import { maskCoverage } from '../cutout/mask.ts';
+import { useAnalysis } from '../analysis/store.ts';
 import { useCutouts } from '../cutout/store.ts';
 import { createOutputStore, type Variant } from '../output/outputStore.ts';
 import { usablePhotos } from '../post/store.ts';
@@ -136,6 +137,26 @@ function chosenPhotos(a: Answers): { photos: MediaItem[]; exact: boolean } {
   return { photos: best.slice(0, Math.min(count, MAX_IMAGE_PHOTOS)), exact: false };
 }
 
+/**
+ * A person mask worth cutting out: a sensible size, and mostly crisp. The
+ * person model also draws masks on cups and cats, but those come out either
+ * nearly full-frame or soft-edged (measured on test photos: a person 38% of
+ * the frame with 9% soft pixels, a cup 75%, a cat 29% soft).
+ */
+function personLike(alpha: ArrayLike<number>): boolean {
+  const cover = maskCoverage(alpha);
+  let soft = 0;
+  let any = 0;
+  for (let i = 0; i < alpha.length; i++) {
+    const a = alpha[i]!;
+    if (a > 25) {
+      any++;
+      if (a < 230) soft++;
+    }
+  }
+  return cover > 0.06 && cover < 0.6 && soft / Math.max(1, any) < 0.2;
+}
+
 /** Make the options (three smart picks first, more to scroll) and render previews. */
 export async function generateImages() {
   const a = currentImageAnswers();
@@ -177,10 +198,16 @@ export async function generateImages() {
     } else if (await cutouts.check()) {
       // People only: the photos where the person model finds someone.
       canCut = true;
+      // The person model draws a mask on anything, so photos where face detection
+      // found nobody are left out.
+      const { results } = useAnalysis.getState();
       for (const p of photos) {
+        const r = results[p.id];
+        const faces = r?.kind === 'image' ? r.faces : null;
+        // faces is null when face detection couldn't run: then only the mask size decides.
+        if (faces && faces.length === 0) continue;
         const m = await cutouts.ensure(p.id);
-        const cover = m ? maskCoverage(m.alpha) : 0;
-        if (cover > 0.04 && cover < 0.8) withSubject.push(p);
+        if (m && personLike(m.alpha)) withSubject.push(p);
       }
     }
   }

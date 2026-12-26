@@ -123,7 +123,7 @@ function StoryDemo({ photos, playing }: { photos: string[]; playing: boolean }) 
   }, [playing]);
   const fx = ['in-fade', 'in-flash', 'in-whip', 'in-zoom', 'in-flash', 'in-whip'][shot]!;
   return (
-    <div className="demo-story" aria-label="A story video cut to the beat">
+    <div className="demo-story" role="img" aria-label="A story video cut to the beat">
       <div key={shot} className={`demo-shot ${fx}`}>
         <Shot k={shot} photos={photos} />
       </div>

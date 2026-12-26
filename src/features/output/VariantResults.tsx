@@ -87,8 +87,9 @@ export function VariantResults({
                   className="btn btn-sm btn-ghost variant-shuffle"
                   disabled={!!rendering[v.id]}
                   onClick={() => onShuffle(v.id)}
+                  aria-label={`Shuffle ${v.name}`}
                 >
-                  Shuffle layouts
+                  Shuffle
                 </button>
               )}
             </li>
@@ -112,7 +113,6 @@ export function VariantResults({
             aspect={aspect}
           />
           <div className="book-side">
-            {renderDownload(chosen)}
             <EditPanel
               variantId={chosen.id}
               pages={chosen.pages}
@@ -122,6 +122,7 @@ export function VariantResults({
               busy={!!rendering[chosen.id]}
               unit={unit}
             />
+            {renderDownload(chosen)}
           </div>
           <PageEditor
             store={store}
@@ -135,6 +136,7 @@ export function VariantResults({
 
       {chosen && mode === 'strip' && (
         <section className="variant-detail" aria-label={`${chosen.name}, selected`}>
+          <h2 className="visually-hidden">{chosen.name}, selected</h2>
           <div className="detail-strip">
             {(previews[chosen.id] ?? []).map((url, i) => (
               <figure key={url} className="detail-page" style={{ aspectRatio: aspect }}>
@@ -145,7 +147,6 @@ export function VariantResults({
             {rendering[chosen.id] && <div className="detail-busy">Updating…</div>}
           </div>
           <div className="detail-side">
-            {renderDownload(chosen)}
             <EditPanel
               variantId={chosen.id}
               pages={chosen.pages}
@@ -155,6 +156,7 @@ export function VariantResults({
               busy={!!rendering[chosen.id]}
               unit={unit}
             />
+            {renderDownload(chosen)}
           </div>
         </section>
       )}
