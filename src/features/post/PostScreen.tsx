@@ -11,7 +11,7 @@ import { captionFile, postCaption, slideCaptions, themesFor } from './caption.ts
 import './post.css';
 import { ReelPanel } from './ReelPanel.tsx';
 import { videoOf } from './videoSlide.ts';
-import { postFiles } from './download.ts';
+import { postFiles, postFilesAllShapes } from './download.ts';
 import { VariantResults } from '../output/VariantResults.tsx';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
@@ -144,6 +144,20 @@ function PostDownload({ variant }: { variant: Variant }) {
     usePostOutput.getState().markSaved();
   };
 
+  const downloadAll = async () => {
+    setProgress('Preparing every shape…');
+    try {
+      const files = await postFilesAllShapes(variant, setProgress);
+      downloadBlob(
+        await zipFiles(files.map((f) => ({ name: f.name, blob: f }))),
+        `${base}-all-shapes.zip`,
+      );
+      usePostOutput.getState().markSaved();
+    } finally {
+      setProgress(null);
+    }
+  };
+
   const share = async () => {
     const files = await render();
     if (canShareFiles(files) && (await shareFiles(files, title || 'Momento')))
@@ -167,6 +181,15 @@ function PostDownload({ variant }: { variant: Variant }) {
           onClick={() => void download()}
         >
           {multi ? 'Download ZIP' : 'Download'}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!!progress}
+          onClick={() => void downloadAll()}
+          title="3:4, 4:5, square and landscape, in one ZIP"
+        >
+          Every shape (ZIP)
         </button>
         {isTouchDevice() && typeof navigator.share === 'function' && (
           <button type="button" className="btn" disabled={!!progress} onClick={() => void share()}>

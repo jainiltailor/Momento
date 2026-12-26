@@ -4,7 +4,7 @@ import type { PhotoInsight } from '../captions/themes.ts';
 import { chapterStory } from '../captions/story.ts';
 import type { Cell, FontId, Frame, Look, Page, TextBlock } from '../../lib/render/recipe.ts';
 import { fitToTemplate, type PhotoInfo } from '../post/layouts.ts';
-import { DESIGNS, type Design, type DesignId } from './designs.ts';
+import { DESIGNS, type Design, type DesignId, type Texture } from './designs.ts';
 
 export type PageSize =
   'a3' | 'a4' | 'a5' | 'square' | 'square30' | 'cm20' | 'in8' | 'in8x11' | 'in12';
@@ -61,6 +61,8 @@ export interface AlbumOptions {
   chapterStories?: boolean;
   /** The place from the context, for chapter stories. */
   place?: string;
+  /** Paper texture for "From my style"; 'auto' follows the style. */
+  texture?: Texture | 'auto';
   /** People found in the photos: a chapter for each, in this order (photo ids). */
   people?: ReadonlyArray<{ name: string; ids: readonly string[] }>;
 }
@@ -81,6 +83,10 @@ const THEME: Record<ThemeColor, { paper: string; ink: string }> = {
   cream: { paper: '#f6efe2', ink: '#2b2418' },
   dark: { paper: '#1b1820', ink: '#f4efe6' },
   pastel: { paper: '#f3e9f1', ink: '#3b2f45' },
+  kraft: { paper: '#e5d6b8', ink: '#2f261b' },
+  blush: { paper: '#f8e6e4', ink: '#47282c' },
+  sage: { paper: '#e3eadd', ink: '#283526' },
+  navy: { paper: '#1c2a48', ink: '#f2eee4' },
 };
 
 const LOOK: Record<AlbumStyle, Look> = {
@@ -327,7 +333,9 @@ function base(ctx: BuildContext, extra: Partial<Page> = {}): Page {
             : 0.09,
     gap: style === 'magazine' ? 0.012 : 0.05,
     look: { ...(design?.look ?? LOOK[style]) },
-    texture: design?.texture ?? (style === 'collage' ? 'paper' : 'none'),
+    texture:
+      design?.texture ??
+      (o.texture && o.texture !== 'auto' ? o.texture : style === 'collage' ? 'paper' : 'none'),
     ...(design
       ? {
           ornament: design.ornament,

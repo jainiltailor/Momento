@@ -4,15 +4,10 @@
  * from /models (downloaded by `npm run setup:models`) and the ONNX runtime
  * from /ort; nothing is fetched from anywhere else.
  */
-import { env, pipeline } from '@huggingface/transformers';
+import { pipeline } from '@huggingface/transformers';
 import { expose } from 'comlink';
+import { hasModelFile } from '../../lib/ml/tfenv.ts';
 import type { SpeechChunk } from './words.ts';
-
-env.allowRemoteModels = false;
-env.allowLocalModels = true;
-env.localModelPath = '/models/';
-env.useBrowserCache = false;
-if (env.backends.onnx.wasm) env.backends.onnx.wasm.wasmPaths = '/ort/';
 
 /** Best first: base understands more languages well; tiny is smaller and faster. */
 export const SPEECH_MODELS = ['whisper-base', 'whisper-tiny'] as const;
@@ -26,14 +21,7 @@ let loading: Promise<Transcriber> | null = null;
 let modelName: string | null = null;
 
 async function findModel(): Promise<string | null> {
-  for (const m of SPEECH_MODELS) {
-    try {
-      const res = await fetch(`/models/${m}/config.json`, { method: 'GET' });
-      if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) return m;
-    } catch {
-      // try the next one
-    }
-  }
+  for (const m of SPEECH_MODELS) if (await hasModelFile(m)) return m;
   return null;
 }
 

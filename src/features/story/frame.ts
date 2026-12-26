@@ -14,6 +14,7 @@ import { groupWords } from '../speech/words.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import type { FaceBox } from '../analysis/faces.ts';
 import { transitionTime } from './timeline.ts';
+import type { Platform } from './plan.ts';
 import { type Shot, type ShotItem, type StoryPlan } from './plan.ts';
 
 export interface FrameSource {
@@ -56,6 +57,32 @@ type Rect = { x: number; y: number; w: number; h: number };
  * margins: 14% top, 35% bottom, 6% each side.
  */
 export const SAFE_ZONE = { top: 0.14, bottom: 0.35, side: 0.06 } as const;
+
+export interface SafeZone {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * The parts of a 9:16 video each app covers with its buttons and text, as
+ * shares of the frame. Instagram, TikTok and Shorts follow the platforms'
+ * own templates (1080 x 1920: Reels 269/672/65 px, TikTok 240/660/120 px
+ * with its buttons, Shorts 288/672/48 and 192 px). WhatsApp Status is our
+ * own estimate: the progress bar on top and the reply bar below.
+ */
+export const SAFE_ZONES: Record<Platform, SafeZone> = {
+  instagram: { top: 0.14, bottom: 0.35, left: 0.06, right: 0.06 },
+  tiktok: { top: 0.125, bottom: 0.344, left: 0.111, right: 0.16 },
+  shorts: { top: 0.15, bottom: 0.35, left: 0.044, right: 0.178 },
+  whatsapp: { top: 0.1, bottom: 0.15, left: 0.05, right: 0.05 },
+};
+
+/** The zone of the plan being drawn (set by drawFrame). */
+let zone: SafeZone = SAFE_ZONES.instagram;
+/** Margin for centred text: the larger side, so text stays clear of buttons on either side. */
+const side = () => Math.max(zone.left, zone.right);
 
 /** Where a video is, seconds, `local` seconds into its shot, following the shot's speed ramp. */
 export function videoTime(shot: Shot, item: ShotItem, local: number): number {
@@ -366,7 +393,7 @@ function drawLabel(
   ctx.fillStyle = '#fff';
   ctx.shadowColor = 'rgba(0,0,0,0.55)';
   ctx.shadowBlur = W * 0.025;
-  ctx.fillText(shot.label, W / 2, H * (SAFE_ZONE.top + 0.075));
+  ctx.fillText(shot.label, W / 2, H * (zone.top + 0.075));
   ctx.restore();
 }
 
@@ -504,7 +531,7 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
   const space = () => ctx.measureText(' ').width;
   const width = () =>
     words.reduce((a, w) => a + ctx.measureText(w).width, 0) + space() * (words.length - 1);
-  while (words.length && width() > W * (1 - 2 * SAFE_ZONE.side - 0.04) && size > px * 0.45) {
+  while (words.length && width() > W * (1 - 2 * side() - 0.04) && size > px * 0.45) {
     size *= 0.92;
     ctx.font = fontCss(title.font, size);
   }
@@ -605,7 +632,7 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
     const p = easeOut(clamp01((since - 0.1) / 0.6));
     ctx.globalAlpha = p * fadeOut;
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(size * 0.04)}px`;
-    ctx.fillText(title.text, W * (SAFE_ZONE.side + 0.02), y + (1 - p) * H * 0.01);
+    ctx.fillText(title.text, W * (zone.left + 0.02), y + (1 - p) * H * 0.01);
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   }
   if (title.subtitle) {
@@ -619,7 +646,7 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
       ctx.textAlign = left ? 'left' : 'center';
       ctx.globalAlpha = p * fadeOut;
       const label = sub === 'sans' ? title.subtitle.toUpperCase() : title.subtitle;
-      const sx = left ? W * (SAFE_ZONE.side + 0.02) : W / 2;
+      const sx = left ? W * (zone.left + 0.02) : W / 2;
       ctx.fillText(label, sx, y + W * (left ? 0.06 : 0.075) + (1 - p) * H * 0.02);
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     }
@@ -660,7 +687,7 @@ function drawSpeech(
   const space = ctx.measureText(' ').width;
   const widths = words.map((w) => ctx.measureText(w).width);
   let total = widths.reduce((a, b) => a + b, 0) + space * (words.length - 1);
-  const maxW = W * (1 - 2 * SAFE_ZONE.side - 0.06);
+  const maxW = W * (1 - 2 * side() - 0.06);
   let scale = 1;
   if (total > maxW) {
     scale = maxW / total;
@@ -734,8 +761,8 @@ function drawCaption(ctx: AnyContext2D, shot: Shot, t: number, W: number, H: num
   const text = shot.caption.toUpperCase();
   const w = ctx.measureText(text).width + px * 1.2;
   // Just inside the safe zone, below the account name and close button.
-  const x = W * (SAFE_ZONE.side + 0.01) - (1 - inP) * W * 0.12;
-  const top = H * (SAFE_ZONE.top + 0.01);
+  const x = W * (zone.left + 0.01) - (1 - inP) * W * 0.12;
+  const top = H * (zone.top + 0.01);
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.fillRect(x, top, w, px * 1.8);
   ctx.fillStyle = '#fff';
@@ -798,6 +825,7 @@ export function drawFrame(
   H: number,
   sourceAt: SourceAt,
 ) {
+  zone = SAFE_ZONES[plan.platform ?? 'instagram'];
   ctx.save();
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);

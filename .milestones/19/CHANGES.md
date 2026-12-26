@@ -1,0 +1,64 @@
+# Milestone 19: files changed
+
+## Added
+
+- `public/icons/apple-touch-icon.png`
+- `public/icons/icon-192.png`
+- `public/icons/icon-512.png`
+- `public/icons/maskable-512.png`
+- `public/manifest.webmanifest`
+- `public/sw.js`
+- `src/app/install.ts`
+- `src/features/cutout/cutout.worker.ts`
+- `src/features/cutout/mask.test.ts`
+- `src/features/cutout/mask.ts`
+- `src/features/cutout/store.ts`
+- `src/features/media/live.test.ts`
+- `src/features/media/live.ts`
+- `src/features/output/CellTools.tsx`
+- `src/features/stickers/StickerPicker.tsx`
+- `src/features/stickers/pack.ts`
+- `src/features/stickers/stickers.css`
+- `src/features/story/VideoBgPanel.tsx`
+- `src/features/story/sfx.test.ts`
+- `src/features/story/sfx.ts`
+- `src/lib/ml/tfenv.ts`
+- `src/lib/render/subject.ts`
+
+## Changed
+
+- `README.md`
+- `index.html`
+- `scripts/setup-models.mjs`
+- `src/app/App.tsx`
+- `src/features/album/designs.ts`
+- `src/features/album/layouts.ts`
+- `src/features/album/questions.ts`
+- `src/features/album/store.ts`
+- `src/features/analysis/AnalysisStatus.tsx`
+- `src/features/context/context.ts`
+- `src/features/media/LibraryScreen.tsx`
+- `src/features/media/store.ts`
+- `src/features/media/types.ts`
+- `src/features/output/PageEditor.tsx`
+- `src/features/output/lookup.ts`
+- `src/features/output/page-editor.css`
+- `src/features/output/pageOps.test.ts`
+- `src/features/output/pageOps.ts`
+- `src/features/people/PeopleSearch.tsx`
+- `src/features/post/PostScreen.tsx`
+- `src/features/post/download.ts`
+- `src/features/speech/speech.worker.ts`
+- `src/features/story/StoryPreview.tsx`
+- `src/features/story/StoryScreen.tsx`
+- `src/features/story/audio.ts`
+- `src/features/story/frame.ts`
+- `src/features/story/plan.ts`
+- `src/features/story/sources.ts`
+- `src/features/story/store.ts`
+- `src/lib/canvas.ts`
+- `src/lib/render/compose.ts`
+- `src/lib/render/recipe.ts`
+- `src/lib/render/sources.ts`
+- `src/main.tsx`
+- `vite.config.ts`

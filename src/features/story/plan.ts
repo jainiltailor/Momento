@@ -42,6 +42,9 @@ export type TemplateId =
 /** How the opening title animates. */
 export type TitleStyle = 'pop' | 'typewriter' | 'slide' | 'boxed' | 'clean' | 'neon' | 'wave';
 
+/** Where the video will be posted: decides the safe zone for text. */
+export type Platform = 'instagram' | 'tiktok' | 'shorts' | 'whatsapp';
+
 /** How speech captions look. */
 export type CaptionStyle = 'pop' | 'karaoke' | 'boxed' | 'clean' | 'bold';
 
@@ -125,6 +128,14 @@ export interface StoryOptions {
   timeline?: TimelineOp[];
   /** Show what people say in the videos as captions. */
   speech?: boolean;
+  /** Change what's behind people in these videos (by item id). */
+  videoBg?: Record<string, { bg: 'blur' | 'color'; color?: string }>;
+  /** Sound effects volume, 0 (off) to 1. */
+  sfx?: number;
+  /** Live and Motion Photos play as clips (default true). */
+  live?: boolean;
+  /** Where it will be posted (Instagram when not given). */
+  platform?: Platform;
   captionStyle?: CaptionStyle;
 }
 
@@ -188,6 +199,11 @@ export interface StoryPlan {
     style?: TitleStyle;
   };
   mood: LookMood;
+  /** Sound effects volume (0..1), when on. */
+  sfx?: number;
+  platform?: Platform;
+  /** Backgrounds changed behind people in videos, applied when the video is made. */
+  videoBg?: Record<string, { bg: 'blur' | 'color'; color?: string }>;
   /** Speech captions' look, when any shot has speech. */
   captionStyle?: CaptionStyle;
   /** The music under the plan, for the timeline: beats, loudness and sections. */

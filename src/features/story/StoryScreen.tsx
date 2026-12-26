@@ -15,11 +15,12 @@ import { Wizard } from '../wizard/Wizard.tsx';
 import { decodeAudio, mixAudio } from './audio.ts';
 import { canUseWebCodecs, encodeStory, renderCover, type EncodeProgress } from './encode.ts';
 import { GridPreview } from '../output/GridPreview.tsx';
-import type { TitleStyle } from './plan.ts';
+import type { Platform, TitleStyle } from './plan.ts';
 import { STORY_QUESTIONS } from './questions.ts';
 import { StoryPreview } from './StoryPreview.tsx';
 import { Timeline } from './Timeline.tsx';
 import { SpeechPanel } from './SpeechPanel.tsx';
+import { VideoBgPanel } from './VideoBgPanel.tsx';
 import {
   currentStoryAnswers,
   itemOrder,
@@ -245,7 +246,9 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
         isCancelled: () => cancelled.current,
       });
       if (result) URL.revokeObjectURL(result.url);
-      const file = new File([blob], `${slugify(title || 'momento-story')}.mp4`, {
+      const where = variant.options.platform;
+      const suffix = where && where !== 'instagram' ? `-${where}` : '';
+      const file = new File([blob], `${slugify(title || 'momento-story')}${suffix}.mp4`, {
         type: 'video/mp4',
       });
       setResult({ file, url: URL.createObjectURL(file), key });
@@ -285,6 +288,27 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
         {variant.plan.duration.toFixed(0)} s, {quality.width}×{quality.height}, MP4.
       </p>
       {quality.notice && <p className="quality-notice">{quality.notice}</p>}
+      {!progress && (
+        <label className="edit-row">
+          <span>Made for</span>
+          <select
+            value={variant.options.platform ?? 'instagram'}
+            onChange={(e) =>
+              useStory.getState().setOptions(variant.id, { platform: e.target.value as Platform })
+            }
+          >
+            <option value="instagram">Instagram Reels and Stories</option>
+            <option value="tiktok">TikTok</option>
+            <option value="shorts">YouTube Shorts</option>
+            <option value="whatsapp">WhatsApp Status</option>
+          </select>
+        </label>
+      )}
+      {!progress && PLATFORM_TIP[variant.options.platform ?? 'instagram'] && (
+        <p className="muted platform-tip">
+          {PLATFORM_TIP[variant.options.platform ?? 'instagram']}
+        </p>
+      )}
       {tiers.length > 1 && !progress && (
         <label className="edit-row">
           <span>Quality</span>
@@ -524,6 +548,18 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
             </button>
           </div>
         </div>
+        <label className="edit-field">
+          <span>Sound effects</span>
+          <select
+            value={String(o.sfx ?? 0)}
+            onChange={(e) => setOptions(variant.id, { sfx: Number(e.target.value) || undefined })}
+          >
+            <option value="0">Off</option>
+            <option value="0.35">Soft</option>
+            <option value="0.7">Normal</option>
+            <option value="1">Loud</option>
+          </select>
+        </label>
         <div className="edit-field">
           <span>Text</span>
           <div className="segmented">
@@ -537,12 +573,23 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
           </div>
         </div>
       </div>
+      <LiveToggle variant={variant} />
       <VideoTrims variant={variant} onTrim={(trims) => setOptions(variant.id, { trims })} />
       <SpeechPanel variant={variant} />
+      <VideoBgPanel variant={variant} />
       <p className="muted edit-privacy">Changes are kept only while this page is open.</p>
     </section>
   );
 }
+
+/** What changes for each app. Text placement follows its safe zone everywhere. */
+const PLATFORM_TIP: Record<Platform, string> = {
+  instagram: '',
+  tiktok: "Text keeps clear of TikTok's caption and its buttons down the right.",
+  shorts: 'Text keeps clear of the Shorts buttons on the right and the channel name below.',
+  whatsapp:
+    'WhatsApp Status takes videos up to 90 seconds and shows them at 720p, so 720p is plenty and quicker to make.',
+};
 
 const TITLE_STYLES: Array<[TitleStyle, string]> = [
   ['pop', 'Words pop in'],
@@ -553,6 +600,23 @@ const TITLE_STYLES: Array<[TitleStyle, string]> = [
   ['neon', 'Neon sign'],
   ['wave', 'Letters wave in'],
 ];
+
+/** Live and Motion Photos: play their short clip, or use the still. */
+function LiveToggle({ variant }: { variant: StoryVariantState }) {
+  const count = useMedia((s) => s.items.filter((i) => i.live).length);
+  const setOptions = useStory((s) => s.setOptions);
+  if (count === 0) return null;
+  return (
+    <label className="pe-check live-toggle">
+      <input
+        type="checkbox"
+        checked={variant.options.live !== false}
+        onChange={(e) => setOptions(variant.id, { live: e.target.checked })}
+      />
+      Play {count === 1 ? 'the Live Photo' : `the ${count} Live and Motion Photos`} as short clips
+    </label>
+  );
+}
 
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 

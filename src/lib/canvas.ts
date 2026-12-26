@@ -20,6 +20,15 @@ export function context2d(canvas: AnyCanvas): AnyContext2D {
   return ctx;
 }
 
+/** A 2D context that keeps transparency (cut-outs, masks, stickers). Use on a fresh canvas. */
+export function alphaContext2d(canvas: AnyCanvas): AnyContext2D {
+  const ctx = canvas.getContext('2d', { alpha: true }) as AnyContext2D | null;
+  if (!ctx) throw new Error('Canvas 2D is not available in this browser.');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  return ctx;
+}
+
 export async function canvasToBlob(canvas: AnyCanvas, type = 'image/jpeg', quality = 0.9) {
   if ('convertToBlob' in canvas) return canvas.convertToBlob({ type, quality });
   return new Promise<Blob>((resolve, reject) => {

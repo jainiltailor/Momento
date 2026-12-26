@@ -98,6 +98,24 @@ export const ALBUM_QUESTIONS: Question[] = [
       { value: 'cream', label: 'Cream' },
       { value: 'dark', label: 'Dark' },
       { value: 'pastel', label: 'Pastel' },
+      { value: 'kraft', label: 'Kraft' },
+      { value: 'blush', label: 'Blush pink' },
+      { value: 'sage', label: 'Sage green' },
+      { value: 'navy', label: 'Navy' },
+    ],
+  },
+  {
+    id: 'texture',
+    title: 'Paper texture',
+    help: 'Used with "From my style"; designs bring their own.',
+    options: [
+      { value: 'auto', label: 'From the style' },
+      { value: 'none', label: 'Smooth' },
+      { value: 'paper', label: 'Paper' },
+      { value: 'linen', label: 'Linen' },
+      { value: 'watercolor', label: 'Watercolour wash' },
+      { value: 'dots', label: 'Tiny dots' },
+      { value: 'grain', label: 'Film grain' },
     ],
   },
   {
@@ -112,7 +130,7 @@ export const ALBUM_QUESTIONS: Question[] = [
 
 export function albumDefaults(hints: ContextHints): Answers {
   return {
-    design: designFor(hints.occasion),
+    design: designFor(hints.occasion, hints.title),
     chapters: 'no',
     style: hints.albumStyle,
     size: 'a4',
@@ -120,6 +138,7 @@ export function albumDefaults(hints: ContextHints): Answers {
     pages: 'auto',
     captions: 'smart',
     theme: hints.theme,
+    texture: 'auto',
     photos: 'auto',
   };
 }

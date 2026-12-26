@@ -3,7 +3,14 @@
  * returns new ones; nothing is changed in place. Pure, so it can be tested.
  */
 import { nextArrangement } from '../../lib/render/arrangements.ts';
-import type { CellCrop, FontId, Page, TextBlock, TextBox } from '../../lib/render/recipe.ts';
+import type {
+  CellCrop,
+  FontId,
+  Page,
+  Sticker,
+  TextBlock,
+  TextBox,
+} from '../../lib/render/recipe.ts';
 import { DEFAULT_TEXT } from '../edit/applyEdit.ts';
 
 export interface CellRef {
@@ -90,14 +97,65 @@ export function setCrop(pages: readonly Page[], at: CellRef, crop: CellCrop | nu
   return next;
 }
 
-export function updateCell(
-  pages: readonly Page[],
-  at: CellRef,
-  patch: Partial<Pick<Page['cells'][number], 'shape' | 'frame'>>,
-): Page[] {
+type CellPatch = Partial<
+  Pick<
+    Page['cells'][number],
+    'shape' | 'frame' | 'subject' | 'front' | 'erase' | 'fit' | 'fill' | 'fillColor'
+  >
+>;
+
+/** Change a photo's settings; a key set to undefined is removed. */
+export function updateCell(pages: readonly Page[], at: CellRef, patch: CellPatch): Page[] {
   if (!okCell(pages, at)) return pages as Page[];
   const next = copy(pages);
-  Object.assign(next[at.page]!.cells[at.cell]!, patch);
+  const c = next[at.page]!.cells[at.cell]! as unknown as Record<string, unknown>;
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) delete c[k];
+    else c[k] = v;
+  }
+  return next;
+}
+
+export function addSticker(
+  pages: readonly Page[],
+  index: number,
+  sticker: Omit<Sticker, 'id' | 'x' | 'y'> & { x?: number; y?: number },
+): { pages: Page[]; id: string } {
+  if (!okPage(pages, index)) return { pages: pages as Page[], id: '' };
+  const next = copy(pages);
+  const page = next[index]!;
+  const n = page.stickers?.length ?? 0;
+  const id = `st-${Date.now().toString(36)}-${++boxCount}`;
+  page.stickers = [
+    ...(page.stickers ?? []),
+    { x: clamp(0.65 - n * 0.06, 0.1, 0.9), y: clamp(0.3 + n * 0.08, 0.1, 0.9), ...sticker, id },
+  ];
+  return { pages: next, id };
+}
+
+export function updateSticker(
+  pages: readonly Page[],
+  index: number,
+  id: string,
+  patch: Partial<Sticker>,
+): Page[] {
+  if (!okPage(pages, index)) return pages as Page[];
+  const next = copy(pages);
+  const st = next[index]!.stickers?.find((x) => x.id === id);
+  if (!st) return pages as Page[];
+  Object.assign(st, patch);
+  st.x = clamp(st.x, 0, 1);
+  st.y = clamp(st.y, 0, 1);
+  st.size = clamp(st.size, 0.04, 0.9);
+  return next;
+}
+
+export function removeSticker(pages: readonly Page[], index: number, id: string): Page[] {
+  if (!okPage(pages, index)) return pages as Page[];
+  const next = copy(pages);
+  const page = next[index]!;
+  page.stickers = (page.stickers ?? []).filter((x) => x.id !== id);
+  if (page.stickers.length === 0) delete page.stickers;
   return next;
 }
 

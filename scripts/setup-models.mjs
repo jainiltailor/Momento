@@ -150,22 +150,41 @@ for (const model of MODELS) {
   }
 }
 
-// Speech model: many small files. Skipped files already present.
-let speechOk = true;
-for (const file of WHISPER_FILES) {
-  try {
-    await downloadModel({
-      name: `speech model (${file})`,
-      url: `${WHISPER}/${file}`,
-      dst: join(WHISPER_DST, file),
-      minSize: file.endsWith('.onnx') ? 1_000_000 : 2,
-    });
-  } catch (err) {
-    speechOk = false;
-    console.warn(`[setup-models] Could not download speech model file ${file} (${err.message}).`);
+// Hugging Face models for Transformers.js: many small files. Files already present are skipped.
+const HF_MODELS = [
+  {
+    name: 'speech model',
+    base: WHISPER,
+    dst: WHISPER_DST,
+    files: WHISPER_FILES,
+    feature: 'Speech captions',
+  },
+  {
+    // MODNet (Apache 2.0), quantised, about 7 MB: cut-outs of people.
+    name: 'cut-out model',
+    base: 'https://huggingface.co/Xenova/modnet/resolve/main',
+    dst: join(root, 'public/models/modnet'),
+    files: ['config.json', 'preprocessor_config.json', 'onnx/model_quantized.onnx'],
+    feature: 'Cut-outs',
+  },
+];
+for (const m of HF_MODELS) {
+  let ok = true;
+  for (const file of m.files) {
+    try {
+      await downloadModel({
+        name: `${m.name} (${file})`,
+        url: `${m.base}/${file}`,
+        dst: join(m.dst, file),
+        minSize: file.endsWith('.onnx') ? 1_000_000 : 2,
+      });
+    } catch (err) {
+      ok = false;
+      console.warn(`[setup-models] Could not download ${m.name} file ${file} (${err.message}).`);
+    }
   }
+  if (!ok)
+    console.warn(
+      `[setup-models] ${m.feature} stay off until the ${m.name} is complete. Retry: npm run setup:models`,
+    );
 }
-if (!speechOk)
-  console.warn(
-    '[setup-models] Speech captions stay off until the speech model is complete. Retry: npm run setup:models',
-  );

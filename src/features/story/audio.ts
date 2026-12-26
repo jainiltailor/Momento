@@ -1,4 +1,5 @@
 import type { StoryPlan } from './plan.ts';
+import { playSfx, sfxCues } from './sfx.ts';
 
 export const AUDIO_RATE = 48000;
 
@@ -32,10 +33,21 @@ export async function mixAudio({
   musicStart,
   clips,
 }: MixInput): Promise<AudioBuffer | null> {
-  if (!music && clips.size === 0) return null;
+  if (!music && clips.size === 0 && !plan.sfx) return null;
   const length = Math.ceil(plan.duration * AUDIO_RATE);
   const ctx = new OfflineAudioContext(2, length, AUDIO_RATE);
   const end = plan.duration;
+  // A gentle limiter keeps music, voices and effects together from clipping.
+  const master = ctx.createDynamicsCompressor();
+  master.threshold.value = -4;
+  master.knee.value = 4;
+  master.ratio.value = 12;
+  master.attack.value = 0.003;
+  master.release.value = 0.2;
+  // About 1.5 dB of headroom, so the AAC encoder doesn't clip the peaks.
+  const trim = ctx.createGain();
+  trim.gain.value = 0.84;
+  master.connect(trim).connect(ctx.destination);
 
   if (music) {
     const src = ctx.createBufferSource();
@@ -45,7 +57,7 @@ export async function mixAudio({
     gain.gain.linearRampToValueAtTime(1, 0.25);
     gain.gain.setValueAtTime(1, Math.max(0.3, end - 1.5));
     gain.gain.linearRampToValueAtTime(0, end);
-    src.connect(gain).connect(ctx.destination);
+    src.connect(gain).connect(master);
     src.start(0, musicStart, end);
   }
 
@@ -65,8 +77,14 @@ export async function mixAudio({
     gain.gain.linearRampToValueAtTime(clipLevel, shot.start + fade);
     gain.gain.setValueAtTime(clipLevel, shot.end - fade);
     gain.gain.linearRampToValueAtTime(0, shot.end);
-    src.connect(gain).connect(ctx.destination);
+    src.connect(gain).connect(master);
     src.start(shot.start, Math.min(item.srcIn, Math.max(0, buffer.duration - 0.05)), dur);
+  }
+  if (plan.sfx) {
+    const fx = ctx.createGain();
+    fx.gain.value = plan.sfx;
+    fx.connect(master);
+    for (const cue of sfxCues(plan)) playSfx(ctx, fx, cue, cue.t);
   }
   return ctx.startRendering();
 }

@@ -2,7 +2,7 @@ import { formatBytes, plural } from '../../lib/format.ts';
 import { MAX_ITEMS, MAX_TOTAL_BYTES, TOTAL_LIMIT_LABEL } from './limits.ts';
 import { MediaGrid } from './MediaGrid.tsx';
 import { PickerPanel } from './PickerPanel.tsx';
-import { sortByDate, totals, useMedia } from './store.ts';
+import { sortByDate, totals, useMedia, visible } from './store.ts';
 import type { MediaItem } from './types.ts';
 import './media.css';
 
@@ -15,7 +15,7 @@ interface LibraryScreenProps {
 }
 
 export function LibraryScreen({ actions, renderBadges, status }: LibraryScreenProps) {
-  const items = useMedia((s) => s.items);
+  const items = visible(useMedia((s) => s.items));
   const notices = useMedia((s) => s.notices);
   const pending = useMedia((s) => s.pending);
   const addFiles = useMedia((s) => s.addFiles);

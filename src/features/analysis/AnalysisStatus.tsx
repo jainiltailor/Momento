@@ -1,4 +1,4 @@
-import { useMedia } from '../media/store.ts';
+import { useMedia, visible } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
 import { TIER_LABEL } from './capability.ts';
 import { useAnalysis } from './store.ts';
@@ -7,7 +7,7 @@ import './analysis.css';
 /** Progress of the quality checks and a one-line summary of what was found. */
 export function AnalysisStatus() {
   const { running, done, total, results, facesAvailable, tier } = useAnalysis();
-  const items = useMedia((s) => s.items);
+  const items = visible(useMedia((s) => s.items));
 
   let blurry = 0;
   let similar = 0;

@@ -1,0 +1,20 @@
+{
+  "name": "Momento",
+  "short_name": "Momento",
+  "description": "Photos, videos and a song in; Insta posts, a beat-synced story reel and a printable album out. Runs entirely on your device.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbf8f4",
+  "theme_color": "#1f1b2e",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

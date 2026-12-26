@@ -1,11 +1,14 @@
 import {
   canvasToBlob,
+  alphaContext2d,
   context2d,
   createCanvas,
   type AnyCanvas,
   type AnyContext2D,
 } from '../canvas.ts';
-import { cropCutsFaces, faceAwareCrop, manualCrop } from './crop.ts';
+import { cropCutsFaces, faceAwareCrop, manualCrop, type CropRect } from './crop.ts';
+import { stickerOf, subjectLayer, swapBackground } from './subject.ts';
+import { inpaint, strokesToHole } from '../../features/cutout/mask.ts';
 import { fontCss } from './fonts.ts';
 import { applyLook } from './looks.ts';
 import type { Cell, Page, TextBlock, TextBox } from './recipe.ts';
@@ -47,7 +50,8 @@ function hashSeed(s: string): number {
 function drawPaper(ctx: AnyContext2D, W: number, H: number) {
   // Soft fibres: low-contrast speckle that reads as paper at print size.
   const tile = createCanvas(256, 256);
-  const t = context2d(tile);
+  // The tile must keep its transparency, or it paints over the paper.
+  const t = alphaContext2d(tile);
   const img = t.createImageData(256, 256);
   let r = 12345;
   for (let i = 0; i < img.data.length; i += 4) {
@@ -92,7 +96,7 @@ function drawLinen(ctx: AnyContext2D, W: number, H: number) {
 /** Light film grain over a dark page. */
 function drawGrain(ctx: AnyContext2D, W: number, H: number) {
   const tile = createCanvas(192, 192);
-  const t = context2d(tile);
+  const t = alphaContext2d(tile);
   const img = t.createImageData(192, 192);
   let r = 987654;
   for (let i = 0; i < img.data.length; i += 4) {
@@ -112,6 +116,212 @@ function drawGrain(ctx: AnyContext2D, W: number, H: number) {
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
+}
+
+const seeded = (seed: number) => {
+  let r = seed >>> 0;
+  return () => ((r = (r * 1103515245 + 12345) >>> 0) >>> 8) / 16777216;
+};
+
+/** Points in a band around the page edge, where they won't cover photos. */
+function edgePoint(rand: () => number, W: number, H: number, band: number): [number, number] {
+  const e = rand();
+  let x = rand() * W;
+  let y = rand() * H;
+  if (e < 0.25) y = rand() * band;
+  else if (e < 0.5) y = H - rand() * band;
+  else if (e < 0.75) x = rand() * band;
+  else x = W - rand() * band;
+  return [x, y];
+}
+
+type OrnamentDraw = (ctx: AnyContext2D, W: number, H: number, accent: string) => void;
+
+/** The newer design decorations (milestone 22): rangoli, snow, paws, doodles and waves. */
+const MORE_ORNAMENTS: Partial<Record<NonNullable<Page['ornament']>, OrnamentDraw>> = {
+  rangoli(ctx, W, H, accent) {
+    // A dotted flower in each corner, like a rangoli.
+    const r = W * 0.085;
+    for (const [cx, cy] of [
+      [0, 0],
+      [W, 0],
+      [0, H],
+      [W, H],
+    ] as const) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = accent;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = Math.max(1, W * 0.0025);
+      for (let ring = 1; ring <= 3; ring++) {
+        const rr = (r * ring) / 3;
+        const n = 8 * ring;
+        ctx.globalAlpha = 0.9 - ring * 0.18;
+        for (let k = 0; k < n; k++) {
+          const a = (Math.PI * 2 * k) / n;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, W * (0.006 - ring * 0.001), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 0.85;
+      for (let k = 0; k < 8; k++) {
+        ctx.save();
+        ctx.rotate((Math.PI * 2 * k) / 8);
+        ctx.beginPath();
+        ctx.ellipse(r * 0.45, 0, r * 0.22, r * 0.08, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  },
+  snow(ctx, W, H) {
+    const rand = seeded(777 + Math.round(W));
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 70; i++) {
+      const [x, y] = edgePoint(rand, W, H, W * 0.08);
+      ctx.globalAlpha = 0.35 + rand() * 0.45;
+      ctx.beginPath();
+      ctx.arc(x, y, W * (0.002 + rand() * 0.005), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // A few six-armed flakes.
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1, W * 0.002);
+    for (let i = 0; i < 6; i++) {
+      const [x, y] = edgePoint(rand, W, H, W * 0.06);
+      const s = W * (0.012 + rand() * 0.01);
+      ctx.globalAlpha = 0.7;
+      ctx.save();
+      ctx.translate(x, y);
+      for (let k = 0; k < 6; k++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, s);
+        ctx.moveTo(0, s * 0.6);
+        ctx.lineTo(s * 0.22, s * 0.8);
+        ctx.moveTo(0, s * 0.6);
+        ctx.lineTo(-s * 0.22, s * 0.8);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  },
+  paws(ctx, W, H, accent) {
+    const rand = seeded(31337 + Math.round(H));
+    ctx.fillStyle = accent;
+    for (let i = 0; i < 9; i++) {
+      const [x, y] = edgePoint(rand, W, H, W * 0.06);
+      const s = W * (0.012 + rand() * 0.008);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rand() * Math.PI * 2);
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      ctx.ellipse(0, s * 0.35, s * 0.55, s * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const [dx, dy] of [
+        [-0.55, -0.35],
+        [-0.2, -0.7],
+        [0.2, -0.7],
+        [0.55, -0.35],
+      ] as const) {
+        ctx.beginPath();
+        ctx.ellipse(dx * s, dy * s, s * 0.18, s * 0.23, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  },
+  doodles(ctx, W, H, accent) {
+    // Hand-drawn stars, hearts and squiggles, with a slight wobble.
+    const rand = seeded(9001 + Math.round(W + H));
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = Math.max(1, W * 0.0028);
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.55;
+    for (let i = 0; i < 10; i++) {
+      const [x, y] = edgePoint(rand, W, H, W * 0.065);
+      const s = W * (0.015 + rand() * 0.012);
+      const kind = i % 3;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((rand() - 0.5) * 0.8);
+      ctx.beginPath();
+      if (kind === 0) {
+        for (let k = 0; k <= 10; k++) {
+          const a = (Math.PI * k) / 5 - Math.PI / 2;
+          const rr = k % 2 ? s * 0.45 : s;
+          ctx.lineTo(Math.cos(a) * rr + (rand() - 0.5) * s * 0.08, Math.sin(a) * rr);
+        }
+      } else if (kind === 1) {
+        ctx.moveTo(0, s * 0.7);
+        ctx.bezierCurveTo(-s * 1.1, -s * 0.1, -s * 0.5, -s * 0.9, 0, -s * 0.3);
+        ctx.bezierCurveTo(s * 0.5, -s * 0.9, s * 1.1, -s * 0.1, 0, s * 0.7);
+      } else {
+        ctx.moveTo(-s, 0);
+        for (let k = 1; k <= 6; k++)
+          ctx.quadraticCurveTo(
+            -s + (k - 0.5) * (s / 3),
+            k % 2 ? -s * 0.4 : s * 0.4,
+            -s + k * (s / 3),
+            0,
+          );
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  },
+  waves(ctx, W, H, accent) {
+    // Three soft wave lines along the foot of the page.
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = Math.max(1, W * 0.003);
+    for (let k = 0; k < 3; k++) {
+      const y = H - W * (0.025 + k * 0.016);
+      ctx.globalAlpha = 0.55 - k * 0.12;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      const step = W / 14;
+      for (let x = 0; x < W; x += step)
+        ctx.quadraticCurveTo(x + step / 2, y - W * 0.01 * (k % 2 ? -1 : 1), x + step, y);
+      ctx.stroke();
+    }
+  },
+};
+
+/** A soft watercolour wash: a few large, faint, blurred blobs of colour. */
+function drawWatercolor(ctx: AnyContext2D, W: number, H: number, accent: string) {
+  const rand = seeded(2024 + Math.round(W));
+  const colours = [accent, '#f2c6a0', '#a8d5e2'];
+  for (let i = 0; i < 6; i++) {
+    const x = rand() * W;
+    const y = rand() < 0.5 ? rand() * H * 0.25 : H - rand() * H * 0.25;
+    const r = W * (0.25 + rand() * 0.25);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, colours[i % colours.length]!);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Tiny dots in a grid, like dotted notebook paper. */
+function drawDots(ctx: AnyContext2D, W: number, H: number, ink: string) {
+  const step = W * 0.03;
+  const r = Math.max(0.6, W * 0.0013);
+  ctx.fillStyle = ink;
+  ctx.globalAlpha = 0.12;
+  for (let y = step / 2; y < H; y += step)
+    for (let x = step / 2; x < W; x += step) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  ctx.globalAlpha = 1;
 }
 
 /**
@@ -138,6 +348,8 @@ function drawOrnament(
     ctx.lineWidth = Math.max(1, W * 0.0009);
     const m2 = m + W * 0.008;
     ctx.strokeRect(m2, m2, W - 2 * m2, H - 2 * m2);
+  } else if (layer === 'under' && kind !== 'rule' && MORE_ORNAMENTS[kind]) {
+    MORE_ORNAMENTS[kind]!(ctx, W, H, accent);
   } else if (layer === 'under' && kind === 'rule') {
     ctx.fillStyle = accent;
     ctx.globalAlpha = 0.8;
@@ -232,7 +444,7 @@ async function drawCell(
   rect: Rect,
   lookup: SourceLookup,
   W: number,
-) {
+): Promise<(() => void) | null> {
   const src = await lookup(cell.itemId, Math.max(rect.w, rect.h));
   ctx.save();
   ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2);
@@ -266,38 +478,50 @@ async function drawCell(
   const dw = Math.max(1, Math.round(pw));
   const dh = Math.max(1, Math.round(ph));
   const tmp = createCanvas(dw, dh);
-  const t = context2d(tmp);
+  // A photo with its background removed needs to stay see-through.
+  const t = cell.subject?.bg === 'none' ? alphaContext2d(tmp) : context2d(tmp);
+  let subject: AnyCanvas | null = null;
   if (src) {
     const { bitmap, faces } = src;
-    if (cell.crop) {
-      // Cropped by hand: show exactly what the user chose.
-      const c = manualCrop(bitmap.width, bitmap.height, dw / dh, cell.crop);
-      t.drawImage(bitmap, c.sx, c.sy, c.sw, c.sh, 0, 0, dw, dh);
-    } else if (cropCutsFaces(bitmap.width, bitmap.height, dw / dh, faces)) {
-      // Cropping would cut someone: show the whole photo on a soft copy of itself.
-      const cover = faceAwareCrop(bitmap.width, bitmap.height, dw / dh, null);
-      const small = createCanvas(
-        Math.max(1, Math.round(dw / 16)),
-        Math.max(1, Math.round(dh / 16)),
+    const srcW = bitmap.width;
+    const srcH = bitmap.height;
+    const image: CanvasImageSource = cell.erase?.length ? erased(bitmap, cell) : bitmap;
+    const contain =
+      cell.fit === 'contain' ||
+      (!cell.crop && cell.fit !== 'cover' && cropCutsFaces(srcW, srcH, dw / dh, faces));
+    let crop: CropRect | null = null;
+    if (contain) {
+      // The whole photo, with something around it: blurred (default), mirrored, stretched or a colour.
+      const k = Math.min(dw / srcW, dh / srcH);
+      const w = srcW * k;
+      const h = srcH * k;
+      drawFill(
+        t,
+        image,
+        srcW,
+        srcH,
+        dw,
+        dh,
+        w,
+        h,
+        cell.fill ?? 'blur',
+        cell.fillColor ?? page.background,
       );
-      const sc = context2d(small);
-      sc.drawImage(bitmap, cover.sx, cover.sy, cover.sw, cover.sh, 0, 0, small.width, small.height);
-      t.imageSmoothingEnabled = true;
-      t.imageSmoothingQuality = 'high';
-      t.drawImage(small as CanvasImageSource, 0, 0, dw, dh);
-      t.fillStyle = 'rgba(0,0,0,0.18)';
-      t.fillRect(0, 0, dw, dh);
-      const k = Math.min(dw / bitmap.width, dh / bitmap.height);
-      const w = bitmap.width * k;
-      const h = bitmap.height * k;
-      t.drawImage(bitmap, (dw - w) / 2, (dh - h) / 2, w, h);
+      t.drawImage(image, (dw - w) / 2, (dh - h) / 2, w, h);
     } else {
-      const crop = faceAwareCrop(bitmap.width, bitmap.height, dw / dh, faces);
-      t.drawImage(bitmap, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, dw, dh);
+      // Cropped by hand, or face-safe automatically.
+      crop = cell.crop
+        ? manualCrop(srcW, srcH, dw / dh, cell.crop)
+        : faceAwareCrop(srcW, srcH, dw / dh, faces);
+      t.drawImage(image, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, dw, dh);
     }
     const data = t.getImageData(0, 0, dw, dh);
     applyLook(data.data, dw, dh, page.look, hashSeed(cell.itemId));
     t.putImageData(data, 0, 0);
+    if (src.mask && crop && (cell.subject || cell.front)) {
+      subject = subjectLayer(tmp as CanvasImageSource, src.mask, srcW, srcH, crop, dw, dh);
+      if (cell.subject) swapBackground(tmp, subject, cell.subject.bg, cell.subject.color);
+    }
   } else {
     t.fillStyle = '#ccc';
     t.fillRect(0, 0, dw, dh);
@@ -351,6 +575,262 @@ async function drawCell(
     ctx.restore();
   }
   ctx.restore();
+  if (!cell.front || !subject) return null;
+  // Text behind the person: draw them again over the page's text later.
+  const layer = subject;
+  return () => {
+    ctx.save();
+    ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2);
+    if (cell.rotate) ctx.rotate((cell.rotate * Math.PI) / 180);
+    if (shape !== 'rect') {
+      shapePath(ctx, shape, x0, y0, pw, ph, W);
+      ctx.clip();
+    }
+    ctx.drawImage(layer as CanvasImageSource, x0, y0, pw, ph);
+    ctx.restore();
+  };
+}
+
+/** Photos with things removed by hand, kept for a few re-renders. */
+const erasedCache = new Map<string, AnyCanvas>();
+
+function erased(bitmap: ImageBitmap, cell: Cell): CanvasImageSource {
+  const key = `${cell.itemId}@${bitmap.width}x${bitmap.height}|${JSON.stringify(cell.erase)}`;
+  let c = erasedCache.get(key);
+  if (!c) {
+    c = createCanvas(bitmap.width, bitmap.height);
+    const x = context2d(c);
+    x.drawImage(bitmap, 0, 0);
+    const img = x.getImageData(0, 0, c.width, c.height);
+    inpaint(img.data, c.width, c.height, strokesToHole(cell.erase ?? [], c.width, c.height));
+    x.putImageData(img, 0, 0);
+    erasedCache.set(key, c);
+    while (erasedCache.size > 6) erasedCache.delete(erasedCache.keys().next().value!);
+  }
+  return c as CanvasImageSource;
+}
+
+/**
+ * What goes around a whole photo shown inside a frame of another shape:
+ * a soft blurred copy, the photo mirrored outwards, its edges stretched, or
+ * a plain colour.
+ */
+function drawFill(
+  t: AnyContext2D,
+  image: CanvasImageSource,
+  srcW: number,
+  srcH: number,
+  dw: number,
+  dh: number,
+  w: number,
+  h: number,
+  mode: NonNullable<Cell['fill']>,
+  color: string,
+) {
+  const x = (dw - w) / 2;
+  const y = (dh - h) / 2;
+  if (mode === 'color') {
+    t.fillStyle = color;
+    t.fillRect(0, 0, dw, dh);
+    return;
+  }
+  if (mode === 'blur') {
+    const cover = faceAwareCrop(srcW, srcH, dw / dh, null);
+    const small = createCanvas(Math.max(1, Math.round(dw / 16)), Math.max(1, Math.round(dh / 16)));
+    context2d(small).drawImage(
+      image,
+      cover.sx,
+      cover.sy,
+      cover.sw,
+      cover.sh,
+      0,
+      0,
+      small.width,
+      small.height,
+    );
+    t.imageSmoothingEnabled = true;
+    t.imageSmoothingQuality = 'high';
+    t.drawImage(small as CanvasImageSource, 0, 0, dw, dh);
+    t.fillStyle = 'rgba(0,0,0,0.18)';
+    t.fillRect(0, 0, dw, dh);
+    return;
+  }
+  if (mode === 'stretch') {
+    // The outermost rows or columns of the photo, stretched to the edge.
+    if (y > 0.5) {
+      t.drawImage(image, 0, 0, srcW, 2, x, 0, w, y + 1);
+      t.drawImage(image, 0, srcH - 2, srcW, 2, x, y + h - 1, w, dh - y - h + 1);
+    }
+    if (x > 0.5) {
+      t.drawImage(image, 0, 0, 2, srcH, 0, y, x + 1, h);
+      t.drawImage(image, srcW - 2, 0, 2, srcH, x + w - 1, y, dw - x - w + 1, h);
+    }
+    return;
+  }
+  // Mirror: the photo flipped out into the gaps, a little darker.
+  t.save();
+  if (y > 0.5) {
+    t.save();
+    t.translate(0, y);
+    t.scale(1, -1);
+    t.drawImage(image, x, 0, w, h);
+    t.restore();
+    t.save();
+    t.translate(0, y + h);
+    t.scale(1, -1);
+    t.drawImage(image, x, -h, w, h);
+    t.restore();
+  }
+  if (x > 0.5) {
+    t.save();
+    t.translate(x, 0);
+    t.scale(-1, 1);
+    t.drawImage(image, 0, y, w, h);
+    t.restore();
+    t.save();
+    t.translate(x + w, 0);
+    t.scale(-1, 1);
+    t.drawImage(image, -w, y, w, h);
+    t.restore();
+  }
+  t.restore();
+  t.fillStyle = 'rgba(0,0,0,0.12)';
+  if (y > 0.5) {
+    t.fillRect(0, 0, dw, y);
+    t.fillRect(0, y + h, dw, dh - y - h);
+  }
+  if (x > 0.5) {
+    t.fillRect(0, 0, x, dh);
+    t.fillRect(x + w, 0, dw - x - w, dh);
+  }
+}
+
+/** A cut-out sticker per photo, reused between renders of the same size. */
+const stickerCache = new Map<string, AnyCanvas | null>();
+
+async function drawStickers(
+  ctx: AnyContext2D,
+  page: Page,
+  W: number,
+  H: number,
+  lookup: SourceLookup,
+) {
+  for (const st of page.stickers ?? []) {
+    ctx.save();
+    ctx.translate(st.x * W, st.y * H);
+    if (st.rotate) ctx.rotate((st.rotate * Math.PI) / 180);
+    const w = st.size * W;
+    if (st.kind === 'cutout' && st.itemId) {
+      const src = await lookup(st.itemId, 1200);
+      if (src?.mask) {
+        const key = `${st.itemId}@${src.bitmap.width}`;
+        let c = stickerCache.get(key);
+        if (c === undefined) {
+          c = stickerOf(src.bitmap, src.mask, src.bitmap.width, src.bitmap.height);
+          stickerCache.set(key, c);
+          while (stickerCache.size > 12) stickerCache.delete(stickerCache.keys().next().value!);
+        }
+        if (c) {
+          const h = (w * c.height) / c.width;
+          ctx.drawImage(c as CanvasImageSource, -w / 2, -h / 2, w, h);
+        }
+      }
+    } else if (st.kind === 'emoji' && st.emoji) {
+      ctx.font = `${Math.round(w * 0.85)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.25)';
+      ctx.shadowBlur = w * 0.06;
+      ctx.fillText(st.emoji, 0, w * 0.04);
+    } else if (st.kind === 'shape' && st.shape) {
+      drawShapeSticker(ctx, st.shape, w, st.color ?? '#ff6b8b');
+      if (st.shape === 'stamp' && st.label) {
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let px = w * 0.16;
+        ctx.font = fontCss('bold', px);
+        while (ctx.measureText(st.label).width > w * 0.62 && px > w * 0.06) {
+          px *= 0.9;
+          ctx.font = fontCss('bold', px);
+        }
+        ctx.fillText(st.label, 0, 0);
+      }
+    }
+    ctx.restore();
+  }
+}
+
+/** Simple drawn stickers (see features/stickers for the pack). */
+function drawShapeSticker(
+  ctx: AnyContext2D,
+  shape: NonNullable<Page['stickers']>[number]['shape'],
+  w: number,
+  color: string,
+) {
+  const r = w / 2;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = Math.max(1, w * 0.05);
+  ctx.shadowColor = 'rgba(0,0,0,0.22)';
+  ctx.shadowBlur = w * 0.06;
+  ctx.beginPath();
+  switch (shape) {
+    case 'heart':
+      ctx.moveTo(0, r * 0.75);
+      ctx.bezierCurveTo(-r * 1.1, 0, -r * 0.55, -r * 0.9, 0, -r * 0.35);
+      ctx.bezierCurveTo(r * 0.55, -r * 0.9, r * 1.1, 0, 0, r * 0.75);
+      break;
+    case 'star':
+    case 'sparkle': {
+      const points = shape === 'star' ? 5 : 4;
+      const inner = shape === 'star' ? 0.45 : 0.22;
+      for (let i = 0; i < points * 2; i++) {
+        const a = (Math.PI * i) / points - Math.PI / 2;
+        const rr = i % 2 ? r * inner : r;
+        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      break;
+    }
+    case 'circle':
+      ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+      break;
+    case 'cloud':
+      ctx.arc(-r * 0.4, r * 0.1, r * 0.4, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.arc(0, -r * 0.2, r * 0.5, Math.PI, 0);
+      ctx.arc(r * 0.45, r * 0.1, r * 0.4, Math.PI * 1.5, Math.PI * 0.5);
+      ctx.closePath();
+      break;
+    case 'arrow':
+      ctx.moveTo(-r, -r * 0.18);
+      ctx.lineTo(r * 0.25, -r * 0.18);
+      ctx.lineTo(r * 0.25, -r * 0.5);
+      ctx.lineTo(r, 0);
+      ctx.lineTo(r * 0.25, r * 0.5);
+      ctx.lineTo(r * 0.25, r * 0.18);
+      ctx.lineTo(-r, r * 0.18);
+      ctx.closePath();
+      break;
+    case 'tape':
+      ctx.globalAlpha = 0.8;
+      ctx.rect(-r, -r * 0.18, w, r * 0.36);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      return;
+    case 'stamp':
+      ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.setLineDash([w * 0.05, w * 0.04]);
+      ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      return;
+  }
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.stroke();
 }
 
 /** The outline of a shaped photo, as the current path. */
@@ -560,6 +1040,8 @@ export function photoRect(cell: Cell, rect: Rect, W: number): Rect {
 }
 
 export interface PageLayout {
+  /** Stickers, as squares of their width (cut-outs may be taller or shorter). */
+  stickers: Rect[];
   cells: Rect[];
   /** The photo area of each cell, inside any frame. */
   photos: Rect[];
@@ -588,7 +1070,11 @@ export function layoutPage(page: Page, W: number, H: number): PageLayout {
     };
   });
   const photos = page.cells.map((c, i) => photoRect(c, rects[i]!, W));
-  return { cells: rects, photos, text, boxes };
+  const stickers = (page.stickers ?? []).map((st) => {
+    const w = st.size * W;
+    return { x: st.x * W - w / 2, y: st.y * H - w / 2, w, h: w };
+  });
+  return { cells: rects, photos, text, boxes, stickers };
 }
 
 function drawText(
@@ -723,17 +1209,25 @@ export async function renderPage(
   if (page.texture === 'paper') drawPaper(ctx, W, H);
   else if (page.texture === 'linen') drawLinen(ctx, W, H);
   else if (page.texture === 'grain') drawGrain(ctx, W, H);
+  else if (page.texture === 'watercolor') drawWatercolor(ctx, W, H, page.accent ?? '#9cc7e6');
+  else if (page.texture === 'dots')
+    drawDots(ctx, W, H, luminance(page.background) > 0.5 ? '#2a2233' : '#ffffff');
   drawOrnament(ctx, page, W, H, 'under');
 
   const rects = page.cells.map((cell) => cellRect(page, cell, W, H));
   if (page.text?.position === 'below' && page.text.y === undefined && rects.length)
     centreWithCaption(ctx, page, rects, W, H);
+  const fronts: Array<() => void> = [];
   for (const [i, cell] of page.cells.entries()) {
-    await drawCell(ctx, page, cell, rects[i]!, lookup, W);
+    const redraw = await drawCell(ctx, page, cell, rects[i]!, lookup, W);
+    if (redraw) fronts.push(redraw);
   }
   drawOrnament(ctx, page, W, H, 'over');
   if (page.text) drawText(ctx, page, page.text, W, H, rects);
+  // People set in front of the title are drawn again over it.
+  for (const f of fronts) f();
   drawBoxes(ctx, page, W, H);
+  await drawStickers(ctx, page, W, H, lookup);
   if (page.pageNumber) drawPageNumber(ctx, page, W, H, rects);
   return canvas;
 }

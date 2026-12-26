@@ -1,5 +1,7 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 
@@ -19,8 +21,36 @@ const phone = process.env.MOMENTO_PHONE === '1';
 // The optional local server (Google Photos pass-through) runs on :5080.
 const proxy = { '/api': { target: 'http://localhost:5080', changeOrigin: false } };
 
+/**
+ * The ONNX runtime (speech captions, cut-outs) loads its own .mjs files from
+ * /ort at run time. The dev server would refuse those as "public files
+ * imported from source", so serve them directly, as the build does.
+ */
+function serveOrt(): Plugin {
+  return {
+    name: 'momento-serve-ort',
+    configureServer(server) {
+      server.middlewares.use('/ort/', async (req, res, next) => {
+        const name = (req.url ?? '').split('?')[0]!.replace(/^\/+/, '');
+        if (!/^[\w.-]+\.(mjs|wasm)$/.test(name)) return next();
+        try {
+          const body = await readFile(join(server.config.root, 'public/ort', name));
+          res.setHeader(
+            'Content-Type',
+            name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript',
+          );
+          for (const [k, v] of Object.entries(isolationHeaders)) res.setHeader(k, v);
+          res.end(body);
+        } catch {
+          next();
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), ...(phone ? [basicSsl()] : [])],
+  plugins: [react(), serveOrt(), ...(phone ? [basicSsl()] : [])],
   server: { headers: isolationHeaders, host: phone ? true : undefined, proxy },
   preview: { headers: isolationHeaders, proxy },
   worker: { format: 'es' },

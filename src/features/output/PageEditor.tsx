@@ -21,8 +21,13 @@ import type {
 import { useAnalysis } from '../analysis/store.ts';
 import { useMedia } from '../media/store.ts';
 import type { OutputState, Variant } from './outputStore.ts';
+import { CellTools, EraseBox, StickerPanel } from './CellTools.tsx';
+import { StickerPicker } from '../stickers/StickerPicker.tsx';
 import {
   addBox,
+  addSticker,
+  removeSticker,
+  updateSticker,
   changeLayout,
   movePage,
   placeItem,
@@ -38,7 +43,11 @@ import {
 import './page-editor.css';
 
 type Selection =
-  { kind: 'cell'; cell: number } | { kind: 'text' } | { kind: 'box'; id: string } | null;
+  | { kind: 'cell'; cell: number }
+  | { kind: 'text' }
+  | { kind: 'box'; id: string }
+  | { kind: 'sticker'; id: string }
+  | null;
 
 const LAYOUT_W = 1000;
 const FONTS: FontId[] = ['bold', 'sans', 'serif', 'script'];
@@ -93,6 +102,8 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
   const [current, setCurrent] = useState(0);
   const [sel, setSel] = useState<Selection>(null);
   const [cropping, setCropping] = useState(false);
+  const [erasing, setErasing] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [drop, setDrop] = useState<string | null>(null);
   const id = variant.id;
   const pages = variant.pages;
@@ -132,6 +143,7 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
 
   const cellSel = sel?.kind === 'cell' && sel.cell < page.cells.length ? sel.cell : null;
   const box = sel?.kind === 'box' ? page.boxes?.find((b) => b.id === sel.id) : undefined;
+  const sticker = sel?.kind === 'sticker' ? page.stickers?.find((b) => b.id === sel.id) : undefined;
   const busy = !!rendering[id];
 
   const onCellDrop = (e: DragEvent, target: CellRef) => {
@@ -152,6 +164,7 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
     setCurrent(i);
     setSel(null);
     setCropping(false);
+    setErasing(false);
   };
 
   return (
@@ -238,6 +251,22 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
                 const r = layout.cells[ci]!;
                 const picked = cellSel === ci;
                 const key = `${pi}:${ci}`;
+                if (picked && erasing) {
+                  return (
+                    <EraseBox
+                      key={key}
+                      rect={layout.photos[ci]!}
+                      layoutW={LAYOUT_W}
+                      layoutH={H}
+                      cell={c}
+                      onDone={(strokes) => {
+                        commit(updateCell(pages, { page: pi, cell: ci }, { erase: strokes }));
+                        setErasing(false);
+                      }}
+                      onCancel={() => setErasing(false)}
+                    />
+                  );
+                }
                 if (picked && cropping) {
                   return (
                     <CropBox
@@ -307,6 +336,20 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
                   value={b.text}
                 />
               ))}
+              {(page.stickers ?? []).map((st, k) => (
+                <Movable
+                  key={st.id}
+                  className={`pe-box pe-sticker${sel?.kind === 'sticker' && sel.id === st.id ? ' is-picked' : ''}`}
+                  rect={layout.stickers[k]!}
+                  H={H}
+                  label="Sticker"
+                  onPick={() => setSel({ kind: 'sticker', id: st.id })}
+                  onMove={(cx, cy) => commit(updateSticker(pages, pi, st.id, { x: cx, y: cy }))}
+                  onEdit={() => undefined}
+                  value=""
+                  noEdit
+                />
+              ))}
             </div>
           </div>
           <div className="pe-page-actions">
@@ -328,6 +371,14 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
               }}
             >
               Add text
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-pressed={picking}
+              onClick={() => setPicking((v) => !v)}
+            >
+              Add sticker
             </button>
             {!page.text && (
               <button
@@ -387,6 +438,37 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
               onResetCrop={() => commit(setCrop(pages, { page: pi, cell: cellSel }, null))}
               onChange={(patch) => commit(updateCell(pages, { page: pi, cell: cellSel }, patch))}
               faceWarning={cutsFace(page, cellSel, layout.photos[cellSel]!, items, results)}
+            />
+          )}
+          {cellSel !== null && page.cells[cellSel] && (
+            <CellTools
+              cell={page.cells[cellSel]}
+              isVideo={items.find((i) => i.id === page.cells[cellSel]!.itemId)?.kind === 'video'}
+              onChange={(patch) => commit(updateCell(pages, { page: pi, cell: cellSel }, patch))}
+              onSticker={() => {
+                const r = addSticker(pages, pi, {
+                  kind: 'cutout',
+                  itemId: page.cells[cellSel]!.itemId,
+                  size: 0.32,
+                  rotate: -6,
+                });
+                commit(r.pages);
+                setSel({ kind: 'sticker', id: r.id });
+              }}
+              onErase={() => {
+                setCropping(false);
+                setErasing(true);
+              }}
+            />
+          )}
+          {sticker && (
+            <StickerPanel
+              sticker={sticker}
+              onChange={(patch) => commit(updateSticker(pages, pi, sticker.id, patch))}
+              onRemove={() => {
+                commit(removeSticker(pages, pi, sticker.id));
+                setSel(null);
+              }}
             />
           )}
           {sel?.kind === 'text' && page.text && (
@@ -465,7 +547,17 @@ export function PageEditor({ store, variant, urls, aspect, unit }: PageEditorPro
               }}
             />
           )}
-          {!sel && (
+          {picking && (
+            <StickerPicker
+              takenAt={items.find((i) => i.id === page.cells[0]?.itemId)?.takenAt}
+              onPick={(item) => {
+                const r = addSticker(pages, pi, item.sticker);
+                commit(r.pages);
+                setSel({ kind: 'sticker', id: r.id });
+              }}
+            />
+          )}
+          {!sel && !picking && (
             <p className="muted pe-empty">
               Pick a photo, the title or a text box on the {unit} to change it.
             </p>
@@ -541,7 +633,9 @@ function Movable({
   onPick,
   onMove,
   onEdit,
+  noEdit = false,
 }: {
+  noEdit?: boolean;
   className: string;
   rect: { x: number; y: number; w: number; h: number };
   H: number;
@@ -595,7 +689,9 @@ function Movable({
       }}
       role="button"
       tabIndex={0}
-      aria-label={`${label}. Drag to move, double-click to type.`}
+      aria-label={
+        noEdit ? `${label}. Drag to move.` : `${label}. Drag to move, double-click to type.`
+      }
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -603,9 +699,9 @@ function Movable({
         start.current = null;
         setDelta(null);
       }}
-      onDoubleClick={() => setEditing(true)}
+      onDoubleClick={() => !noEdit && setEditing(true)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') setEditing(true);
+        if (e.key === 'Enter' && !noEdit) setEditing(true);
       }}
     >
       {editing && (

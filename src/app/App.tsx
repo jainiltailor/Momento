@@ -4,6 +4,7 @@ import { Header } from '../components/Header.tsx';
 import { AnalysisBadges, AnalysisStatus } from '../features/analysis/AnalysisStatus.tsx';
 import { startAnalysisSync } from '../features/analysis/store.ts';
 import { ChooseScreen } from '../features/create/ChooseScreen.tsx';
+import { useInstall } from './install.ts';
 import { ModuleTabs } from '../features/create/ModuleTabs.tsx';
 import { LibraryScreen } from '../features/media/LibraryScreen.tsx';
 import { useMedia } from '../features/media/store.ts';
@@ -22,6 +23,22 @@ const AlbumScreen = lazy(() =>
 const StoryScreen = lazy(() =>
   import('../features/story/StoryScreen.tsx').then((m) => ({ default: m.StoryScreen })),
 );
+
+/** Shown when the browser offers to install Momento as an app. */
+function InstallButton() {
+  const { prompt, installed, install } = useInstall();
+  if (!prompt || installed) return null;
+  return (
+    <button
+      type="button"
+      className="btn btn-sm btn-ghost"
+      onClick={() => void install()}
+      title="Opens in its own window and works offline after the first use"
+    >
+      Install app
+    </button>
+  );
+}
 
 export function App() {
   const screen = useScreen((s) => s.screen);
@@ -73,11 +90,14 @@ export function App() {
       <Header
         onHome={() => go('home')}
         right={
-          hasMedia && (
-            <button type="button" className="btn btn-sm" onClick={confirmStartOver}>
-              Start over
-            </button>
-          )
+          <>
+            <InstallButton />
+            {hasMedia && (
+              <button type="button" className="btn btn-sm" onClick={confirmStartOver}>
+                Start over
+              </button>
+            )}
+          </>
         }
       />
       <div id="main" ref={mainRef} className="app-main">

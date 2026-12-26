@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useAnalysis } from '../analysis/store.ts';
 import { themeOf } from '../captions/themes.ts';
-import { useMedia } from '../media/store.ts';
+import { useMedia, visible } from '../media/store.ts';
 import { useFocus } from './focus.ts';
 import { searchItems, type SearchItem } from './search.ts';
 import { personName, usePeople } from './store.ts';
@@ -24,7 +24,7 @@ export function PeopleSearch() {
 
   const searchList: SearchItem[] = useMemo(
     () =>
-      items
+      visible(items)
         .filter((i) => i.status === 'ready')
         .map((i) => {
           const r = results[i.id];

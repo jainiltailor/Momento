@@ -40,6 +40,34 @@ export interface Cell {
   corners?: boolean;
   /** A crop chosen by hand: the centre of the view (0..1 of the photo) and zoom (1 = as large as fits). */
   crop?: CellCrop;
+  /** Change what's behind the person: blurred, a colour, or nothing (the page shows through). */
+  subject?: { bg: 'blur' | 'color' | 'none'; color?: string };
+  /** Draw the person over the page's title (text behind them). */
+  front?: boolean;
+  /** Things removed by hand: circles, as shares of the photo (x, y) and of its long side (r). */
+  erase?: Array<{ x: number; y: number; r: number }>;
+  /** 'contain' shows the whole photo; `fill` says what goes around it. */
+  fit?: 'cover' | 'contain';
+  fill?: 'blur' | 'mirror' | 'stretch' | 'color';
+  fillColor?: string;
+}
+
+/** Something stuck on the page: a cut-out of a photo's subject, an emoji or a shape. */
+export interface Sticker {
+  id: string;
+  kind: 'cutout' | 'emoji' | 'shape';
+  itemId?: string;
+  emoji?: string;
+  shape?: 'heart' | 'star' | 'circle' | 'arrow' | 'tape' | 'stamp' | 'sparkle' | 'cloud';
+  color?: string;
+  /** Centre, 0..1 of the page. */
+  x: number;
+  y: number;
+  /** Width as a share of the page width. */
+  size: number;
+  rotate?: number;
+  /** Words on a stamp sticker, e.g. a date. */
+  label?: string;
 }
 
 export interface CellCrop {
@@ -95,9 +123,20 @@ export interface Page {
   text?: TextBlock;
   look: Look;
   /** Optional paper texture: scrapbook paper, wedding linen or film grain. */
-  texture?: 'paper' | 'linen' | 'grain' | 'none';
+  texture?: 'paper' | 'linen' | 'grain' | 'watercolor' | 'dots' | 'none';
   /** A small decoration drawn on the page (album designs). */
-  ornament?: 'none' | 'frame' | 'stamp' | 'confetti' | 'sprockets' | 'rule';
+  ornament?:
+    | 'none'
+    | 'frame'
+    | 'stamp'
+    | 'confetti'
+    | 'sprockets'
+    | 'rule'
+    | 'rangoli'
+    | 'snow'
+    | 'paws'
+    | 'doodles'
+    | 'waves';
   /** Colour for the ornament. */
   accent?: string;
   /** Words in a travel stamp, e.g. "GOA · 2026". */
@@ -106,6 +145,8 @@ export interface Page {
   pageNumber?: number;
   /** Free text boxes, drawn last. */
   boxes?: TextBox[];
+  /** Stickers, drawn over everything. */
+  stickers?: Sticker[];
 }
 
 export const NEUTRAL_LOOK: Look = { mood: 'clean', strength: 0.6, brightness: 0, warmth: 0 };

@@ -7,6 +7,10 @@ import {
 import { manualCrop, rectCutsFaces } from '../../lib/render/crop.ts';
 import { NEUTRAL_LOOK, type Cell, type Page } from '../../lib/render/recipe.ts';
 import {
+  addSticker,
+  removeSticker,
+  updateCell,
+  updateSticker,
   addBox,
   changeLayout,
   movePage,
@@ -125,5 +129,20 @@ describe('hand crops', () => {
     expect(rectCutsFaces(4000, 3000, away, faces)).toBe(true);
     const on = manualCrop(4000, 3000, 1, { x: 0.3, y: 0.5, zoom: 1 });
     expect(rectCutsFaces(4000, 3000, on, faces)).toBe(false);
+  });
+});
+
+describe('stickers and photo settings', () => {
+  it('adds, moves and removes stickers, and clears photo settings set to undefined', () => {
+    const { pages: p, id } = addSticker(pages(), 0, { kind: 'emoji', emoji: '🎉', size: 0.2 });
+    expect(p[0]!.stickers![0]).toMatchObject({ kind: 'emoji', emoji: '🎉', size: 0.2 });
+    const q = updateSticker(p, 0, id, { x: 2, size: 5 });
+    expect(q[0]!.stickers![0]).toMatchObject({ x: 1, size: 0.9 });
+    expect(removeSticker(q, 0, id)[0]!.stickers).toBeUndefined();
+    const r = updateCell(pages(), { page: 0, cell: 0 }, { subject: { bg: 'blur' }, front: true });
+    expect(r[0]!.cells[0]).toMatchObject({ subject: { bg: 'blur' }, front: true });
+    const back = updateCell(r, { page: 0, cell: 0 }, { subject: undefined });
+    expect(back[0]!.cells[0]!.subject).toBeUndefined();
+    expect(back[0]!.cells[0]!.front).toBe(true);
   });
 });

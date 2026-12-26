@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import { useAnalysis } from '../analysis/store.ts';
-import type { DesignId } from './designs.ts';
+import type { DesignId, Texture } from './designs.ts';
 import { dateRangeLabel, type AlbumStyle, type ThemeColor } from '../context/context.ts';
 import { MAX_ITEMS } from '../media/limits.ts';
 import { sortByDate, useMedia } from '../media/store.ts';
@@ -143,6 +143,7 @@ export async function generateAlbums() {
     insights: photoInsights(photos),
     theme: a.theme as ThemeColor,
     design: (a.design as DesignId | undefined) ?? 'auto',
+    texture: (a.texture as Texture | 'auto' | undefined) ?? 'auto',
     chapters: a.chapters === 'yes' || a.chapters === 'story',
     chapterStories: a.chapters === 'story',
     place: useProject.getState().hints.place ?? undefined,

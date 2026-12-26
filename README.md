@@ -35,6 +35,13 @@ three. Nothing is uploaded to a server and nothing is stored.
   device (Whisper), in English, Hindi, Gujarati and 9 more languages, and
   shows it word by word in 5 styles (pop, karaoke, boxed, clean, bold).
   Fix any word by typing.
+- **Sound effects** made on the device: whooshes on fast transitions,
+  shutter clicks, a boom on the drop, pops on title cards and a riser into
+  the chorus, at soft, normal or loud.
+- **Live Photos and Motion Photos** play as short clips (iPhone photo +
+  .MOV pairs, and Android JPEGs with a video inside).
+- **Made for** Instagram, TikTok, YouTube Shorts or WhatsApp Status: text
+  keeps to each app's safe zone, with its buttons in the preview overlay.
 - Text stays inside Instagram's safe zone, with an "app buttons" overlay to
   check it. Also makes a cover image for the reel.
 - **Timeline**: the song's loudness, sections and beats above the shots.
@@ -48,8 +55,12 @@ three. Nothing is uploaded to a server and nothing is stored.
 - Classic, collage/scrapbook or magazine style, as a print PDF (300 DPI
   with 3 mm bleed), a digital PDF or page images.
 - **Designs**: Wedding, Travel journal, Baby's first year, Birthday,
-  Graduation, Minimal white and Film, each with its own paper, type, frames
-  and small decorations.
+  Graduation, Minimal white, Film, Festival of lights, Winter holidays,
+  Pets, Scrapbook and Summer days, each with its own paper, type, frames
+  and small decorations (rangoli corners, snow, paw prints, doodles,
+  waves…). Eight page colours and six paper textures for your own style.
+- **Stickers** for posts and albums: emoji, drawn shapes, tape and a date
+  stamp.
 - **Smart captions** from what each page shows, photos in rounded, arched,
   round and mounted frames, optional chapter pages per day, and two-page
   spreads.
@@ -79,6 +90,13 @@ three. Nothing is uploaded to a server and nothing is stored.
   photo shape and frame; drag and retype the title; add text boxes with
   font, colour, size, tilt and a background; reorder and remove pages.
   Undo and Redo cover every change.
+- **Cut-outs** (MODNet, on the device): blur or replace what's behind a
+  person, put the title behind them, or make a sticker of them with a
+  white outline. Remove small things from a photo by painting over them.
+  Show a whole photo with a blurred, mirrored or stretched surround. Blur
+  or replace the background of people in videos (green screen).
+- **Every shape** in one ZIP: the same post at 3:4, 4:5, square and
+  landscape, cropped again for each.
 - **Face-safe crops**: heads and faces are never cut off. When a crop would
   cut someone, the whole photo is shown on a soft background.
 - Quality checks skip blurry, dark and near-duplicate photos and find each
@@ -145,6 +163,8 @@ video encoding, the share sheet and workers on secure pages.
 - copies the ONNX runtime into `public/ort/` and downloads Whisper base
   (MIT licence, quantised, about 75 MB) into `public/models/whisper-base/`
   for speech captions. It runs in the browser through Transformers.js;
+- downloads MODNet (Apache 2.0, quantised, about 7 MB) into
+  `public/models/modnet/` for cut-outs;
 - copies three small face-api models (MIT, from its npm package, about
   7 MB) into `public/models/faceapi/` for "Find people".
 
@@ -325,6 +345,17 @@ never pushes. On Windows, run it from Git Bash.
 | 18. Edit posts and albums by hand        | Done   |
 | 19. Speech captions and words            | Done   |
 | 20. People and search                    | Done   |
+| 21. Cut-outs and resizing                | Done   |
+| 22. Stickers, sound effects and designs  | Done   |
+| 23. More inputs and platforms            | Done   |
+
+## Install and offline
+
+In Chrome or Edge, **Install app** in the header puts Momento in its own
+window. A small service worker keeps the app's code, fonts and models, so
+it opens and works offline after it has been used once (Google Photos
+needs the internet). It never stores photos, videos, songs or anything you
+make; those stay in the page's memory as before.
 
 ## Privacy details
 

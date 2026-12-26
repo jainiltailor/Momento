@@ -81,11 +81,19 @@ export function currentStoryAnswers(): Answers {
   );
 }
 
-/** Photos and videos for the story: no near-duplicates, no blurry photos (unless that's all there is). */
-export function storyItems(): MediaItem[] {
+/**
+ * Photos and videos for the story: no near-duplicates, no blurry photos
+ * (unless that's all there is). Live and Motion Photos play their clip
+ * instead of the still unless `live` is false.
+ */
+export function storyItems(live = true): MediaItem[] {
   const { items } = useMedia.getState();
   const { results } = useAnalysis.getState();
-  const ready = applyFocus(items.filter((i) => i.status === 'ready'));
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const ready = applyFocus(items.filter((i) => i.status === 'ready' && !i.liveOf)).map((i) => {
+    const clip = live && i.live ? byId.get(i.live) : undefined;
+    return clip?.status === 'ready' ? clip : i;
+  });
   const ranked = rankItems(ready, results);
   const sharp = ranked.filter((i) => {
     const r = results[i.id];
@@ -113,13 +121,18 @@ function storyMedia(items: readonly MediaItem[]): StoryMedia[] {
 function makePlan(options: StoryOptions): StoryPlan {
   const m = useMusic.getState();
   const clip = m.analysis ? musicClip(m.analysis, m.start, options.length, ENERGY_STEP) : null;
-  let plan = buildPlan(storyMedia(storyItems()), clip, options);
+  let plan = buildPlan(storyMedia(storyItems(options.live !== false)), clip, options);
   if (options.timeline?.length) {
     const durations: Record<string, number> = {};
     for (const i of useMedia.getState().items) if (i.duration) durations[i.id] = i.duration;
     plan = applyTimeline(plan, options.timeline, durations).plan;
   }
   if (options.speech) plan = attachSpeech(plan, useSpeech.getState().words, options.captionStyle);
+  if (options.videoBg && Object.keys(options.videoBg).length)
+    plan = { ...plan, videoBg: options.videoBg };
+  if (options.sfx) plan = { ...plan, sfx: options.sfx };
+  if (options.platform && options.platform !== 'instagram')
+    plan = { ...plan, platform: options.platform };
   return plan;
 }
 

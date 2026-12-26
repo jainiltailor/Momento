@@ -281,3 +281,19 @@
   object-fit: cover;
   display: block;
 }
+.pe-tools {
+  display: grid;
+  gap: 0.5rem;
+  border-top: 1px dashed var(--line);
+  padding-top: 0.5rem;
+}
+.pe-tools p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.pe-erase {
+  cursor: crosshair !important;
+}
+.pe-sticker {
+  border-radius: 50%;
+}
