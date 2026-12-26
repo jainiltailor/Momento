@@ -38,6 +38,31 @@ export interface Cell {
   shape?: PhotoShape;
   /** Dark photo-mount corners, as in an old album. */
   corners?: boolean;
+  /** A crop chosen by hand: the centre of the view (0..1 of the photo) and zoom (1 = as large as fits). */
+  crop?: CellCrop;
+}
+
+export interface CellCrop {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/** Free text placed by hand. */
+export interface TextBox {
+  id: string;
+  text: string;
+  /** Centre of the box, 0..1 of the page. */
+  x: number;
+  y: number;
+  /** Font size as a share of the page width. */
+  size: number;
+  font: FontId;
+  color: string;
+  /** A soft pill behind the text. */
+  pill?: boolean;
+  /** Degrees. */
+  rotate?: number;
 }
 
 export type PhotoShape = 'rect' | 'rounded' | 'arch' | 'circle' | 'oval';
@@ -52,6 +77,11 @@ export interface TextBlock {
   align: 'left' | 'center';
   /** CSS colour, or 'auto' for white on photos and ink on paper. */
   color: string;
+  /** A short paragraph under the subtitle (album chapter stories). */
+  body?: string;
+  /** Moved by hand: centre x and centre y, 0..1 of the page. Overrides `position`. */
+  x?: number;
+  y?: number;
 }
 
 export interface Page {
@@ -74,6 +104,8 @@ export interface Page {
   stampText?: string;
   /** Printed small at the foot of album pages. */
   pageNumber?: number;
+  /** Free text boxes, drawn last. */
+  boxes?: TextBox[];
 }
 
 export const NEUTRAL_LOOK: Look = { mood: 'clean', strength: 0.6, brightness: 0, warmth: 0 };

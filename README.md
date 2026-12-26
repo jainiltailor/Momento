@@ -15,6 +15,8 @@ three. Nothing is uploaded to a server and nothing is stored.
   grid), 4:5, square and landscape, with a profile-grid preview.
 - **Video slides**: your best clips as short MP4 slides in a carousel.
 - **Caption ideas** with 3–5 hashtags, written from what the photos show.
+- **A caption for each slide**, to paste under each one in Instagram, and a
+  `captions.txt` in the ZIP with the caption, hashtags and slide lines.
 - **Music and reel**: which part of your song to pick in Instagram's music
   picker, and the same slides as a 9:16 reel cut to that song.
 
@@ -29,6 +31,10 @@ three. Nothing is uploaded to a server and nothing is stored.
 - **Modern edits**: whip pans, zoom punches, glitches, shutters, light
   leaks, page wipes, beat pulses, shake on the drop, polaroid stacks, split
   strips and title words that pop in on the beat.
+- **Captions from speech**: finds what people say in your videos, on the
+  device (Whisper), in English, Hindi, Gujarati and 9 more languages, and
+  shows it word by word in 5 styles (pop, karaoke, boxed, clean, bold).
+  Fix any word by typing.
 - Text stays inside Instagram's safe zone, with an "app buttons" overlay to
   check it. Also makes a cover image for the reel.
 - **Timeline**: the song's loudness, sections and beats above the shots.
@@ -49,14 +55,30 @@ three. Nothing is uploaded to a server and nothing is stored.
   spreads.
 - A4, A3, A5, squares and photo-book sizes (20 × 20 cm, 8 × 8 in,
   8.5 × 11 in, 12 × 12 in).
+- **Chapter stories**: a divider for each day with a few lines about it,
+  written from the photos and your "What's this for?" answer.
 - A **flipbook video** of the pages turning, for sharing.
 
 **For all three**
 
+- **People and search**: "Find people" groups faces on the device
+  (face-api, MIT) so you can name people, merge or hide them, and tap faces
+  to use only their photos. Or describe what you want ("the beach day",
+  "Riya in the evening", "day 2 videos"). Albums can have a chapter for
+  each person.
 - One shared "What's this for?" box ("Riya's 21st birthday in Goa") that
   sets titles, captions, mood and designs.
 - Three options for every output; change anything with the controls or in
-  your own words ("handwritten font, a bit warmer", "use photo 3 first").
+  your own words ("handwritten font, a bit warmer", "use photo 3 first",
+  "swap photo 2 and 4", "make the photos round", "delete page 4", "move
+  slide 3 to the start", 'add text "Happy birthday!"', "zoom in on photo
+  1").
+- **Edit by hand** (posts and albums): drag photos onto each other to swap
+  them, even across pages; drag in unused photos; crop by dragging and
+  zooming (with a warning if a crop cuts a face); change a page's layout,
+  photo shape and frame; drag and retype the title; add text boxes with
+  font, colour, size, tilt and a background; reorder and remove pages.
+  Undo and Redo cover every change.
 - **Face-safe crops**: heads and faces are never cut off. When a crop would
   cut someone, the whole photo is shown on a soft background.
 - Quality checks skip blurry, dark and near-duplicate photos and find each
@@ -119,12 +141,18 @@ video encoding, the share sheet and workers on secure pages.
 - downloads the face model (about 230 KB) and a small image classifier
   (EfficientNet-Lite0, about 18 MB) into `public/models/`. The classifier
   recognises what's in each photo (a beach, a dog, food…) so album pages
-  get fitting captions.
+  get fitting captions;
+- copies the ONNX runtime into `public/ort/` and downloads Whisper base
+  (MIT licence, quantised, about 75 MB) into `public/models/whisper-base/`
+  for speech captions. It runs in the browser through Transformers.js;
+- copies three small face-api models (MIT, from its npm package, about
+  7 MB) into `public/models/faceapi/` for "Find people".
 
-All three folders are git-ignored. If a download fails (for example
-offline), the app still works: without the face model there is no face
-detection, and without the classifier captions come from colours and
-time of day. Retry with `npm run setup:models`.
+All these folders are git-ignored, and everything is free and open source.
+If a download fails (for example offline), the app still works: without
+the face model there is no face detection, without the classifier captions
+come from colours and time of day, and without Whisper the speech captions
+panel says how to install it. Retry with `npm run setup:models`.
 
 ## Google Photos (optional)
 
@@ -294,6 +322,9 @@ never pushes. On Windows, run it from Git Bash.
 | 15. Album designs and print              | Done   |
 | 16. README and docs refresh              | Done   |
 | 17. Story timeline                       | Done   |
+| 18. Edit posts and albums by hand        | Done   |
+| 19. Speech captions and words            | Done   |
+| 20. People and search                    | Done   |
 
 ## Privacy details
 

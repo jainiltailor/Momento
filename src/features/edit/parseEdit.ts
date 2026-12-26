@@ -1,4 +1,4 @@
-import type { FontId, Frame, LookMood, TextPosition } from '../../lib/render/recipe.ts';
+import type { FontId, Frame, LookMood, PhotoShape, TextPosition } from '../../lib/render/recipe.ts';
 
 /**
  * Turns a change request in the user's own words into edit operations, using
@@ -24,7 +24,13 @@ export type EditOp =
   | { type: 'photoFirst'; index: number }
   | { type: 'replacePhoto'; index: number }
   | { type: 'removePhoto'; index: number }
-  | { type: 'pace'; factor: number };
+  | { type: 'pace'; factor: number }
+  | { type: 'swapPhotos'; a: number; b: number }
+  | { type: 'shape'; shape: PhotoShape }
+  | { type: 'removePage' }
+  | { type: 'movePage'; to: 'start' | 'end' }
+  | { type: 'addText'; text: string }
+  | { type: 'zoomPhoto'; index: number; factor: number };
 
 /** An op, optionally limited to one page or slide (1-based). */
 export type TargetedOp = EditOp & { page?: number };
@@ -47,6 +53,12 @@ export const EDIT_EXAMPLES = [
   'cream background',
   'faster cuts',
   'on page 2 change the title to Day two',
+  'swap photo 2 and 4',
+  'make the photos round',
+  'move slide 3 to the start',
+  'delete page 4',
+  'add text "Happy birthday!"',
+  'zoom in on photo 1',
 ];
 
 const COLORS: Record<string, string> = {
@@ -130,6 +142,25 @@ function parseClause(raw: string): TargetedOp[] | null {
   const out = (...ops: EditOp[]): TargetedOp[] => ops.map((op) => (page ? { ...op, page } : op));
   let lower = s.toLowerCase();
 
+  // New text box: 'add text "Happy birthday"', 'add the words Happy birthday'.
+  const add = s.match(
+    /^\s*(?:add|put|write|place)\s+(?:a\s+)?(?:text|words?|caption|label|sticker text)\s*(?:box\s*)?(?:saying|that says|:)?\s*(.+)$/i,
+  );
+  if (add && unquote(add[1]!)) return out({ type: 'addText', text: unquote(add[1]!) });
+
+  // Whole pages and slides: "delete page 4", "move slide 3 to the start".
+  if (
+    page !== undefined &&
+    /^\s*(?:remove|delete|drop|get rid of|lose)\s*(?:it|this)?\s*$/i.test(s)
+  )
+    return out({ type: 'removePage' });
+  if (page !== undefined) {
+    const mv = s.match(
+      /^\s*(?:move|put|make)\s*(?:it|this)?\s*(?:to\s+)?(?:the\s+)?(start|beginning|front|first|end|last|back)\b/i,
+    );
+    if (mv) return out({ type: 'movePage', to: /end|last|back/i.test(mv[1]!) ? 'end' : 'start' });
+  }
+
   // Text content. Keep the user's casing for the new text.
   const sub = s.match(
     /\b(?:sub-?title|caption|second line|date line)\b\s*(?:to|as|=|:|should be|says?)\s*(.+)$/i,
@@ -160,6 +191,21 @@ function parseClause(raw: string): TargetedOp[] | null {
   );
   if (first && /first|start|cover/.test(lower) && num(first[1]) !== null) {
     return out({ type: 'photoFirst', index: num(first[1])! });
+  }
+  const swap = lower.match(
+    /\b(?:swap|switch|exchange|trade)\s+(?:the\s+)?(?:photos?|pictures?|pics?|images?)\s+(\d+|\w+)\s+(?:and|with|&)\s+(?:photo\s+|picture\s+)?(\d+|\w+)/,
+  );
+  if (swap && num(swap[1]) !== null && num(swap[2]) !== null)
+    return out({ type: 'swapPhotos', a: num(swap[1])!, b: num(swap[2])! });
+  const zoom = lower.match(
+    new RegExp(
+      `\\b(zoom (?:in|out)|closer|crop (?:in|tighter))\\b.*?${photo}|${photo}.*?\\b(zoom (?:in|out)|closer)\\b`,
+    ),
+  );
+  if (zoom) {
+    const index = num(zoom[2] ?? zoom[3]);
+    if (index !== null)
+      return out({ type: 'zoomPhoto', index, factor: /zoom out/.test(lower) ? 0.8 : 1.3 });
   }
   const replace = lower.match(
     new RegExp(`\\b(?:replace|swap|change|different)\\s+(?:the\\s+)?${photo}`),
@@ -249,6 +295,18 @@ function parseClause(raw: string): TargetedOp[] | null {
   )
     ops.push({ type: 'strength', delta: -0.3 });
 
+  if (/\b(round|circles?|circular)\b/.test(lower) && !/\bcorners?\b/.test(lower))
+    ops.push({ type: 'shape', shape: 'circle' });
+  else if (/\b(rounded|round(ed)? corners|soft corners)\b/.test(lower))
+    ops.push({ type: 'shape', shape: 'rounded' });
+  else if (/\barch(es|ed)?\b/.test(lower)) ops.push({ type: 'shape', shape: 'arch' });
+  else if (/\b(ovals?)\b/.test(lower)) ops.push({ type: 'shape', shape: 'oval' });
+  else if (
+    /\b(square|rectangles?|sharp corners|straight edges)\b/.test(lower) &&
+    /photo|picture|image|shape|corner|edge/.test(lower)
+  )
+    ops.push({ type: 'shape', shape: 'rect' });
+
   if (/\bpolaroid\b/.test(lower)) ops.push({ type: 'frame', frame: 'polaroid' });
   else if (/\b(no border|no frame|remove (the )?(border|frame)|full.?bleed)\b/.test(lower))
     ops.push({ type: 'frame', frame: 'none' });
@@ -281,7 +339,13 @@ export function parseEdit(text: string): ParsedEdit {
   // the new text of a title ("title to Priya and Arjun").
   const ops: TargetedOp[] = [];
   const unknown: string[] = [];
-  const normalised = text.replace(/\bblack\s*(?:and|&)\s*white\b/gi, 'monochrome');
+  const normalised = text
+    .replace(/\bblack\s*(?:and|&)\s*white\b/gi, 'monochrome')
+    // "swap photo 2 and 4" is one request, not two.
+    .replace(
+      /\b(swap|switch|exchange|trade)(\s+(?:the\s+)?(?:photos?|pictures?|pics?|images?)\s+\w+)\s+and\s+/gi,
+      '$1$2 & ',
+    );
   const sentences = normalised.split(/[\n;]+|(?<=[.!?])\s+/);
   for (const raw of sentences) {
     if (!raw.trim()) continue;
@@ -297,9 +361,15 @@ export function parseEdit(text: string): ParsedEdit {
       /\b(title|heading|subtitle|caption|text|rename|call it)\b.*\b(to|as|=|:|says?|should be)\b/i.test(
         sentence,
       );
-    const clauses = direct
-      ? splitAfterText(sentence)
-      : sentence.split(/,|\band\b|\balso\b|\bthen\b|\bplus\b/i);
+    // New text is kept whole: 'add text "Sun and sand"'.
+    const adding = /^\s*(?:add|put|write|place)\s+(?:a\s+)?(?:text|words?|caption|label)\b/i.test(
+      sentence,
+    );
+    const clauses = adding
+      ? [sentence]
+      : direct
+        ? splitAfterText(sentence)
+        : sentence.split(/,|\band\b|\balso\b|\bthen\b|\bplus\b/i);
     for (const clause of clauses) {
       if (!clause.trim()) continue;
       const parsed = parseClause(clause);

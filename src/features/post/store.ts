@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { applyFocus } from '../people/focus.ts';
 import { onStartOver } from '../../app/session.ts';
 import { rankItems, useAnalysis } from '../analysis/store.ts';
 import { dateRangeLabel, type Mood } from '../context/context.ts';
@@ -87,7 +88,7 @@ export function usablePhotos(): MediaItem[] {
   const { items } = useMedia.getState();
   const { results } = useAnalysis.getState();
   const ranked = rankItems(
-    items.filter((i) => i.kind === 'image' && i.status === 'ready'),
+    applyFocus(items.filter((i) => i.kind === 'image' && i.status === 'ready')),
     results,
   );
   const blurry = (i: MediaItem) => {

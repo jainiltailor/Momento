@@ -29,6 +29,8 @@ export interface OutputState {
   previews: Record<string, string[]>;
   /** Earlier versions per variant, for Undo. Kept in memory only. */
   history: Record<string, Page[][]>;
+  /** Undone versions per variant, for Redo. Cleared by any new change. */
+  future: Record<string, Page[][]>;
   /** The original version per variant, for Reset. */
   originals: Record<string, Page[]>;
   selected: string | null;
@@ -39,6 +41,11 @@ export interface OutputState {
   applyOps: (id: string, ops: TargetedOp[]) => Promise<EditFeedback>;
   describeChange: (id: string, text: string) => Promise<EditFeedback>;
   undo: (id: string) => Promise<void>;
+  redo: (id: string) => Promise<void>;
+  /** Replace a variant's pages after a hand edit, with undo. */
+  setPages: (id: string, pages: Page[]) => Promise<void>;
+  /** Photos not used by a variant, best first. */
+  poolFor: (id: string) => string[];
   resetVariant: (id: string) => Promise<void>;
   markSaved: () => void;
   /** A larger image of one page, for a close-up view. The caller revokes the URL. */
@@ -67,28 +74,50 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
 
   const store = create<OutputState>((set, get) => {
     const revoke = (urls: string[] | undefined) => urls?.forEach((u) => URL.revokeObjectURL(u));
+    const releaseDrawn = () => {
+      for (const id of Object.keys(drawn)) {
+        revoke([...drawn[id]!.values()]);
+        delete drawn[id];
+      }
+      Object.values(get().previews).forEach(revoke);
+    };
+
+    /** Rendered previews by page recipe, so unchanged pages aren't drawn again. */
+    const drawn: Record<string, Map<string, string>> = {};
 
     async function renderPreviews(variant: Variant) {
       const gen = generation;
       const token = (tokens[variant.id] = (tokens[variant.id] ?? 0) + 1);
       set((s) => ({ rendering: { ...s.rendering, [variant.id]: true } }));
       const urls: string[] = [];
+      const old = drawn[variant.id] ?? new Map<string, string>();
+      const fresh = new Map<string, string>();
+      const made: string[] = [];
       try {
         const size =
           typeof config.previewSize === 'function' ? config.previewSize() : config.previewSize;
         for (const page of variant.pages) {
-          const canvas = await renderPage(page, size.width, size.height, lookup);
-          urls.push(URL.createObjectURL(await canvasToBlob(canvas, 'image/jpeg', 0.85)));
+          const key = `${size.width}x${size.height}|${JSON.stringify(page)}`;
+          let url = old.get(key) ?? fresh.get(key);
+          if (!url) {
+            const canvas = await renderPage(page, size.width, size.height, lookup);
+            url = URL.createObjectURL(await canvasToBlob(canvas, 'image/jpeg', 0.85));
+            made.push(url);
+          }
+          fresh.set(key, url);
+          urls.push(url);
         }
       } catch (err) {
         console.error('Preview failed', err);
       }
       if (gen !== generation || token !== tokens[variant.id]) {
-        revoke(urls);
+        revoke(made);
         return;
       }
+      const keep = new Set(urls);
+      revoke([...old.values()].filter((u) => !keep.has(u)));
+      drawn[variant.id] = fresh;
       set((s) => {
-        revoke(s.previews[variant.id]);
         return {
           previews: { ...s.previews, [variant.id]: urls },
           rendering: { ...s.rendering, [variant.id]: false },
@@ -105,6 +134,7 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
         history: pushHistory
           ? { ...s.history, [id]: [...(s.history[id] ?? []), current.pages] }
           : s.history,
+        future: pushHistory ? { ...s.future, [id]: [] } : s.future,
       }));
       useUnsaved.getState().mark(config.module, true);
       await renderPreviews(next);
@@ -114,6 +144,7 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
       variants: [],
       previews: {},
       history: {},
+      future: {},
       originals: {},
       selected: null,
       rendering: {},
@@ -121,11 +152,12 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
 
       async setVariants(variants) {
         generation += 1;
-        Object.values(get().previews).forEach(revoke);
+        releaseDrawn();
         set({
           variants,
           previews: {},
           history: {},
+          future: {},
           originals: Object.fromEntries(variants.map((v) => [v.id, structuredClone(v.pages)])),
           selected: null,
           feedback: null,
@@ -164,9 +196,37 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
       async undo(id) {
         const stack = get().history[id] ?? [];
         const prev = stack.at(-1);
-        if (!prev) return;
-        set((s) => ({ history: { ...s.history, [id]: stack.slice(0, -1) }, feedback: null }));
+        const current = get().variants.find((v) => v.id === id);
+        if (!prev || !current) return;
+        set((s) => ({
+          history: { ...s.history, [id]: stack.slice(0, -1) },
+          future: { ...s.future, [id]: [current.pages, ...(s.future[id] ?? [])] },
+          feedback: null,
+        }));
         await update(id, prev, false);
+      },
+
+      async redo(id) {
+        const stack = get().future[id] ?? [];
+        const next = stack[0];
+        const current = get().variants.find((v) => v.id === id);
+        if (!next || !current) return;
+        set((s) => ({
+          future: { ...s.future, [id]: stack.slice(1) },
+          history: { ...s.history, [id]: [...(s.history[id] ?? []), current.pages] },
+          feedback: null,
+        }));
+        await update(id, next, false);
+      },
+
+      async setPages(id, pages) {
+        set({ feedback: null });
+        await update(id, pages, true);
+      },
+
+      poolFor(id) {
+        const v = get().variants.find((x) => x.id === id);
+        return v ? config.pool(v) : [];
       },
 
       async resetVariant(id) {
@@ -188,12 +248,13 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
 
       reset() {
         generation += 1;
-        Object.values(get().previews).forEach(revoke);
+        releaseDrawn();
         cache.release();
         set({
           variants: [],
           previews: {},
           history: {},
+          future: {},
           originals: {},
           selected: null,
           rendering: {},

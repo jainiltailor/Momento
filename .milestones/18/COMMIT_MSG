@@ -1,0 +1,52 @@
+feat(m18): editing by hand, captions, people and plain-word edits
+
+Edit posts and albums by hand:
+- "Edit by hand" panel under the chosen post or album: the page large,
+  with every photo, the title and text boxes as handles on it
+- Drag a photo onto another to swap them, on the same page or onto
+  another page's thumbnail; drag unused photos in from the tray (or click
+  one to replace the selected photo)
+- Crop by hand: drag the photo inside its frame and zoom with the slider
+  or mouse wheel; a warning shows when the crop cuts through a face;
+  "Automatic crop" goes back to the face-safe crop
+- Change layout cycles through layouts for the page's photo count; photo
+  shape and frame per photo
+- Drag the title anywhere, double-click to retype it, change its size, or
+  put it back in its place; add text boxes with font, colour, size, tilt
+  and a background pill
+- Drag page thumbnails to reorder; move or remove pages; album page
+  numbers follow the new order
+- Redo (and Ctrl+Z / Ctrl+Shift+Z) for posts and albums; unchanged pages
+  are no longer re-drawn after an edit
+
+Speech captions, slide captions, chapter stories, new title styles:
+- Captions from speech: Whisper base (MIT) runs in the browser through
+  Transformers.js in a worker; model and ONNX runtime served locally
+  (npm run setup:models downloads them once, free)
+- 13 language choices (detect, English, Hindi, Gujarati, Marathi, Tamil,
+  Telugu, Bengali, Urdu, Punjabi, Spanish, French, German); silent clips
+  and Whisper's "[Music]" / "Thank you." noise are skipped
+- Words timed across each phrase and shown a few at a time in the safe
+  zone, in 5 styles: pop, karaoke, boxed, clean, bold; every line can be
+  corrected by typing; voices are kept in the sound when captions are on
+- Post: a caption for each slide, with copy buttons, and captions.txt in
+  the ZIP (caption, hashtags, slide lines)
+- Album: "A divider with a short story" writes a few lines about each day
+  from the photos, the occasion and the place
+- Title styles: Neon sign and Letters wave in
+
+People, search by description and more plain-word edits:
+- "Choose photos" card on the start screen: find people, or describe the
+  photos; the post, story and album then use only those
+- Find people: face-api (MIT, models copied from its npm package) finds
+  faces and face prints on this device; faces are grouped into people
+  (never two faces from one photo), with names, "Same as…" to merge and
+  Hide; tap faces to use only photos with them (together when several)
+- Describe the photos: themes ("the beach day" keeps whole days), people's
+  names, times of day, "day 2" / "last day", weekdays, months and
+  "videos"; matches every part, else any part, and says what it didn't use
+- Albums: "A chapter for each person", each photo used once, then
+  "Everyone else"
+- Edits in your own words: swap photo 2 and 4, make the photos round /
+  rounded / arches / ovals, delete page 4, move slide 3 to the start or
+  end, add text "…", zoom in or out on photo 1

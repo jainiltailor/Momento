@@ -1,0 +1,143 @@
+.people-search {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+}
+.people-h {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.people-search > p {
+  margin: 0;
+}
+.people-focus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.people-find {
+  display: grid;
+  gap: 0.35rem;
+}
+.people-find input[type='search'] {
+  min-height: 42px;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+.people-results {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+.people-results p {
+  margin: 0;
+}
+.people-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.people-thumbs li {
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.people-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.people-more {
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+.people-list {
+  display: grid;
+  gap: 0.4rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+.people-list p {
+  margin: 0;
+}
+.people-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+.people-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.7rem;
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+}
+.person {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+  text-align: center;
+}
+.person-face {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  overflow: hidden;
+  padding: 0;
+  border: 3px solid transparent;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.person.is-on .person-face {
+  border-color: var(--accent);
+}
+.person-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.person input,
+.person select {
+  width: 100%;
+  min-height: 32px;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: center;
+  box-sizing: border-box;
+}
+.person-count {
+  font-size: 0.8rem;
+}
+.person-actions {
+  display: flex;
+  gap: 0.6rem;
+  font-size: 0.8rem;
+}
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ink-2);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}

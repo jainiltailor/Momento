@@ -40,7 +40,10 @@ export type TemplateId =
   'auto' | 'photodump' | 'wrapped' | 'slowmo' | 'hype' | 'minimal' | 'thenandnow';
 
 /** How the opening title animates. */
-export type TitleStyle = 'pop' | 'typewriter' | 'slide' | 'boxed' | 'clean';
+export type TitleStyle = 'pop' | 'typewriter' | 'slide' | 'boxed' | 'clean' | 'neon' | 'wave';
+
+/** How speech captions look. */
+export type CaptionStyle = 'pop' | 'karaoke' | 'boxed' | 'clean' | 'bold';
 
 /** Seconds each transition takes. Shots shorter than about 1.4x this get a cut instead. */
 export const TRANSITION_TIME: Record<Transition, number> = {
@@ -120,6 +123,9 @@ export interface StoryOptions {
   trims?: Record<string, number>;
   /** Hand edits from the timeline, replayed on the plan in order (see timeline.ts). */
   timeline?: TimelineOp[];
+  /** Show what people say in the videos as captions. */
+  speech?: boolean;
+  captionStyle?: CaptionStyle;
 }
 
 export interface ShotItem {
@@ -164,6 +170,8 @@ export interface Shot {
   ramp?: { from: number; to: number };
   /** Timeline edits: seconds the transition takes, instead of the default. */
   transitionTime?: number;
+  /** Words spoken in this shot's video, seconds from the shot's start (speech captions). */
+  speech?: Array<{ text: string; start: number; end: number }>;
 }
 
 export interface StoryPlan {
@@ -180,6 +188,8 @@ export interface StoryPlan {
     style?: TitleStyle;
   };
   mood: LookMood;
+  /** Speech captions' look, when any shot has speech. */
+  captionStyle?: CaptionStyle;
   /** The music under the plan, for the timeline: beats, loudness and sections. */
   music?: {
     beats: number[];

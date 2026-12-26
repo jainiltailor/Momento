@@ -21,6 +21,36 @@ const FFMPEG_SRC = join(root, 'node_modules/@ffmpeg/core/dist/esm');
 const FFMPEG_DST = join(root, 'public/ffmpeg');
 const FFMPEG_FILES = ['ffmpeg-core.js', 'ffmpeg-core.wasm'];
 
+// face-api (MIT) ships its models in the npm package: copied, not downloaded.
+const FACEAPI_SRC = join(root, 'node_modules/@vladmandic/face-api/model');
+const FACEAPI_DST = join(root, 'public/models/faceapi');
+const FACEAPI_MODELS = [
+  'tiny_face_detector_model',
+  'face_landmark_68_tiny_model',
+  'face_recognition_model',
+];
+
+const ORT_SRC = join(root, 'node_modules/onnxruntime-web/dist');
+const ORT_DST = join(root, 'public/ort');
+
+// Whisper base (MIT licence), quantised, for speech captions. About 75 MB, downloaded once.
+const WHISPER = 'https://huggingface.co/Xenova/whisper-base/resolve/main';
+const WHISPER_DST = join(root, 'public/models/whisper-base');
+const WHISPER_FILES = [
+  'config.json',
+  'generation_config.json',
+  'preprocessor_config.json',
+  'tokenizer.json',
+  'tokenizer_config.json',
+  'special_tokens_map.json',
+  'added_tokens.json',
+  'normalizer.json',
+  'vocab.json',
+  'merges.txt',
+  'onnx/encoder_model_quantized.onnx',
+  'onnx/decoder_model_merged_quantized.onnx',
+];
+
 const MODELS = [
   {
     name: 'face detection model',
@@ -48,6 +78,26 @@ async function copyRuntime() {
   console.log('[setup-models] MediaPipe runtime copied to public/mediapipe/wasm');
 }
 
+/** The ONNX runtime for Transformers.js (speech captions), served locally instead of from a CDN. */
+async function copyOrt() {
+  await mkdir(ORT_DST, { recursive: true });
+  const { readdir } = await import('node:fs/promises');
+  const files = (await readdir(ORT_SRC)).filter((f) =>
+    /^ort-wasm-simd-threaded.*\.(m?js|wasm)$/.test(f),
+  );
+  for (const file of files) await copyFile(join(ORT_SRC, file), join(ORT_DST, file));
+  console.log(`[setup-models] ONNX runtime copied to public/ort (${files.length} files)`);
+}
+
+/** Face models for "Find people". */
+async function copyFaceApi() {
+  await mkdir(FACEAPI_DST, { recursive: true });
+  for (const m of FACEAPI_MODELS)
+    for (const ext of ['-weights_manifest.json', '.bin'])
+      await copyFile(join(FACEAPI_SRC, m + ext), join(FACEAPI_DST, m + ext));
+  console.log('[setup-models] face recognition models copied to public/models/faceapi');
+}
+
 /** ffmpeg.wasm core, used only by browsers without WebCodecs video encoding. */
 async function copyFfmpeg() {
   await mkdir(FFMPEG_DST, { recursive: true });
@@ -55,7 +105,7 @@ async function copyFfmpeg() {
   console.log('[setup-models] ffmpeg.wasm core copied to public/ffmpeg');
 }
 
-async function downloadModel({ name, url, dst }) {
+async function downloadModel({ name, url, dst, minSize }) {
   if (!force && (await exists(dst))) {
     console.log(`[setup-models] ${name} already present`);
     return;
@@ -63,7 +113,7 @@ async function downloadModel({ name, url, dst }) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.length < 100_000) throw new Error(`unexpected size ${bytes.length}`);
+  if (bytes.length < (minSize ?? 100_000)) throw new Error(`unexpected size ${bytes.length}`);
   await mkdir(dirname(dst), { recursive: true });
   await writeFile(dst, bytes);
   console.log(`[setup-models] ${name} downloaded (${(bytes.length / 1024).toFixed(0)} KB)`);
@@ -79,6 +129,16 @@ try {
 } catch (err) {
   console.warn(`[setup-models] Could not copy ffmpeg.wasm: ${err.message}`);
 }
+try {
+  await copyFaceApi();
+} catch (err) {
+  console.warn(`[setup-models] Could not copy the face recognition models: ${err.message}`);
+}
+try {
+  await copyOrt();
+} catch (err) {
+  console.warn(`[setup-models] Could not copy the ONNX runtime: ${err.message}`);
+}
 for (const model of MODELS) {
   try {
     await downloadModel(model);
@@ -89,3 +149,23 @@ for (const model of MODELS) {
     );
   }
 }
+
+// Speech model: many small files. Skipped files already present.
+let speechOk = true;
+for (const file of WHISPER_FILES) {
+  try {
+    await downloadModel({
+      name: `speech model (${file})`,
+      url: `${WHISPER}/${file}`,
+      dst: join(WHISPER_DST, file),
+      minSize: file.endsWith('.onnx') ? 1_000_000 : 2,
+    });
+  } catch (err) {
+    speechOk = false;
+    console.warn(`[setup-models] Could not download speech model file ${file} (${err.message}).`);
+  }
+}
+if (!speechOk)
+  console.warn(
+    '[setup-models] Speech captions stay off until the speech model is complete. Retry: npm run setup:models',
+  );

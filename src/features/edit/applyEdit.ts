@@ -19,6 +19,13 @@ export const DEFAULT_TEXT: TextBlock = {
   color: 'auto',
 };
 
+/** Album page numbers follow the order of pages. */
+function renumber(pages: Page[]) {
+  pages.forEach((p, i) => {
+    if (p.pageNumber !== undefined) p.pageNumber = i + 1;
+  });
+}
+
 /**
  * Apply edit operations to a recipe's pages. `pool` lists photo ids that are
  * not used yet, best first, for "replace photo" requests.
@@ -150,6 +157,86 @@ export function applyOps(
       case 'pace':
         notes.push('Pace only applies to videos.');
         break;
+      case 'swapPhotos': {
+        const a = cellAt(op.a);
+        const b = cellAt(op.b);
+        if (!a || !b) {
+          notes.push(`There is no photo ${!a ? op.a : op.b}.`);
+          break;
+        }
+        const ca = pages[a.pi]!.cells[a.ci]!;
+        const cb = pages[b.pi]!.cells[b.ci]!;
+        [ca.itemId, cb.itemId] = [cb.itemId, ca.itemId];
+        delete ca.crop;
+        delete cb.crop;
+        break;
+      }
+      case 'shape':
+        for (const i of targets(op)) pages[i]!.cells.forEach((c) => (c.shape = op.shape));
+        break;
+      case 'removePage': {
+        if (op.page === undefined) {
+          notes.push('Say which one, e.g. "delete page 3".');
+          break;
+        }
+        const i = op.page === -1 ? pages.length - 1 : op.page - 1;
+        if (i < 0 || i >= pages.length) notes.push(`There is no page ${op.page}.`);
+        else if (pages.length === 1) notes.push("The only page can't be removed.");
+        else {
+          const [gone] = pages.splice(i, 1);
+          if (i === 0 && gone?.text && pages[0] && !pages[0].text) pages[0].text = gone.text;
+          renumber(pages);
+        }
+        break;
+      }
+      case 'movePage': {
+        if (op.page === undefined) {
+          notes.push('Say which one, e.g. "move slide 3 to the start".');
+          break;
+        }
+        const i = op.page === -1 ? pages.length - 1 : op.page - 1;
+        if (i < 0 || i >= pages.length) {
+          notes.push(`There is no page ${op.page}.`);
+          break;
+        }
+        const [p] = pages.splice(i, 1);
+        if (op.to === 'start') pages.unshift(p!);
+        else pages.push(p!);
+        renumber(pages);
+        break;
+      }
+      case 'addText': {
+        const i = op.page !== undefined ? targets(op)[0] : 0;
+        if (i === undefined) break;
+        const page = pages[i]!;
+        const n = page.boxes?.length ?? 0;
+        page.boxes = [
+          ...(page.boxes ?? []),
+          {
+            id: `box-text-${i}-${n}-${op.text.length}`,
+            text: op.text,
+            x: 0.5,
+            y: clamp(0.4 + n * 0.08, 0.1, 0.9),
+            size: 0.07,
+            font: 'bold',
+            color: '#ffffff',
+            pill: true,
+          },
+        ];
+        notes.push('Added a text box. Drag it into place under "Edit by hand".');
+        break;
+      }
+      case 'zoomPhoto': {
+        const at = cellAt(op.index);
+        if (!at) {
+          notes.push(`There is no photo ${op.index}.`);
+          break;
+        }
+        const c = pages[at.pi]!.cells[at.ci]!;
+        const crop = c.crop ?? { x: 0.5, y: 0.45, zoom: 1 };
+        c.crop = { ...crop, zoom: clamp(crop.zoom * op.factor, 1, 5) };
+        break;
+      }
       case 'removePhoto': {
         const at = cellAt(op.index);
         if (!at) {

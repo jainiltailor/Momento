@@ -73,10 +73,20 @@ export const ALBUM_QUESTIONS: Question[] = [
   {
     id: 'chapters',
     title: 'Chapter pages?',
-    help: 'For albums over several days.',
+    help: 'Days for albums over several days, or one chapter for each person.',
     options: [
       { value: 'no', label: 'No dividers' },
       { value: 'yes', label: 'A divider for each day', hint: '"Day 2" with the date and a photo' },
+      {
+        value: 'story',
+        label: 'A divider with a short story',
+        hint: 'A few lines about each day, from your photos',
+      },
+      {
+        value: 'people',
+        label: 'A chapter for each person',
+        hint: 'Uses "Find people" on the start screen',
+      },
     ],
   },
   {

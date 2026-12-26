@@ -1,3 +1,4 @@
+import { chapterStory } from './story.ts';
 import { describe, expect, it } from 'vitest';
 import { sceneStats } from '../analysis/scene.ts';
 import { CaptionWriter, detailLine, timeOfDay } from './captions.ts';
@@ -116,5 +117,30 @@ describe('detail line', () => {
     expect(timeOfDay(day1)).toBe('morning');
     expect(detailLine(new Date(2024, 6, 2, 20).getTime(), day1, true)).toBe('Day 2 · Night');
     expect(detailLine(day1, day1, false)).toBe('Morning');
+  });
+});
+
+describe('chapter stories', () => {
+  const at = (d: number, h: number) => new Date(2026, 6, d, h).getTime();
+  const photo = (id: string, t: number, labels: string[] = [], faces = 0) => ({
+    id,
+    takenAt: t,
+    faces,
+    labels: labels.map((name) => ({ name, score: 0.9 })),
+    scene: null,
+  });
+  it('writes a few sentences about the day, the same every time', () => {
+    const photos = [
+      photo('a', at(1, 9), ['seashore', 'sandbar']),
+      photo('b', at(1, 13), ['seashore']),
+      photo('c', at(1, 22), ['espresso']),
+    ];
+    const input = { day: 1, days: 3, photos, occasion: 'birthday' as const, place: 'Goa' };
+    const s = chapterStory(input);
+    expect(s).toMatch(/^The birthday weekend began in Goa in the morning\./);
+    expect(s.split(/\s+/).length).toBeLessThan(45);
+    expect(chapterStory(input)).toBe(s);
+    expect(chapterStory({ ...input, day: 3 })).toMatch(/^Day 3, the last one in Goa/);
+    expect(chapterStory({ ...input, photos: [] })).toBe('');
   });
 });

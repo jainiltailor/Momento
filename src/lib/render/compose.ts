@@ -5,10 +5,10 @@ import {
   type AnyCanvas,
   type AnyContext2D,
 } from '../canvas.ts';
-import { cropCutsFaces, faceAwareCrop } from './crop.ts';
+import { cropCutsFaces, faceAwareCrop, manualCrop } from './crop.ts';
 import { fontCss } from './fonts.ts';
 import { applyLook } from './looks.ts';
-import type { Cell, Page, TextBlock } from './recipe.ts';
+import type { Cell, Page, TextBlock, TextBox } from './recipe.ts';
 import type { RenderSource } from './sources.ts';
 
 export type SourceLookup = (itemId: string, longSide: number) => Promise<RenderSource | null>;
@@ -269,7 +269,11 @@ async function drawCell(
   const t = context2d(tmp);
   if (src) {
     const { bitmap, faces } = src;
-    if (cropCutsFaces(bitmap.width, bitmap.height, dw / dh, faces)) {
+    if (cell.crop) {
+      // Cropped by hand: show exactly what the user chose.
+      const c = manualCrop(bitmap.width, bitmap.height, dw / dh, cell.crop);
+      t.drawImage(bitmap, c.sx, c.sy, c.sw, c.sh, 0, 0, dw, dh);
+    } else if (cropCutsFaces(bitmap.width, bitmap.height, dw / dh, faces)) {
       // Cropping would cut someone: show the whole photo on a soft copy of itself.
       const cover = faceAwareCrop(bitmap.width, bitmap.height, dw / dh, null);
       const small = createCanvas(
@@ -411,7 +415,7 @@ function luminance(color: string): number {
   return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
 }
 
-function wrap(ctx: AnyContext2D, text: string, maxWidth: number): string[] {
+function wrap(ctx: AnyContext2D, text: string, maxWidth: number, maxLines = 3): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = '';
@@ -423,7 +427,7 @@ function wrap(ctx: AnyContext2D, text: string, maxWidth: number): string[] {
     } else line = next;
   }
   if (line) lines.push(line);
-  return lines.slice(0, 3);
+  return lines.slice(0, maxLines);
 }
 
 interface TextMetrics {
@@ -434,7 +438,12 @@ interface TextMetrics {
   blockH: number;
   padX: number;
   maxW: number;
+  body: string[];
+  bodyPx: number;
 }
+
+/** Story paragraphs: an italic serif (or the handwriting), a little smaller than the subtitle. */
+const bodyFont = (text: TextBlock) => (text.font === 'script' ? 'script' : 'serif');
 
 function measureText(ctx: AnyContext2D, text: TextBlock, W: number, H: number): TextMetrics {
   const basePx = Math.min(W, H) * 0.085 * text.size * (text.font === 'script' ? 1.25 : 1);
@@ -452,23 +461,39 @@ function measureText(ctx: AnyContext2D, text: TextBlock, W: number, H: number): 
     lines = wrap(ctx, text.title, maxW);
   }
   const lineH = titlePx * 1.12;
-  const blockH = lines.length * lineH + (text.subtitle ? subPx * 1.8 : 0);
-  return { lines, titlePx, subPx, lineH, blockH, padX, maxW };
+  const bodyPx = basePx * (text.font === 'script' ? 0.36 : 0.3);
+  let body: string[] = [];
+  if (text.body) {
+    ctx.font = fontCss(bodyFont(text), bodyPx);
+    body = wrap(ctx, text.body, maxW * 0.86, 6);
+  }
+  const blockH =
+    lines.length * lineH +
+    (text.subtitle ? subPx * 1.8 : 0) +
+    (body.length ? bodyPx * (0.9 + body.length * 1.45) : 0);
+  return { lines, titlePx, subPx, lineH, blockH, padX, maxW, body, bodyPx };
 }
 
 /** Space between the photos and a caption placed 'below' them. */
 const BELOW_GAP = 0.035;
 
-function drawText(
+/** Where a page's text block sits, in pixels; `moved` when placed by hand. */
+function textRect(
   ctx: AnyContext2D,
-  page: Page,
   text: TextBlock,
   W: number,
   H: number,
-  rects: Rect[],
-) {
-  if (!text.title && !text.subtitle) return;
-  const { lines, titlePx, subPx, lineH, blockH, padX, maxW } = measureText(ctx, text, W, H);
+  rects: readonly Rect[],
+): { box: Rect; moved: boolean } {
+  const { blockH, padX, maxW } = measureText(ctx, text, W, H);
+  if (text.x !== undefined || text.y !== undefined) {
+    const cx = (text.x ?? 0.5) * W;
+    const cy = (text.y ?? 0.5) * H;
+    const x = Math.min(W - maxW * 0.3, Math.max(-maxW * 0.7, cx - maxW / 2));
+    // Keep the whole block on the page, top to bottom.
+    const y = Math.min(H - blockH, Math.max(0, cy - blockH / 2));
+    return { box: { x, y, w: maxW, h: blockH }, moved: true };
+  }
   const edge = H * 0.07;
   const photosBottom = rects.length ? Math.max(...rects.map((r) => r.y + r.h)) : H - edge;
   const top =
@@ -479,8 +504,106 @@ function drawText(
         : text.position === 'below'
           ? Math.min(photosBottom + H * BELOW_GAP, H - edge - blockH)
           : H - edge - blockH;
-  const box: Rect = { x: padX, y: top, w: maxW, h: blockH };
+  return { box: { x: padX, y: top, w: maxW, h: blockH }, moved: false };
+}
 
+/** Free text boxes: lines of text centred on (x, y), with a shadow or a pill for contrast. */
+function boxMetrics(ctx: AnyContext2D, b: TextBox, W: number) {
+  const px = Math.max(6, b.size * W);
+  ctx.font = fontCss(b.font, px);
+  const lines = (b.text || ' ').split('\n');
+  const widths = lines.map((l) => ctx.measureText(l).width);
+  const w = Math.max(...widths, px);
+  const lineH = px * 1.18;
+  return { px, lines, w, h: lines.length * lineH, lineH };
+}
+
+function drawBoxes(ctx: AnyContext2D, page: Page, W: number, H: number) {
+  for (const b of page.boxes ?? []) {
+    if (!b.text.trim()) continue;
+    const { px, lines, w, h, lineH } = boxMetrics(ctx, b, W);
+    ctx.save();
+    ctx.translate(b.x * W, b.y * H);
+    if (b.rotate) ctx.rotate((b.rotate * Math.PI) / 180);
+    if (b.pill) {
+      const padX = px * 0.55;
+      const padY = px * 0.3;
+      ctx.fillStyle = luminance(b.color) > 0.5 ? 'rgba(20,16,28,0.72)' : 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 - padX, -h / 2 - padY, w + 2 * padX, h + 2 * padY, px * 0.5);
+      ctx.fill();
+    } else if (luminance(b.color) > 0.6) {
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = px * 0.25;
+      ctx.shadowOffsetY = px * 0.05;
+    }
+    ctx.fillStyle = b.color;
+    ctx.font = fontCss(b.font, px);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => ctx.fillText(l, 0, -h / 2 + lineH * (i + 0.5)));
+    ctx.restore();
+  }
+}
+
+/** The photo inside a cell's frame (borders and the polaroid strip taken off). */
+export function photoRect(cell: Cell, rect: Rect, W: number): Rect {
+  if (cell.frame !== 'border' && cell.frame !== 'polaroid') return rect;
+  const border = W * (cell.frame === 'polaroid' ? 0.022 : 0.014);
+  const bottomExtra = cell.frame === 'polaroid' ? W * 0.06 : 0;
+  return {
+    x: rect.x + border,
+    y: rect.y + border,
+    w: rect.w - 2 * border,
+    h: rect.h - 2 * border - bottomExtra,
+  };
+}
+
+export interface PageLayout {
+  cells: Rect[];
+  /** The photo area of each cell, inside any frame. */
+  photos: Rect[];
+  text: Rect | null;
+  boxes: Rect[];
+}
+
+/** Where everything on a page is drawn, in pixels, for the hand editor's overlays. */
+export function layoutPage(page: Page, W: number, H: number): PageLayout {
+  const ctx = context2d(createCanvas(4, 4));
+  const rects = page.cells.map((cell) => cellRect(page, cell, W, H));
+  if (page.text?.position === 'below' && page.text.y === undefined && rects.length)
+    centreWithCaption(ctx, page, rects, W, H);
+  const text =
+    page.text && (page.text.title || page.text.subtitle)
+      ? textRect(ctx, page.text, W, H, rects).box
+      : null;
+  const boxes = (page.boxes ?? []).map((b) => {
+    const m = boxMetrics(ctx, b, W);
+    const pad = b.pill ? m.px * 0.55 : m.px * 0.15;
+    return {
+      x: b.x * W - m.w / 2 - pad,
+      y: b.y * H - m.h / 2 - pad,
+      w: m.w + 2 * pad,
+      h: m.h + 2 * pad,
+    };
+  });
+  const photos = page.cells.map((c, i) => photoRect(c, rects[i]!, W));
+  return { cells: rects, photos, text, boxes };
+}
+
+function drawText(
+  ctx: AnyContext2D,
+  page: Page,
+  text: TextBlock,
+  W: number,
+  H: number,
+  rects: Rect[],
+) {
+  if (!text.title && !text.subtitle) return;
+  const { lines, titlePx, subPx, lineH, blockH, maxW, body, bodyPx } = measureText(ctx, text, W, H);
+  const { box, moved } = textRect(ctx, text, W, H, rects);
+  const top = box.y;
+  const padX = box.x;
   const overPhoto = rects.some(
     (r) => r.x < box.x + box.w && r.x + r.w > box.x && r.y < box.y + box.h && r.y + r.h > box.y,
   );
@@ -489,25 +612,26 @@ function drawText(
 
   if (overPhoto && text.color === 'auto') {
     // A soft scrim keeps white text readable on bright photos.
+    const pos = moved ? 'center' : text.position;
     const y0 =
-      text.position === 'top'
+      pos === 'top'
         ? 0
-        : text.position === 'center' || text.position === 'below'
+        : pos === 'center' || pos === 'below'
           ? top - blockH * 0.4
           : top - blockH * 0.6;
     const y1 =
-      text.position === 'top'
+      pos === 'top'
         ? top + blockH * 1.6
-        : text.position === 'center' || text.position === 'below'
+        : pos === 'center' || pos === 'below'
           ? top + blockH * 1.4
           : H;
     const g = ctx.createLinearGradient(0, y0, 0, y1);
     const dark = 'rgba(15,12,22,0.55)';
     const clear = 'rgba(15,12,22,0)';
-    if (text.position === 'top') {
+    if (pos === 'top') {
       g.addColorStop(0, dark);
       g.addColorStop(1, clear);
-    } else if (text.position === 'bottom') {
+    } else if (pos === 'bottom') {
       g.addColorStop(0, clear);
       g.addColorStop(1, dark);
     } else {
@@ -522,7 +646,7 @@ function drawText(
   ctx.fillStyle = color;
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = text.align === 'center' ? 'center' : 'left';
-  const x = text.align === 'center' ? W / 2 : padX;
+  const x = text.align === 'center' ? padX + maxW / 2 : padX;
   ctx.font = fontCss(text.font, titlePx);
   lines.forEach((line, i) => ctx.fillText(line, x, top + titlePx + i * lineH));
   if (text.subtitle) {
@@ -539,6 +663,13 @@ function drawText(
     );
     ctx.globalAlpha = 1;
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  }
+  if (body.length) {
+    ctx.font = fontCss(bodyFont(text), bodyPx);
+    ctx.globalAlpha = 0.88;
+    const y0 = top + lines.length * lineH + (text.subtitle ? subPx * 1.8 : 0) + bodyPx * 1.35;
+    body.forEach((line, i) => ctx.fillText(line, x, y0 + i * bodyPx * 1.45));
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -595,12 +726,14 @@ export async function renderPage(
   drawOrnament(ctx, page, W, H, 'under');
 
   const rects = page.cells.map((cell) => cellRect(page, cell, W, H));
-  if (page.text?.position === 'below' && rects.length) centreWithCaption(ctx, page, rects, W, H);
+  if (page.text?.position === 'below' && page.text.y === undefined && rects.length)
+    centreWithCaption(ctx, page, rects, W, H);
   for (const [i, cell] of page.cells.entries()) {
     await drawCell(ctx, page, cell, rects[i]!, lookup, W);
   }
   drawOrnament(ctx, page, W, H, 'over');
   if (page.text) drawText(ctx, page, page.text, W, H, rects);
+  drawBoxes(ctx, page, W, H);
   if (page.pageNumber) drawPageNumber(ctx, page, W, H, rects);
   return canvas;
 }

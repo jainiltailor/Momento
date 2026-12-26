@@ -1,6 +1,7 @@
 import type { StoreApi, UseBoundStore } from 'zustand';
 import { EditPanel } from '../edit/EditPanel.tsx';
 import { BookCover, BookPages } from './BookView.tsx';
+import { PageEditor } from './PageEditor.tsx';
 import type { OutputState, Variant } from './outputStore.ts';
 import './output.css';
 
@@ -99,6 +100,13 @@ export function VariantResults({
               unit={unit}
             />
           </div>
+          <PageEditor
+            store={store}
+            variant={chosen}
+            urls={previews[chosen.id] ?? []}
+            aspect={aspect}
+            unit={unit}
+          />
         </section>
       )}
 
@@ -126,6 +134,15 @@ export function VariantResults({
             />
           </div>
         </section>
+      )}
+      {chosen && mode === 'strip' && (
+        <PageEditor
+          store={store}
+          variant={chosen}
+          urls={previews[chosen.id] ?? []}
+          aspect={aspect}
+          unit={unit}
+        />
       )}
     </div>
   );

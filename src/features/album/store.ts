@@ -11,6 +11,7 @@ import type { PhotoInsight } from '../captions/themes.ts';
 import type { PhotoInfo } from '../post/layouts.ts';
 import { usablePhotos } from '../post/store.ts';
 import { useProject } from '../project/store.ts';
+import { personName, usePeople } from '../people/store.ts';
 import { withDefaults, type Answers } from '../wizard/types.ts';
 import { buildAlbumRecipes, pageMm, type PageOrientation, type PageSize } from './layouts.ts';
 import { ALBUM_QUESTIONS, albumDefaults } from './questions.ts';
@@ -118,6 +119,15 @@ function photoInsights(photos: readonly MediaItem[]): Map<string, PhotoInsight> 
   );
 }
 
+/** People found in the photos, as album chapters (named people first). */
+function peopleChapters() {
+  const people = usePeople.getState().people;
+  return people
+    .map((p, i) => ({ name: personName(p, i), ids: p.itemIds, named: !!p.name }))
+    .sort((a, b) => Number(b.named) - Number(a.named) || b.ids.length - a.ids.length)
+    .map(({ name, ids }) => ({ name, ids }));
+}
+
 export async function generateAlbums() {
   const a = currentAlbumAnswers();
   const photos = albumPhotos(a);
@@ -133,7 +143,10 @@ export async function generateAlbums() {
     insights: photoInsights(photos),
     theme: a.theme as ThemeColor,
     design: (a.design as DesignId | undefined) ?? 'auto',
-    chapters: a.chapters === 'yes',
+    chapters: a.chapters === 'yes' || a.chapters === 'story',
+    chapterStories: a.chapters === 'story',
+    place: useProject.getState().hints.place ?? undefined,
+    ...(a.chapters === 'people' ? { people: peopleChapters() } : {}),
     title: hints.title,
     subtitle: hints.subtitle || dates,
   });

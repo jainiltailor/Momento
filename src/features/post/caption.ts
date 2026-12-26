@@ -127,3 +127,70 @@ export function themesFor(ids: readonly string[]): Theme[] {
     }).theme;
   });
 }
+
+const SLIDE_FILLERS = [
+  'Moments like this',
+  'The little things',
+  'Still thinking about this',
+  'Core memory unlocked',
+  'Best seat in the house',
+  'No filter needed',
+  'Can we go back?',
+  'This one is my favourite',
+];
+
+/**
+ * A short line for each carousel slide (Instagram shows one under each
+ * slide): the first leads with the title, the rest say what each slide
+ * shows, and none repeats.
+ */
+export function slideCaptions(
+  slides: ReadonlyArray<readonly Theme[]>,
+  hints: Pick<ContextHints, 'title' | 'occasion' | 'place' | 'year'>,
+): string[] {
+  const used = new Set<string>();
+  let filler = 0;
+  const occ = OCCASION[hints.occasion];
+  return slides.map((themes, i) => {
+    if (i === 0) {
+      const lead = hints.title || cap(occ.phrase);
+      const where = [hints.place, hints.year].filter(Boolean).join(' ');
+      const line = where && !lead.includes(hints.place ?? '§') ? `${lead} · ${where}` : lead;
+      used.add(line);
+      return line;
+    }
+    for (const t of topThemes(themes)) {
+      const w = THEME_WORDS[t];
+      if (!w) continue;
+      const line = `${cap(w.phrase)} ${w.emoji}`;
+      if (!used.has(line)) {
+        used.add(line);
+        return line;
+      }
+    }
+    while (filler < SLIDE_FILLERS.length * 2) {
+      const base = SLIDE_FILLERS[filler % SLIDE_FILLERS.length]!;
+      filler++;
+      const line = filler > SLIDE_FILLERS.length && hints.place ? `${base}, ${hints.place}` : base;
+      if (!used.has(line)) {
+        used.add(line);
+        return line;
+      }
+    }
+    return `${i + 1}/${slides.length}`;
+  });
+}
+
+/** The caption text file that goes in the post's ZIP. */
+export function captionFile(
+  caption: string,
+  hashtags: readonly string[],
+  slides: readonly string[],
+): string {
+  const lines = [caption, '', hashtags.join(' ')];
+  if (slides.length > 1) {
+    lines.push('', 'Captions for each slide:');
+    slides.forEach((s, i) => lines.push(`${i + 1}. ${s}`));
+  }
+  return `${lines.join('\n').trim()}\n`;
+}

@@ -1,6 +1,7 @@
 import type { AlbumStyle, Occasion, ThemeColor } from '../context/context.ts';
 import { CaptionWriter, detailLine } from '../captions/captions.ts';
 import type { PhotoInsight } from '../captions/themes.ts';
+import { chapterStory } from '../captions/story.ts';
 import type { Cell, FontId, Frame, Look, Page, TextBlock } from '../../lib/render/recipe.ts';
 import { fitToTemplate, type PhotoInfo } from '../post/layouts.ts';
 import { DESIGNS, type Design, type DesignId } from './designs.ts';
@@ -56,6 +57,12 @@ export interface AlbumOptions {
   design?: DesignId;
   /** A divider page before each day (or month) of a long album. */
   chapters?: boolean;
+  /** Chapter pages carry a short story paragraph about the day. */
+  chapterStories?: boolean;
+  /** The place from the context, for chapter stories. */
+  place?: string;
+  /** People found in the photos: a chapter for each, in this order (photo ids). */
+  people?: ReadonlyArray<{ name: string; ids: readonly string[] }>;
 }
 
 export interface AlbumRecipe {
@@ -534,6 +541,8 @@ function dividerPage(
   n: number,
   group: readonly PhotoInfo[],
   pageNumber: number,
+  story = '',
+  heading?: { title: string; subtitle: string },
 ): Page {
   const { o, theme, aspect } = ctx;
   const best = [...group].sort((a, b) => b.score - a.score)[0]!;
@@ -553,13 +562,14 @@ function dividerPage(
     margin: 0,
     pageNumber,
     text: {
-      title: `Day ${n}`,
-      subtitle: dateCaption(group[0]!.takenAt),
+      title: heading?.title ?? `Day ${n}`,
+      subtitle: heading?.subtitle ?? dateCaption(group[0]!.takenAt),
       position: 'below',
       font: titleFont(ctx, o.style === 'collage' ? 'script' : 'serif'),
       size: 1.1,
       align: 'center',
       color: theme.ink,
+      ...(story ? { body: story } : {}),
     },
   });
 }
@@ -616,7 +626,24 @@ function buildOne(
           Math.round(o.pages * (density === 'airy' ? 1.25 : density === 'rich' ? 0.8 : 1)),
           max,
         );
-  const groups = paginate(photos, pattern, max);
+  // People chapters: each person's photos together (each photo once), then everything else.
+  const personStart = new Map<number, string>();
+  let groups: PhotoInfo[][];
+  if (o.people?.length) {
+    groups = [];
+    const used = new Set<string>();
+    const sections = [
+      ...o.people.map((pp) => ({ name: pp.name, ids: new Set(pp.ids) })),
+      { name: 'Everyone else', ids: null as Set<string> | null },
+    ];
+    for (const sec of sections) {
+      const mine = photos.filter((p) => !used.has(p.id) && (!sec.ids || sec.ids.has(p.id)));
+      if (mine.length === 0 || (!sec.ids && mine.length < 2)) continue;
+      mine.forEach((p) => used.add(p.id));
+      personStart.set(groups.length, sec.name);
+      groups.push(...paginate(mine, pattern, max));
+    }
+  } else groups = paginate(photos, pattern, max);
 
   const pages: Page[] = [coverPage(ctx, ranked)];
   const writer = new CaptionWriter(o.occasion ?? 'general', seed);
@@ -624,7 +651,8 @@ function buildOne(
     o.insights?.get(p.id) ?? { id: p.id, takenAt: p.takenAt, faces: 0, labels: null, scene: null };
   const times = photos.map((p) => p.takenAt);
   const firstDay = times.length ? Math.min(...times) : 0;
-  const multiDay = new Set(times.map((t) => new Date(t).toDateString())).size > 1;
+  const dayCount = new Set(times.map((t) => new Date(t).toDateString())).size;
+  const multiDay = dayCount > 1;
   const photoCaption = (p: PhotoInfo) =>
     o.captions === 'none'
       ? undefined
@@ -639,9 +667,32 @@ function buildOne(
   groups.forEach((group, gi) => {
     // A divider page where each day starts (multi-day albums, when chapters are on).
     const groupDay = new Date(group[0]!.takenAt).toDateString();
-    if (o.chapters && multiDay && groupDay !== lastDay) {
+    const who = personStart.get(gi);
+    if (who) {
+      // The person's chapter: their name, how many photos, and their best photo in a circle.
+      const count = groups
+        .slice(gi, [...personStart.keys()].find((k) => k > gi) ?? groups.length)
+        .reduce((a, g) => a + g.length, 0);
+      pages.push(
+        dividerPage(ctx, 0, group, pages.length + 1, '', {
+          title: who,
+          subtitle: `${count} photo${count === 1 ? '' : 's'}`,
+        }),
+      );
+    } else if (o.chapters && !o.people?.length && multiDay && groupDay !== lastDay) {
       chapter += 1;
-      pages.push(dividerPage(ctx, chapter, group, pages.length + 1));
+      const story = o.chapterStories
+        ? chapterStory({
+            day: chapter,
+            days: dayCount,
+            photos: photos
+              .filter((p) => new Date(p.takenAt).toDateString() === groupDay)
+              .map(insight),
+            occasion: o.occasion,
+            place: o.place,
+          })
+        : '';
+      pages.push(dividerPage(ctx, chapter, group, pages.length + 1, story));
     }
     // Now and then a strong landscape photo runs across two facing pages (left page = even number).
     const lone = group.length === 1 ? group[0]! : null;

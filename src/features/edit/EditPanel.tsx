@@ -86,6 +86,14 @@ export function EditPanel({
           </button>
           <button
             type="button"
+            className="btn btn-sm"
+            disabled={!(store().future[variantId]?.length ?? 0) || busy}
+            onClick={() => void store().redo(variantId)}
+          >
+            Redo
+          </button>
+          <button
+            type="button"
             className="btn btn-sm btn-ghost"
             disabled={busy}
             onClick={() => void store().resetVariant(variantId)}

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { applyFocus } from '../people/focus.ts';
 import { onStartOver } from '../../app/session.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import { inputTier, lowerTier, STORY_SIZE, TIER_LABEL, type Tier } from '../analysis/capability.ts';
@@ -24,6 +25,8 @@ import {
 } from './plan.ts';
 import { templateName, TEMPLATES } from './templates.ts';
 import { applyTimeline, type TimelineOp } from './timeline.ts';
+import { attachSpeech } from './speech.ts';
+import { useSpeech } from '../speech/store.ts';
 import { STORY_QUESTIONS, storyDefaults } from './questions.ts';
 
 export interface StoryVariantState {
@@ -82,7 +85,7 @@ export function currentStoryAnswers(): Answers {
 export function storyItems(): MediaItem[] {
   const { items } = useMedia.getState();
   const { results } = useAnalysis.getState();
-  const ready = items.filter((i) => i.status === 'ready');
+  const ready = applyFocus(items.filter((i) => i.status === 'ready'));
   const ranked = rankItems(ready, results);
   const sharp = ranked.filter((i) => {
     const r = results[i.id];
@@ -110,11 +113,21 @@ function storyMedia(items: readonly MediaItem[]): StoryMedia[] {
 function makePlan(options: StoryOptions): StoryPlan {
   const m = useMusic.getState();
   const clip = m.analysis ? musicClip(m.analysis, m.start, options.length, ENERGY_STEP) : null;
-  const plan = buildPlan(storyMedia(storyItems()), clip, options);
-  if (!options.timeline?.length) return plan;
-  const durations: Record<string, number> = {};
-  for (const i of useMedia.getState().items) if (i.duration) durations[i.id] = i.duration;
-  return applyTimeline(plan, options.timeline, durations).plan;
+  let plan = buildPlan(storyMedia(storyItems()), clip, options);
+  if (options.timeline?.length) {
+    const durations: Record<string, number> = {};
+    for (const i of useMedia.getState().items) if (i.duration) durations[i.id] = i.duration;
+    plan = applyTimeline(plan, options.timeline, durations).plan;
+  }
+  if (options.speech) plan = attachSpeech(plan, useSpeech.getState().words, options.captionStyle);
+  return plan;
+}
+
+/** Re-make the plans after speech was found or a caption was corrected. */
+export function refreshStoryPlans() {
+  useStory.setState((s) => ({
+    variants: s.variants.map((v) => (v.options.speech ? { ...v, plan: makePlan(v.options) } : v)),
+  }));
 }
 
 /** Edits that re-make the cuts, so earlier timeline changes no longer line up. */

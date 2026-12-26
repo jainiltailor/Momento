@@ -230,3 +230,31 @@ describe('album designs, chapters and spreads', () => {
     }
   });
 });
+
+describe('people chapters', () => {
+  it('gives each person a chapter of their photos, each photo once, then everyone else', () => {
+    const [album] = buildAlbumRecipes(
+      photos,
+      opts({
+        people: [
+          { name: 'Riya', ids: ['d1-0', 'd1-1', 'd2-0'] },
+          { name: 'Arjun', ids: ['d1-1', 'd2-1', 'd2-2'] },
+        ],
+      }),
+    );
+    const titles = album!.pages.map((p) => p.text?.title ?? '');
+    const riya = titles.indexOf('Riya');
+    const arjun = titles.indexOf('Arjun');
+    const rest = titles.indexOf('Everyone else');
+    expect(riya).toBeGreaterThan(0);
+    expect(arjun).toBeGreaterThan(riya);
+    expect(rest).toBeGreaterThan(arjun);
+    expect(album!.pages[riya]!.text!.subtitle).toBe('3 photos');
+    // d1-1 is in both lists but only shows in Riya's chapter.
+    expect(album!.pages[arjun]!.text!.subtitle).toBe('2 photos');
+    const inner = album!.pages
+      .slice(1, -1)
+      .flatMap((p, i) => ([riya, arjun, rest].includes(i + 1) ? [] : p.cells.map((c) => c.itemId)));
+    expect(new Set(inner).size).toBe(inner.length);
+  });
+});

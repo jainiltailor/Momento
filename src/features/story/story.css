@@ -360,3 +360,49 @@
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+
+/* Speech captions */
+.speech-panel {
+  display: grid;
+  gap: 0.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+  margin-top: 0.4rem;
+}
+.speech-panel h4,
+.speech-panel h5 {
+  margin: 0;
+}
+.speech-panel p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.speech-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: end;
+}
+.speech-row select {
+  min-height: 38px;
+}
+.speech-lines {
+  display: grid;
+  gap: 0.3rem;
+}
+.speech-line {
+  display: grid;
+  grid-template-columns: 2.6rem 1fr;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.88rem;
+}
+.speech-line input {
+  min-height: 34px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}

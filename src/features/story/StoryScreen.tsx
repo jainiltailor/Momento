@@ -19,6 +19,7 @@ import type { TitleStyle } from './plan.ts';
 import { STORY_QUESTIONS } from './questions.ts';
 import { StoryPreview } from './StoryPreview.tsx';
 import { Timeline } from './Timeline.tsx';
+import { SpeechPanel } from './SpeechPanel.tsx';
 import {
   currentStoryAnswers,
   itemOrder,
@@ -213,7 +214,8 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
     const release = await keepAwake();
     try {
       const music = useMusic.getState();
-      const clipAudio = currentStoryAnswers().clipAudio === 'blend';
+      // Speech captions need the voices they show.
+      const clipAudio = currentStoryAnswers().clipAudio === 'blend' || !!variant.options.speech;
       const webcodecs = await canUseWebCodecs(quality.width, quality.height);
       const size = webcodecs ? quality : { width: 720, height: 1280 };
       const musicBuffer = music.file ? await decodeAudio(music.file) : null;
@@ -536,6 +538,7 @@ function StoryEdit({ variant }: { variant: StoryVariantState }) {
         </div>
       </div>
       <VideoTrims variant={variant} onTrim={(trims) => setOptions(variant.id, { trims })} />
+      <SpeechPanel variant={variant} />
       <p className="muted edit-privacy">Changes are kept only while this page is open.</p>
     </section>
   );
@@ -547,6 +550,8 @@ const TITLE_STYLES: Array<[TitleStyle, string]> = [
   ['slide', 'Slide up'],
   ['boxed', 'Sticker boxes'],
   ['clean', 'Clean and small'],
+  ['neon', 'Neon sign'],
+  ['wave', 'Letters wave in'],
 ];
 
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;

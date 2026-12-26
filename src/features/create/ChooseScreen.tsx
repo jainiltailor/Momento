@@ -11,6 +11,7 @@ import {
   statusOf,
   type ModuleId,
 } from './everything.ts';
+import { PeopleSearch } from '../people/PeopleSearch.tsx';
 import './create.css';
 
 export type { ModuleId };
@@ -93,6 +94,8 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
           onChange={(e) => setContext(e.target.value)}
         />
       </section>
+
+      <PeopleSearch />
 
       <div className="module-grid">
         {MODULES.map((m) => {

@@ -10,6 +10,7 @@
 import { createCanvas, type AnyCanvas, type AnyContext2D } from '../../lib/canvas.ts';
 import { cropCutsFaces, faceAwareCrop, faceBox } from '../../lib/render/crop.ts';
 import { fontCss } from '../../lib/render/fonts.ts';
+import { groupWords } from '../speech/words.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import type { FaceBox } from '../analysis/faces.ts';
 import { transitionTime } from './timeline.ts';
@@ -478,7 +479,9 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
       ? (appear.at(-1) ?? title.start) + 0.25
       : style === 'typewriter'
         ? title.start + 0.2 + chars * typeStep
-        : title.start + 0.5;
+        : style === 'wave'
+          ? title.start + 0.45 + chars * 0.035
+          : title.start + 0.5;
 
   // The title sits in the lower part of the safe zone, above Instagram's caption area.
   const y = H * 0.56;
@@ -565,6 +568,38 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
       x += w + space();
     });
     ctx.restore();
+  } else if (style === 'neon') {
+    // A glowing sign that flickers on, then hums.
+    const on = since < 0.12 ? 0 : since < 0.2 ? 1 : since < 0.28 ? 0.25 : since < 0.4 ? 1 : 1;
+    const hum = 0.9 + 0.1 * Math.sin(since * 23);
+    ctx.globalAlpha = on * hum * fadeOut;
+    ctx.shadowColor = '#ff4fd8';
+    ctx.shadowBlur = size * 0.45;
+    ctx.strokeStyle = '#ff9df0';
+    ctx.lineWidth = Math.max(1, size * 0.045);
+    const x = (W - fullW) / 2;
+    ctx.strokeText(title.text, x, y);
+    ctx.shadowBlur = size * 0.2;
+    ctx.fillStyle = '#fff3fd';
+    ctx.fillText(title.text, x, y);
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = W * 0.02;
+    ctx.fillStyle = '#fff';
+  } else if (style === 'wave') {
+    // Letters rise in one after another and keep a gentle wave.
+    let x = (W - fullW) / 2;
+    const letters = [...title.text];
+    letters.forEach((ch, k) => {
+      const w = ctx.measureText(ch).width;
+      const p = easeOut(clamp01((since - 0.1 - k * 0.035) / 0.35));
+      if (p > 0) {
+        const dy = (1 - p) * size * 0.8 + Math.sin(since * 4 + k * 0.6) * size * 0.05;
+        ctx.globalAlpha = p * fadeOut;
+        ctx.fillText(ch, x, y + dy);
+      }
+      x += w;
+    });
+    ctx.globalAlpha = 1;
   } else {
     // Clean: small, spaced, left-aligned at the safe margin, fading in.
     const p = easeOut(clamp01((since - 0.1) / 0.6));
@@ -589,6 +624,99 @@ function drawTitle(ctx: AnyContext2D, plan: StoryPlan, t: number, W: number, H: 
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     }
   }
+  ctx.restore();
+}
+
+/**
+ * What people say in the video, a few words at a time, in the lower part of
+ * the safe zone. Styles: pop (the spoken word grows and turns yellow),
+ * karaoke (words light up as they're said), boxed (white on a black box),
+ * clean (a quiet line) and bold (one big word at a time).
+ */
+function drawSpeech(
+  ctx: AnyContext2D,
+  plan: StoryPlan,
+  shot: Shot,
+  t: number,
+  W: number,
+  H: number,
+) {
+  if (!shot.speech?.length) return;
+  const local = t - shot.start;
+  const style = plan.captionStyle ?? 'pop';
+  const groups = groupWords(shot.speech, style === 'bold' ? 1 : style === 'clean' ? 6 : 3);
+  const g = groups.find((x) => local >= x.start && local < x.end);
+  if (!g) return;
+  const titleOn = !!plan.title && t >= plan.title.start && t <= plan.title.end;
+  const y = H * (titleOn ? 0.64 : 0.615);
+  const big = style === 'bold';
+  const px = W * (big ? 0.095 : style === 'clean' ? 0.044 : 0.062) * (titleOn ? 0.85 : 1);
+  const font: FontId = style === 'clean' ? 'sans' : 'bold';
+  ctx.save();
+  ctx.font = fontCss(font, px);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  const words = g.words.map((w) => (big ? w.text.toUpperCase() : w.text));
+  const space = ctx.measureText(' ').width;
+  const widths = words.map((w) => ctx.measureText(w).width);
+  let total = widths.reduce((a, b) => a + b, 0) + space * (words.length - 1);
+  const maxW = W * (1 - 2 * SAFE_ZONE.side - 0.06);
+  let scale = 1;
+  if (total > maxW) {
+    scale = maxW / total;
+    ctx.font = fontCss(font, px * scale);
+    total *= scale;
+  }
+  const appear = easeOut(clamp01((local - g.start) / 0.12));
+  if (style === 'boxed') {
+    const padX = px * 0.4;
+    const padY = px * 0.28;
+    ctx.globalAlpha = appear;
+    ctx.fillStyle = 'rgba(10,10,14,0.82)';
+    ctx.beginPath();
+    ctx.roundRect(
+      (W - total) / 2 - padX,
+      y - px * scale * 0.55 - padY,
+      total + 2 * padX,
+      px * scale * 1.1 + 2 * padY,
+      px * 0.3,
+    );
+    ctx.fill();
+  }
+  let x = (W - total) / 2;
+  words.forEach((word, k) => {
+    const w = widths[k]! * scale;
+    const spoken = g.words[k]!;
+    const now = local >= spoken.start && local < spoken.end;
+    const said = local >= spoken.start;
+    ctx.save();
+    ctx.globalAlpha = appear;
+    if (style !== 'boxed') {
+      ctx.shadowColor = 'rgba(0,0,0,0.6)';
+      ctx.shadowBlur = px * 0.25;
+      ctx.lineWidth = Math.max(1, px * scale * 0.12);
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.lineJoin = 'round';
+    }
+    let fill = '#ffffff';
+    let s = 1;
+    if (style === 'pop' && now) {
+      fill = '#ffe45c';
+      s = 1 + 0.15 * (1 - easeOut(clamp01((local - spoken.start) / 0.15)));
+      s += 0.08;
+    } else if (style === 'karaoke') {
+      fill = now ? '#ff6b8b' : said ? '#ffffff' : 'rgba(255,255,255,0.55)';
+    } else if (big) {
+      s = 1.25 - 0.25 * easeOutBack(clamp01((local - spoken.start) / 0.18));
+    }
+    ctx.translate(x + w / 2, y);
+    ctx.scale(s, s);
+    if (style !== 'boxed' && style !== 'clean') ctx.strokeText(word, -w / 2, 0);
+    ctx.fillStyle = fill;
+    ctx.fillText(word, -w / 2, 0);
+    ctx.restore();
+    x += w + space * scale;
+  });
   ctx.restore();
 }
 
@@ -831,6 +959,7 @@ export function drawFrame(
   drawCaption(ctx, shot, t, W, H);
   drawLabel(ctx, shot, prev, t, W, H);
   drawWord(ctx, shot, t, W, H, font);
+  drawSpeech(ctx, plan, shot, t, W, H);
   drawTitle(ctx, plan, t, W, H);
   // Fade to black over the last 0.6 s.
   const tail = plan.duration - t;
