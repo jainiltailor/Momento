@@ -6,6 +6,7 @@ import { useMedia } from '../media/store.ts';
 import type { CutoutWorkerApi, Mask } from './cutout.worker.ts';
 import { maskCoverage } from './mask.ts';
 import { saliencyMask } from './saliency.ts';
+import { onShed } from '../../lib/memory.ts';
 
 /** Masks are made on a copy this size (long side); plenty for soft edges. */
 const MASK_SIDE = 1024;
@@ -37,6 +38,14 @@ interface CutoutState {
 let worker: Worker | null = null;
 let api: Remote<CutoutWorkerApi> | null = null;
 let generation = 0;
+
+// In the background, when no cut-out is being made: stop the worker and its model.
+onShed(() => {
+  if (Object.values(useCutouts.getState().busy).some(Boolean)) return;
+  worker?.terminate();
+  worker = null;
+  api = null;
+});
 
 function getApi() {
   if (!api) {

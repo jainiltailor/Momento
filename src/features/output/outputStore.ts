@@ -11,6 +11,7 @@ import { applyOps } from '../edit/applyEdit.ts';
 import { parseEdit, type TargetedOp } from '../edit/parseEdit.ts';
 import { makeLookup } from './lookup.ts';
 import { useUnsaved } from './unsaved.ts';
+import { onShed } from '../../lib/memory.ts';
 
 export interface Variant {
   id: string;
@@ -77,8 +78,14 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
   const lookup = makeLookup(cache);
   let generation = 0;
   const tokens: Record<string, number> = {};
+  let rendering = (): boolean => false;
+  // In the background, when nothing is being drawn: free the decoded photos.
+  onShed(() => {
+    if (!rendering()) cache.release();
+  });
 
   const store = create<OutputState>((set, get) => {
+    rendering = () => Object.values(get().rendering).some(Boolean);
     const revoke = (urls: string[] | undefined) => urls?.forEach((u) => URL.revokeObjectURL(u));
     const releaseDrawn = () => {
       for (const id of Object.keys(drawn)) {

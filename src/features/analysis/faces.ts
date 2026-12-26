@@ -26,6 +26,13 @@ export async function fetchModel(path: string = MODEL_PATH): Promise<Uint8Array 
 
 let detector: Promise<FaceDetector | null> | null = null;
 
+/** Close the detector; it loads again on next use (see lib/memory.ts). */
+export async function unloadFaceDetector(): Promise<void> {
+  const d = detector;
+  detector = null;
+  (await d?.catch(() => null))?.close();
+}
+
 /**
  * The face detector, loaded once on first use. Resolves to null when the model
  * isn't installed (see scripts/setup-models.mjs) or the browser can't run it;
