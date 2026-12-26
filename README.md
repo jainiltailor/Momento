@@ -49,6 +49,31 @@ three. Nothing is uploaded to a server and nothing is stored.
   keeps to each app's safe zone, with its buttons in the preview overlay.
 - Text stays inside Instagram's safe zone, with an "app buttons" overlay to
   check it. Also makes a cover image for the reel.
+- **Designs**: 28 hand-made reel templates (Travel title reveal, Cut-out
+  reveal, Recap, POV, Countdown, Day by day, Polaroid drop, Film strip,
+  Magazine cover, Cinematic, Flash montage, VHS tape, Sticker pop, 3D
+  photos, Wedding film, Birthday bash, Neon night, Hype drop, Foodie diary,
+  Pet cam, Festival lights and more), each timed in beats so it fits any
+  song. Up to 12 options to swipe through, best first, with **Shuffle**,
+  **More like this** and **Part of the song**.
+- **Effects**: flash ripple, stretch, vertical whips, blink, snap zoom,
+  film burn, RGB split and shape reveals (circle, heart, arch, letters);
+  black and white into colour, exposure settling, beat shake; light leaks,
+  VHS lines, dust, bokeh and a light bar at the end. Heavy ones run on the
+  GPU through WebGL, with a plain-canvas fallback.
+- **Kinetic text**: titles build letter by letter on the beat (blur-in,
+  drop, pop, typewriter, slide, rise, flip, wave), accent words in gold,
+  highlight bars, text that stays above transitions or sits behind the
+  subject; Tall display and Typewriter fonts.
+- **Subject effects**: the subject holds still while photos flick past
+  behind it, sticker pops with a white edge, depth (parallax), freeze and
+  lift, and match cuts.
+- **Hook and payoff**: opens on your best moment; Short (10 s), Loop to
+  start and Closing card.
+- **Like your reference**: drop in a saved or screen-recorded reel you like
+  and get a fourth option that copies its edit (cuts, transitions, moves,
+  text, look) with your photos and song. Read on the device; none of its
+  footage, words or song is used.
 - **Timeline**: the song's loudness, sections and beats above the shots.
   Drag a cut (it snaps to the nearest beat), drag shots to reorder them,
   pick each shot's transition and its length, set where a video clip plays
@@ -74,6 +99,19 @@ three. Nothing is uploaded to a server and nothing is stored.
 - **Chapter stories**: a divider for each day with a few lines about it,
   written from the photos and your "What's this for?" answer.
 - A **flipbook video** of the pages turning, for sharing.
+- **Layout library**: 100+ layouts for 1 to 9 photos (grids, hero and
+  thumbnails, film strips, mosaics, magazine pages, scrapbook clusters),
+  chosen for each page's photos and kept to one family through the book.
+- **Layered pages**: generated patterns (floral, paisley, mandala, confetti,
+  gingham, terrazzo, waves…), colour washes, softened photo backgrounds,
+  and washi tape, torn paper, tags and doodles over the photos; subjects
+  that step out of their frame. "Plain pages" turns it off.
+- **Special pages**: By the numbers, a route map from your photos'
+  locations (drawn, no map service), quote pages, a Notes & wishes page and
+  full-bleed chapter openers.
+- **E-album**: one HTML file that turns its pages like a book, with your
+  song, offline.
+- Up to 8 album looks to scroll through, each with **Shuffle layouts**.
 
 **For all three**
 
@@ -178,7 +216,11 @@ video encoding, the share sheet and workers on secure pages.
 - downloads MODNet (Apache 2.0, quantised, about 7 MB) into
   `public/models/modnet/` for cut-outs;
 - copies three small face-api models (MIT, from its npm package, about
-  7 MB) into `public/models/faceapi/` for "Find people".
+  7 MB) into `public/models/faceapi/` for "Find people";
+- optionally downloads BiRefNet lite (MIT, about 115 MB) into
+  `public/models/birefnet/` for sharper story cut-outs of any subject.
+  Without it, the subject is found by what stands out from the photo's
+  edges.
 
 All these folders are git-ignored, and everything is free and open source.
 If a download fails (for example offline), the app still works: without

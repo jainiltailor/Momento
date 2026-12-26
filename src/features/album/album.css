@@ -16,3 +16,18 @@
   border-radius: 12px;
   background: #000;
 }
+
+/* M35: e-album */
+.ealbum-box {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.8rem;
+  margin-top: 0.4rem;
+  border-top: 1px solid var(--line, rgba(0, 0, 0, 0.1));
+}
+.ealbum-box h4 {
+  margin: 0;
+}
+.ealbum-box .btn {
+  justify-self: start;
+}

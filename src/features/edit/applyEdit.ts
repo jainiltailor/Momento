@@ -110,6 +110,18 @@ export function applyOps(
           if (op.type === 'mood') look.mood = op.mood;
         }
         break;
+      case 'art':
+        for (const i of targets(op)) {
+          const page = pages[i]!;
+          if (!op.on) {
+            if (page.art) page.saved = page.art;
+            delete page.art;
+          } else if (page.saved) page.art = page.saved;
+        }
+        notes.push(
+          op.on ? 'Page art is back.' : 'Plain pages: patterns, tape and doodles are off.',
+        );
+        break;
       case 'background':
         for (const i of targets(op)) {
           const page = pages[i]!;

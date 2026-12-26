@@ -22,7 +22,12 @@ export function makeLookup(cache: SourceCache): SourceLookup {
     const r = useAnalysis.getState().results[itemId];
     const faces = r?.kind === 'image' ? r.faces : null;
     const src = await cache.get(item, longSide, faces);
-    const mask = useCutouts.getState().masks[itemId];
+    const cut = useCutouts.getState();
+    // People first (sharper), then any subject; subjects for "break out of the frame" are made when asked.
+    const mask =
+      cut.masks[itemId] ??
+      cut.subjects[itemId] ??
+      (cut.wanted.has(itemId) ? await cut.subject(itemId) : undefined);
     return mask ? { ...src, mask } : src;
   };
 }

@@ -117,3 +117,17 @@ describe('templates', () => {
     expect(templateFileName('Wedding Gold!')).toBe('wedding-gold.momento-template.json');
   });
 });
+
+describe('more album looks', () => {
+  it('ranks up to eight different looks, the best three first', async () => {
+    const { rankAlbums, suggestAlbums } = await import('./album.ts');
+    const items = Array.from({ length: 20 }, (_, i) => photo(day(1 + (i % 4), 10 + (i % 8))));
+    const p = buildProfile(items, 'trip', null);
+    const all = rankAlbums(p, 'Goa', 8);
+    expect(all.length).toBe(8);
+    const keys = all.map((x) => `${x.value.design}/${x.value.style}/${x.value.chapters ?? ''}`);
+    expect(new Set(keys).size).toBe(8);
+    // The best one leads; two identical takes are shown once.
+    expect(all[0]!.value).toEqual(suggestAlbums(p, 'Goa')[0]!.value);
+  });
+});

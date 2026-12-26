@@ -13,6 +13,9 @@ interface VariantResultsProps {
   renderDownload: (variant: Variant) => React.ReactNode;
   /** "book" shows albums as books with a page grid; "strip" scrolls slides. */
   mode?: 'strip' | 'book';
+  /** Shuffle an option: the same look, made again with other layouts. */
+  onShuffle?: (id: string) => void;
+  canShuffle?: (id: string) => boolean;
 }
 
 /** Three variations to choose from, then the chosen one large with edits and download. */
@@ -22,6 +25,8 @@ export function VariantResults({
   aspect,
   renderDownload,
   mode = 'strip',
+  onShuffle,
+  canShuffle,
 }: VariantResultsProps) {
   const { variants, previews, selected, rendering, history, feedback } = store();
   const chosen = variants.find((v) => v.id === selected) ?? null;
@@ -34,7 +39,15 @@ export function VariantResults({
 
   return (
     <div className="results">
-      <ul className="variant-grid" aria-label="Options">
+      {variants.length > 3 && (
+        <p className="muted carousel-note">
+          {variants.length} options, best first. Scroll sideways to see them all.
+        </p>
+      )}
+      <ul
+        className={`variant-grid${variants.length > 3 ? ' variant-carousel' : ''}`}
+        aria-label="Options"
+      >
         {variants.map((v) => {
           const urls = previews[v.id] ?? [];
           const isSel = v.id === selected;
@@ -68,6 +81,16 @@ export function VariantResults({
                   {isSel ? 'Selected' : 'Choose this'}
                 </span>
               </button>
+              {onShuffle && (canShuffle?.(v.id) ?? true) && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost variant-shuffle"
+                  disabled={!!rendering[v.id]}
+                  onClick={() => onShuffle(v.id)}
+                >
+                  Shuffle layouts
+                </button>
+              )}
             </li>
           );
         })}

@@ -22,6 +22,9 @@ interface CutoutState {
   subject: (itemId: string) => Promise<Mask | null>;
   /** Subject masks per photo id (null: none found), memory only. */
   subjects: Record<string, Mask | null>;
+  /** Photos whose subject pages want (break out of the frame). */
+  wanted: Set<string>;
+  want: (ids: readonly string[]) => void;
   /** Quick check per photo (no model): does something clearly stand out? */
   quick: Record<string, boolean>;
   /** Runs the quick check on these photos. Resolves true if anything new was learned. */
@@ -70,6 +73,12 @@ export const useCutouts = create<CutoutState>((set, get) => ({
   busy: {},
   subjects: {},
   quick: {},
+  wanted: new Set<string>(),
+  want(ids) {
+    const next = new Set(get().wanted);
+    for (const id of ids) next.add(id);
+    set({ wanted: next });
+  },
 
   async warm(ids) {
     const gen = generation;
@@ -181,7 +190,7 @@ export const useCutouts = create<CutoutState>((set, get) => ({
     worker?.terminate();
     worker = null;
     api = null;
-    set({ available: null, masks: {}, busy: {}, subjects: {}, quick: {} });
+    set({ available: null, masks: {}, busy: {}, subjects: {}, quick: {}, wanted: new Set() });
   },
 }));
 

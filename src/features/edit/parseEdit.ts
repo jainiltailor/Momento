@@ -20,6 +20,7 @@ export type EditOp =
   | { type: 'strength'; delta: number }
   | { type: 'mood'; mood: LookMood }
   | { type: 'background'; color: string }
+  | { type: 'art'; on: boolean }
   | { type: 'frame'; frame: Frame }
   | { type: 'photoFirst'; index: number }
   | { type: 'replacePhoto'; index: number }
@@ -261,6 +262,21 @@ function parseClause(raw: string): TargetedOp[] | null {
   if (/\b(left)\b/.test(lower) && textish) ops.push({ type: 'textAlign', align: 'left' });
   if (/\b(centred|centered|align\w* (to )?(the )?cent(er|re))\b/.test(lower))
     ops.push({ type: 'textAlign', align: 'center' });
+
+  // Page art: patterns, washes, tape and doodles.
+  if (
+    /\b(plain|clean|no|remove( the)?|without)\b.*\b(pattern|patterns|decoration|decorations|doodles|art|background art)\b/.test(
+      lower,
+    ) ||
+    /\bplain (background|page|pages)\b/.test(lower)
+  )
+    ops.push({ type: 'art', on: false });
+  else if (
+    /\b(add|more|bring back|with)\b.*\b(pattern|patterns|decoration|decorations|doodles|page art)\b/.test(
+      lower,
+    )
+  )
+    ops.push({ type: 'art', on: true });
 
   const colour = colorIn(lower);
   if (colour && /\b(background|page|paper|backdrop)\b/.test(lower))

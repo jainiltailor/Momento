@@ -2,9 +2,26 @@ import type { AlbumStyle, Occasion, ThemeColor } from '../context/context.ts';
 import { CaptionWriter, detailLine } from '../captions/captions.ts';
 import type { PhotoInsight } from '../captions/themes.ts';
 import { chapterStory } from '../captions/story.ts';
-import type { Cell, FontId, Frame, Look, Page, TextBlock } from '../../lib/render/recipe.ts';
+import type {
+  Cell,
+  FontId,
+  Frame,
+  Look,
+  Page,
+  TextBlock,
+  TextBox,
+} from '../../lib/render/recipe.ts';
 import { fitToTemplate, type PhotoInfo } from '../post/layouts.ts';
 import { DESIGNS, type Design, type DesignId, type Texture } from './designs.ts';
+import { layoutsFor, STYLE_FAMILIES } from './library.ts';
+import { ART_KITS, decoratePage, type PageKind } from './art.ts';
+import {
+  albumNumbers,
+  NOTES_OCCASIONS,
+  quoteLines,
+  routePoints,
+  type AlbumNumbers,
+} from './special.ts';
 
 export type PageSize =
   'a3' | 'a4' | 'a5' | 'square' | 'square30' | 'cm20' | 'in8' | 'in8x11' | 'in12';
@@ -63,6 +80,10 @@ export interface AlbumOptions {
   place?: string;
   /** Paper texture for "From my style"; 'auto' follows the style. */
   texture?: Texture | 'auto';
+  /** Special pages (by the numbers, route map, quotes, notes, full-bleed chapter openers); on unless false. */
+  extras?: boolean;
+  /** Page art (patterns, washes, tape, torn paper, labels, doodles); on unless false. */
+  art?: boolean;
   /** People found in the photos: a chapter for each, in this order (photo ids). */
   people?: ReadonlyArray<{ name: string; ids: readonly string[] }>;
 }
@@ -217,12 +238,30 @@ const TEMPLATES: Record<AlbumStyle, Record<number, Slot[][]>> = {
 
 /** Photos per page, repeated through the album, per style and variation. */
 const DENSITY: Record<AlbumStyle, Record<'balanced' | 'airy' | 'rich', number[]>> = {
-  classic: { balanced: [1, 2, 2, 1, 2, 2], airy: [1, 1, 2, 1, 1], rich: [2, 3, 2, 2, 3] },
-  collage: { balanced: [3, 4, 3, 5, 4], airy: [2, 3, 2, 3], rich: [4, 5, 4, 5] },
-  magazine: { balanced: [1, 3, 2, 4, 2, 3], airy: [1, 2, 1, 2, 3], rich: [3, 4, 2, 4] },
+  classic: { balanced: [1, 2, 3, 1, 2, 4], airy: [1, 1, 2, 1, 1], rich: [3, 4, 2, 6, 3, 5] },
+  collage: { balanced: [3, 4, 3, 5, 4, 6], airy: [2, 3, 2, 3], rich: [4, 6, 5, 7] },
+  magazine: { balanced: [1, 3, 2, 5, 2, 4], airy: [1, 2, 1, 2, 3], rich: [4, 6, 3, 9, 4] },
 };
 
-const MAX_PER_PAGE: Record<AlbumStyle, number> = { classic: 3, collage: 5, magazine: 4 };
+const MAX_PER_PAGE: Record<AlbumStyle, number> = { classic: 6, collage: 7, magazine: 9 };
+
+/** The hand-made templates and the layout library, for a style and a photo count. */
+function candidatesFor(
+  style: AlbumStyle,
+  n: number,
+): Array<{ key: string; family: string; t: Slot[] }> {
+  const own = (TEMPLATES[style][n] ?? []).map((t, i) => ({
+    key: `own:${n}:${i}`,
+    family: 'own',
+    t,
+  }));
+  const lib = layoutsFor(style, n).map((l) => ({
+    key: l.id,
+    family: l.family,
+    t: l.slots as Slot[],
+  }));
+  return [...own, ...lib];
+}
 
 /** Group photos taken close together (same day, within 3 hours). */
 export function moments(photos: readonly PhotoInfo[], gapMs = 3 * 3600e3): PhotoInfo[][] {
@@ -543,6 +582,9 @@ function coverPage(ctx: BuildContext, ranked: readonly PhotoInfo[]): Page {
   });
 }
 
+/** Divider pages, for page art (a softened photo behind the chapter title). */
+const DIVIDERS = new WeakSet<Page>();
+
 /** A chapter divider: "Day 2", its date, and a small round photo of the day. */
 function dividerPage(
   ctx: BuildContext,
@@ -565,7 +607,7 @@ function dividerPage(
     frame: ctx.design?.frame ?? 'shadow',
     shape: 'circle',
   };
-  return base(ctx, {
+  const page = base(ctx, {
     cells: [cell],
     margin: 0,
     pageNumber,
@@ -580,6 +622,8 @@ function dividerPage(
       ...(story ? { body: story } : {}),
     },
   });
+  DIVIDERS.add(page);
+  return page;
 }
 
 function endPage(ctx: BuildContext, photo: PhotoInfo | undefined): Page {
@@ -608,6 +652,142 @@ function endPage(ctx: BuildContext, photo: PhotoInfo | undefined): Page {
       ]
     : [];
   return base(ctx, { margin: 0.1, cells, text });
+}
+
+/** "By the numbers": big counts of photos, days, places and smiles. */
+function numbersPage(ctx: BuildContext, n: AlbumNumbers): Page {
+  const { theme } = ctx;
+  const items: Array<[number, string]> = [];
+  items.push([n.photos, n.photos === 1 ? 'photo' : 'photos']);
+  items.push([n.days, n.days === 1 ? 'day' : 'days']);
+  if (n.places > 1) items.push([n.places, 'places']);
+  if (n.smiles > 0) items.push([n.smiles, n.smiles === 1 ? 'smile' : 'smiles']);
+  const boxes: TextBox[] = items.flatMap(([v, label], k) => {
+    const x = items.length === 1 ? 0.5 : k % 2 ? 0.7 : 0.3;
+    const y = 0.38 + Math.floor(k / 2) * 0.28;
+    return [
+      {
+        id: `num-${k}`,
+        text: String(v),
+        x,
+        y,
+        size: 0.15,
+        font: 'display' as FontId,
+        color: ctx.design?.accent ?? theme.ink,
+      },
+      {
+        id: `lab-${k}`,
+        text: label,
+        x,
+        y: y + 0.085,
+        size: 0.04,
+        font: 'sans' as FontId,
+        color: theme.ink,
+      },
+    ];
+  });
+  return base(ctx, {
+    cells: [],
+    margin: 0.1,
+    boxes,
+    text: {
+      title: 'By the numbers',
+      subtitle: '',
+      position: 'top',
+      font: titleFont(ctx, 'serif'),
+      size: 1,
+      align: 'center',
+      color: theme.ink,
+    },
+  });
+}
+
+/** Where the photos were taken: the route between stops. */
+function mapPage(
+  ctx: BuildContext,
+  route: { points: Array<[number, number]>; stops: number },
+): Page {
+  const { o, theme } = ctx;
+  return base(ctx, {
+    cells: [],
+    margin: 0.1,
+    map: {
+      points: route.points,
+      stops: route.stops,
+      color: ctx.design?.accent ?? '#d2553f',
+      ink: theme.ink,
+    },
+    text: {
+      title: 'Where we went',
+      subtitle: o.place || `${route.stops} stops`,
+      position: 'top',
+      font: titleFont(ctx, 'serif'),
+      size: 1,
+      align: 'center',
+      color: theme.ink,
+    },
+  });
+}
+
+function quotePage(ctx: BuildContext, line: string): Page {
+  const { theme } = ctx;
+  return base(ctx, {
+    cells: [],
+    margin: 0.12,
+    text: {
+      title: line,
+      subtitle: '',
+      position: 'center',
+      font: titleFont(ctx, ctx.o.style === 'collage' ? 'script' : 'serif'),
+      size: 1.6,
+      align: 'center',
+      color: theme.ink,
+    },
+  });
+}
+
+function notesPage(ctx: BuildContext): Page {
+  const { theme } = ctx;
+  return base(ctx, {
+    cells: [],
+    margin: 0.1,
+    lines: { count: 12, color: 'rgba(0,0,0,0.18)', top: 0.24, bottom: 0.88 },
+    text: {
+      title: 'Notes & wishes',
+      subtitle: 'For the people who were there',
+      position: 'top',
+      font: titleFont(ctx, 'script'),
+      size: 1.1,
+      align: 'center',
+      color: theme.ink,
+    },
+  });
+}
+
+/** A chapter opener: the day's best photo across the whole page, its title over it. */
+function openerPage(
+  ctx: BuildContext,
+  n: number,
+  group: readonly PhotoInfo[],
+  pageNumber: number,
+  heading?: { title: string; subtitle: string },
+): Page {
+  const best = [...group].sort((a, b) => b.score - a.score)[0]!;
+  return base(ctx, {
+    cells: [{ itemId: best.id, x: 0, y: 0, w: 1, h: 1, frame: 'none' }],
+    margin: 0,
+    gap: 0,
+    pageNumber,
+    text: {
+      title: heading?.title ?? `Day ${n}`,
+      subtitle: heading?.subtitle ?? dateCaption(group[0]!.takenAt),
+      position: 'center',
+      font: titleFont(ctx, 'serif'),
+      size: 1.6,
+      align: 'center',
+      color: '#ffffff',
+    },
+  });
 }
 
 function buildOne(
@@ -654,6 +834,14 @@ function buildOne(
   } else groups = paginate(photos, pattern, max);
 
   const pages: Page[] = [coverPage(ctx, ranked)];
+  const extras = o.extras ?? o.pages === 'auto';
+  const route = extras ? routePoints(photos, (0.8 * aspect) / 0.58) : null;
+  if (extras && photos.length >= 10)
+    pages.push({ ...numbersPage(ctx, albumNumbers(photos, route?.stops ?? 0)), pageNumber: 2 });
+  if (route) pages.push({ ...mapPage(ctx, route), pageNumber: pages.length + 1 });
+  const lines = quoteLines(o.occasion);
+  let quotes = 0;
+  let sinceQuote = 0;
   const writer = new CaptionWriter(o.occasion ?? 'general', seed);
   const insight = (p: PhotoInfo): PhotoInsight =>
     o.insights?.get(p.id) ?? { id: p.id, takenAt: p.takenAt, faces: 0, labels: null, scene: null };
@@ -667,12 +855,27 @@ function buildOne(
       : (o.captions === 'smart' && writer.photo(insight(p))) || shortDate(p.takenAt);
 
   let lastTemplate = '';
+  let lastFamily = '';
+  const usedLayouts = new Set<string>();
+  // The album's own family of layouts, different for each option.
+  const fams = STYLE_FAMILIES[o.style];
+  const family = fams[(seed + photos.length) % fams.length]!;
   let lastDay = '';
   let chapter = 0;
   let spreads = 0;
   const scoreCut =
     [...photos].sort((a, b) => b.score - a.score)[Math.floor(photos.length / 4)]?.score ?? 0;
   groups.forEach((group, gi) => {
+    // A short quote page now and then in long albums.
+    sinceQuote += 1;
+    if (extras && groups.length >= 8 && quotes < 2 && sinceQuote >= 7 && gi < groups.length - 2) {
+      pages.push({
+        ...quotePage(ctx, lines[quotes % lines.length]!),
+        pageNumber: pages.length + 1,
+      });
+      quotes += 1;
+      sinceQuote = 0;
+    }
     // A divider page where each day starts (multi-day albums, when chapters are on).
     const groupDay = new Date(group[0]!.takenAt).toDateString();
     const who = personStart.get(gi);
@@ -700,7 +903,13 @@ function buildOne(
             place: o.place,
           })
         : '';
-      pages.push(dividerPage(ctx, chapter, group, pages.length + 1, story));
+      // Magazine albums, and every other chapter elsewhere, open with the day's photo full-bleed.
+      const opener = extras && !story && (o.style === 'magazine' || chapter % 2 === 0);
+      pages.push(
+        opener
+          ? openerPage(ctx, chapter, group, pages.length + 1)
+          : dividerPage(ctx, chapter, group, pages.length + 1, story),
+      );
     }
     // Now and then a strong landscape photo runs across two facing pages (left page = even number).
     const lone = group.length === 1 ? group[0]! : null;
@@ -729,19 +938,24 @@ function buildOne(
       );
       return;
     }
-    const options =
-      TEMPLATES[o.style][group.length] ?? TEMPLATES[o.style][Math.min(group.length, max)]!;
+    let options = candidatesFor(o.style, group.length);
+    if (!options.length) options = candidatesFor(o.style, Math.min(group.length, max));
+    // Pages keep to one family of layouts through the book, with a different layout each time.
     const scored = options
-      .map((t, i) => ({
-        t,
-        key: `${group.length}:${i}`,
+      .map((c, i) => ({
+        ...c,
         score:
-          matchScore(group, t, aspect, o.style) +
-          ((i + seed + gi) % options.length === 0 ? 0.15 : 0),
+          matchScore(group, c.t, aspect, o.style) +
+          (c.family === family ? 0.35 : 0) +
+          (c.family === lastFamily ? 0.1 : 0) +
+          (usedLayouts.has(c.key) ? -0.5 : 0) +
+          ((i * 7 + seed * 3 + gi) % options.length) * (0.12 / options.length),
       }))
       .sort((a, b) => b.score - a.score);
     const pick = scored.find((s) => s.key !== lastTemplate) ?? scored[0]!;
     lastTemplate = pick.key;
+    lastFamily = pick.family;
+    usedLayouts.add(pick.key);
 
     const first = group[0]!.takenAt;
     const day = new Date(first).toDateString();
@@ -784,8 +998,56 @@ function buildOne(
 
   const used = new Set(pages.flatMap((p) => p.cells.map((c) => c.itemId)));
   const endPhoto = ranked[1] ?? ranked.find((p) => !used.has(p.id)) ?? ranked[0];
+  if (extras && NOTES_OCCASIONS.includes(o.occasion ?? 'general'))
+    pages.push({ ...notesPage(ctx), pageNumber: pages.length + 1 });
   pages.push(endPage(ctx, endPhoto));
-  return pages;
+  if (o.art === false) return pages;
+  // Page art: a pattern, washes, a softened photo behind chapter pages, and tape, torn paper,
+  // tags and doodles around the photos.
+  const kit = design && design.id !== 'auto' ? ART_KITS[design.id] : ART_KITS[`style-${o.style}`];
+  const when = new Map(photos.map((p) => [p.id, p.takenAt]));
+  return pages.map((page, i) => {
+    let p = page;
+    const kind: PageKind =
+      i === 0
+        ? 'cover'
+        : i === pages.length - 1
+          ? 'end'
+          : p.cells.some((c) => c.w > 1.5 || c.x < -0.5)
+            ? 'spread'
+            : DIVIDERS.has(p)
+              ? 'divider'
+              : 'content';
+    // Now and then a single framed photo's subject steps out over the top of its frame.
+    if (
+      kind === 'content' &&
+      p.cells.length === 1 &&
+      p.margin > 0 &&
+      !p.cells[0]!.shape &&
+      i % 3 === 1
+    )
+      p = { ...p, cells: [{ ...p.cells[0]!, breakout: true }] };
+    const t = p.cells[0] ? when.get(p.cells[0].itemId) : undefined;
+    const label =
+      design?.id === 'travel' && o.place
+        ? o.place.split(/[·,]/)[0]!.trim()
+        : t
+          ? shortDate(t)
+          : undefined;
+    return decoratePage(p, kit, seed * 31 + i, kind, aspect, label);
+  });
+}
+
+/** One album: the pages for a density and a seed (another seed: other layouts, art and doodles). */
+export function buildAlbumPages(
+  photos: readonly PhotoInfo[],
+  o: AlbumOptions,
+  density: 'balanced' | 'airy' | 'rich',
+  seed: number,
+): Page[] {
+  if (photos.length === 0) return [];
+  const { w, h } = pageMm(o.size, o.orientation);
+  return buildOne(photos, o, w / h, density, seed);
 }
 
 export function buildAlbumRecipes(photos: readonly PhotoInfo[], o: AlbumOptions): AlbumRecipe[] {

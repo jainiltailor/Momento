@@ -22,6 +22,8 @@ export interface Look {
 
 export interface Cell {
   itemId: string;
+  /** The subject breaks out over the top of its frame (needs a subject mask). */
+  breakout?: boolean;
   /** Position and size on the page, 0..1. */
   x: number;
   y: number;
@@ -147,6 +149,14 @@ export interface Page {
   boxes?: TextBox[];
   /** Stickers, drawn over everything. */
   stickers?: Sticker[];
+  /** Layers of page art: a pattern, colour washes, a photo background, and tape, torn paper, labels and doodles. */
+  art?: import('./art.ts').PageArt;
+  /** A route map: where the photos were taken, as points 0..1 inside the map box, in time order. */
+  map?: { points: Array<[number, number]>; stops: number; color: string; ink: string };
+  /** Ruled lines for writing on (a notes and wishes page). */
+  lines?: { count: number; color: string; top: number; bottom: number };
+  /** Page art put aside by "plain pages", to bring back. */
+  saved?: import('./art.ts').PageArt;
 }
 
 export const NEUTRAL_LOOK: Look = { mood: 'clean', strength: 0.6, brightness: 0, warmth: 0 };

@@ -1,3 +1,5 @@
+import { eAlbumHtml } from './ealbum.ts';
+import { useMusic } from '../music/store.ts';
 import { useState } from 'react';
 import { downloadBlob, slugify, zipFiles } from '../../lib/download.ts';
 import { ensureFonts } from '../../lib/render/fonts.ts';
@@ -19,6 +21,8 @@ import {
   MAX_ALBUM_PHOTOS,
   useAlbum,
   useAlbumOutput,
+  canShuffleAlbum,
+  shuffleAlbum,
 } from './store.ts';
 
 const MIN_PHOTOS = 2;
@@ -96,6 +100,8 @@ export function AlbumScreen({ onBack }: { onBack: () => void }) {
             mode="book"
             aspect={w / h}
             renderDownload={(v) => <AlbumDownload variant={v} trim={trim} />}
+            onShuffle={(id) => void shuffleAlbum(id)}
+            canShuffle={canShuffleAlbum}
           />
         </>
       )}
@@ -103,8 +109,18 @@ export function AlbumScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
+function dataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
 function AlbumDownload({ variant, trim }: { variant: Variant; trim: Trim }) {
   const [progress, setProgress] = useState<string | null>(null);
+  const [withSong, setWithSong] = useState(true);
   const title = useProject((s) => s.hints.title);
   const base = slugify(title || 'momento-album');
   const soft = softPhotos(variant.pages, trim);
@@ -159,6 +175,33 @@ function AlbumDownload({ variant, trim }: { variant: Variant; trim: Trim }) {
     }
   };
 
+  const ealbum = async () => {
+    setProgress('Preparing…');
+    const release = await keepAwake();
+    try {
+      await ensureFonts();
+      // Screen size: about 1400 px on the long side keeps the file small and sharp.
+      const k = 1400 / Math.max(w, h);
+      const blobs = await renderFull(
+        variant.pages,
+        Math.round(w * k),
+        Math.round(h * k),
+        (d, t) => setProgress(`Rendering page ${d} of ${t}…`),
+        0.82,
+      );
+      const pages = await Promise.all(blobs.map(dataUrl));
+      const m = useMusic.getState();
+      const music = withSong && m.file ? { url: await dataUrl(m.file), start: m.start } : undefined;
+      const html = eAlbumHtml({ title: title || 'Our album', pages, aspect: w / h, music });
+      downloadBlob(new Blob([html], { type: 'text/html' }), `${base}-e-album.html`);
+      useAlbumOutput.getState().markSaved();
+    } finally {
+      release();
+      setProgress(null);
+    }
+  };
+  const songReady = useMusic((s) => s.status === 'ready' && !!s.file);
+
   return (
     <section className="download-panel card">
       <h3>Download</h3>
@@ -206,6 +249,26 @@ function AlbumDownload({ variant, trim }: { variant: Variant; trim: Trim }) {
           {progress}
         </p>
       )}
+      <div className="ealbum-box">
+        <h4>E-album</h4>
+        <p className="muted" style={{ margin: 0 }}>
+          One file that opens in any browser and turns its pages like a book: click, swipe or use
+          the arrow keys. It works offline, so you can send it on WhatsApp or by email.
+        </p>
+        {songReady && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={withSong}
+              onChange={(e) => setWithSong(e.target.checked)}
+            />{' '}
+            Play the song from the Story tab
+          </label>
+        )}
+        <button type="button" className="btn" disabled={!!progress} onClick={() => void ealbum()}>
+          Download e-album (HTML)
+        </button>
+      </div>
       <FlipbookPanel pages={variant.pages} aspect={w / h} title={title || 'Momento'} />
     </section>
   );

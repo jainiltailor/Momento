@@ -40,6 +40,8 @@ const opts = (o: Partial<AlbumOptions> = {}): AlbumOptions => ({
   orientation: 'portrait',
   pages: 'auto',
   captions: 'dates',
+  // Special pages are tested in special.test.ts.
+  extras: false,
   theme: 'cream',
   title: 'Goa Diaries',
   subtitle: 'July 2024',

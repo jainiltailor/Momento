@@ -200,6 +200,7 @@ export const useMedia = create<MediaState>((set, get) => ({
                   dateSource: result.takenAt ? 'metadata' : 'file',
                   thumbUrl,
                   convertedFromHeic: result.convertedFromHeic,
+                  ...(result.gps ? { gps: result.gps } : {}),
                 }
               : i,
           ),

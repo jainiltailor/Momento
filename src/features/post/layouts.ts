@@ -12,6 +12,10 @@ export interface PhotoInfo {
   aspect?: number;
   /** Videos only appear as Full bleed carousel slides. */
   kind?: 'image' | 'video';
+  /** Where it was taken, when known (album route map). */
+  gps?: { lat: number; lon: number };
+  /** Faces seen in it. */
+  faces?: number;
 }
 
 export interface PostOptions {

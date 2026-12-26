@@ -74,3 +74,11 @@ describe('more requests', () => {
     expect(ops('zoom in on photo 1')).toEqual([{ type: 'zoomPhoto', index: 1, factor: 1.3 }]);
   });
 });
+
+describe('page art edits', () => {
+  it('turns page art off and on', () => {
+    expect(parseEdit('plain background').ops).toContainEqual({ type: 'art', on: false });
+    expect(parseEdit('no patterns or doodles').ops).toContainEqual({ type: 'art', on: false });
+    expect(parseEdit('add patterns back').ops).toContainEqual({ type: 'art', on: true });
+  });
+});

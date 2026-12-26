@@ -22,7 +22,10 @@ const THEME_DESIGN: Partial<Record<string, DesignId>> = {
   celebration: 'birthday',
 };
 
-export function suggestAlbums(p: MediaProfile, title = ''): Pick<AlbumChoice>[] {
+function scoreAlbums(
+  p: MediaProfile,
+  title = '',
+): Array<{ value: AlbumChoice; score: number; why: string }> {
   const c: Array<{ value: AlbumChoice; score: number; why: string }> = [];
   const occasion = designFor(p.occasion, title);
   const multi = p.days >= 2;
@@ -84,5 +87,65 @@ export function suggestAlbums(p: MediaProfile, title = ''): Pick<AlbumChoice>[] 
     p.people > 0.5 ? 41 : 36,
     'Dark pages and film strips',
   );
-  return topThree(c);
+  // More looks to swipe through: the other designs and styles, scored lower.
+  const extra: Array<[AlbumChoice, number, string]> = [
+    [
+      { design: 'scrapbook', style: 'collage', density: 'balanced' },
+      34,
+      'Tape, torn paper and doodles',
+    ],
+    [
+      { design: 'auto', style: 'magazine', density: 'balanced' },
+      33,
+      'Magazine pages, full-bleed and insets',
+    ],
+    [
+      { design: 'summer', style: 'classic', density: 'balanced' },
+      p.topTheme === 'beach' ? 50 : 30,
+      'Bright, sunny pages with waves',
+    ],
+    [
+      { design: 'birthday', style: 'collage', density: 'rich' },
+      ['birthday', 'party'].includes(p.occasion) ? 48 : 28,
+      'Confetti and bright colours',
+    ],
+    [
+      { design: 'diwali', style: 'classic', density: 'balanced' },
+      p.occasion === 'festival' ? 56 : 24,
+      'Gold mandalas and warm light',
+    ],
+    [
+      { design: 'baby', style: 'classic', density: 'airy' },
+      p.occasion === 'baby' ? 60 : 22,
+      'Soft pastels and little stars',
+    ],
+    [
+      { design: 'wedding', style: 'classic', density: 'airy' },
+      ['wedding', 'anniversary'].includes(p.occasion) ? 46 : 20,
+      'Ivory, gold and florals',
+    ],
+    [{ design: 'auto', style: 'collage', density: 'rich' }, 31, 'Polaroids, piled up'],
+  ];
+  for (const [v, score, why] of extra) add(v, score, why);
+  return c;
+}
+
+/** The three album looks that fit best. */
+export function suggestAlbums(p: MediaProfile, title = ''): Pick<AlbumChoice>[] {
+  return topThree(scoreAlbums(p, title));
+}
+
+/** Every album look that fits, best first, each design and style once (for swiping through). */
+export function rankAlbums(p: MediaProfile, title = '', n = 8): Pick<AlbumChoice>[] {
+  const seen = new Set<string>();
+  return scoreAlbums(p, title)
+    .sort((a, b) => b.score - a.score)
+    .filter((x) => {
+      const k = `${x.value.design}/${x.value.style}/${x.value.chapters ?? ''}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .slice(0, n)
+    .map(({ value, why }) => ({ value, why }));
 }

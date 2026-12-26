@@ -8,6 +8,7 @@ import {
 } from '../canvas.ts';
 import { cropCutsFaces, faceAwareCrop, manualCrop, type CropRect } from './crop.ts';
 import { stickerOf, subjectLayer, swapBackground } from './subject.ts';
+import { drawMid, drawPattern, drawPhotoBg, drawWashes } from './art.ts';
 import { inpaint, strokesToHole } from '../../features/cutout/mask.ts';
 import { fontCss } from './fonts.ts';
 import { applyLook } from './looks.ts';
@@ -481,6 +482,7 @@ async function drawCell(
   // A photo with its background removed needs to stay see-through.
   const t = cell.subject?.bg === 'none' ? alphaContext2d(tmp) : context2d(tmp);
   let subject: AnyCanvas | null = null;
+  let breakout: { layer: AnyCanvas; dx: number; dy: number; w: number; h: number } | null = null;
   if (src) {
     const { bitmap, faces } = src;
     const srcW = bitmap.width;
@@ -518,6 +520,27 @@ async function drawCell(
     const data = t.getImageData(0, 0, dw, dh);
     applyLook(data.data, dw, dh, page.look, hashSeed(cell.itemId));
     t.putImageData(data, 0, 0);
+    if (src.mask && crop && cell.breakout) {
+      // The subject from a taller crop, so the part above the frame can be drawn over it.
+      const ex = {
+        sx: Math.max(0, crop.sx - crop.sw * 0.06),
+        sy: Math.max(0, crop.sy - crop.sh * 0.3),
+        sw: 0,
+        sh: 0,
+      };
+      ex.sw = Math.min(srcW, crop.sx + crop.sw * 1.06) - ex.sx;
+      ex.sh = crop.sy + crop.sh - ex.sy;
+      const dwE = Math.max(1, Math.round((dw * ex.sw) / crop.sw));
+      const dhE = Math.max(1, Math.round((dh * ex.sh) / crop.sh));
+      const layer = subjectLayer(image, src.mask, srcW, srcH, ex, dwE, dhE, true);
+      breakout = {
+        layer,
+        dx: ((crop.sx - ex.sx) / crop.sw) * pw,
+        dy: ((crop.sy - ex.sy) / crop.sh) * ph,
+        w: (pw * ex.sw) / crop.sw,
+        h: (ph * ex.sh) / crop.sh,
+      };
+    }
     if (src.mask && crop && (cell.subject || cell.front)) {
       subject = subjectLayer(tmp as CanvasImageSource, src.mask, srcW, srcH, crop, dw, dh);
       if (cell.subject) swapBackground(tmp, subject, cell.subject.bg, cell.subject.color);
@@ -573,6 +596,16 @@ async function drawCell(
     const th = W * 0.032;
     ctx.fillRect(-tw / 2, -th / 2, tw, th);
     ctx.restore();
+  }
+  if (breakout) {
+    // Over the frame's top edge: the subject steps out of the photo.
+    ctx.drawImage(
+      breakout.layer as CanvasImageSource,
+      x0 - breakout.dx,
+      y0 - breakout.dy,
+      breakout.w,
+      breakout.h,
+    );
   }
   ctx.restore();
   if (!cell.front || !subject) return null;
@@ -1196,6 +1229,90 @@ function centreWithCaption(ctx: AnyContext2D, page: Page, rects: Rect[], W: numb
 }
 
 /** Render one page of a recipe to a canvas of W x H pixels. */
+/** The map box on a map page, in pixels. */
+export function mapBox(W: number, H: number) {
+  return { x: W * 0.1, y: H * 0.2, w: W * 0.8, h: H * 0.58 };
+}
+
+/** Where the photos were taken: a dashed route between stops, numbered, with a compass. */
+function drawRouteMap(ctx: AnyContext2D, map: NonNullable<Page['map']>, W: number, H: number) {
+  const b = mapBox(W, H);
+  ctx.save();
+  ctx.strokeStyle = map.ink;
+  ctx.globalAlpha = 0.25;
+  ctx.lineWidth = Math.max(1, W * 0.002);
+  ctx.setLineDash([W * 0.004, W * 0.008]);
+  // A light grid, like a chart.
+  for (let k = 1; k < 6; k += 1) {
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y + (b.h * k) / 6);
+    ctx.lineTo(b.x + b.w, b.y + (b.h * k) / 6);
+    ctx.moveTo(b.x + (b.w * k) / 6, b.y);
+    ctx.lineTo(b.x + (b.w * k) / 6, b.y + b.h);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.setLineDash([]);
+  ctx.strokeRect(b.x, b.y, b.w, b.h);
+  const pt = (p: [number, number]) => [b.x + p[0] * b.w, b.y + p[1] * b.h] as const;
+  // The route.
+  ctx.strokeStyle = map.color;
+  ctx.lineWidth = Math.max(2, W * 0.005);
+  ctx.setLineDash([W * 0.014, W * 0.01]);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  map.points.forEach((p, i) => {
+    const [x, y] = pt(p);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Numbered stops.
+  const r = W * 0.022;
+  map.points.slice(0, map.stops).forEach((p, i) => {
+    const [x, y] = pt(p);
+    ctx.fillStyle = map.color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = fontCss('bold', r * 1.1);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), x, y + r * 0.05);
+  });
+  // A small compass in the corner.
+  const cx = b.x + b.w - W * 0.06;
+  const cy = b.y + W * 0.07;
+  ctx.fillStyle = map.ink;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - W * 0.04);
+  ctx.lineTo(cx + W * 0.012, cy);
+  ctx.lineTo(cx - W * 0.012, cy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = fontCss('bold', W * 0.022);
+  ctx.textAlign = 'center';
+  ctx.fillText('N', cx, cy + W * 0.025);
+  ctx.restore();
+}
+
+function drawRuled(ctx: AnyContext2D, lines: NonNullable<Page['lines']>, W: number, H: number) {
+  ctx.save();
+  ctx.strokeStyle = lines.color;
+  ctx.lineWidth = Math.max(1, W * 0.0018);
+  const top = lines.top * H;
+  const step = ((lines.bottom - lines.top) * H) / Math.max(1, lines.count);
+  for (let k = 1; k <= lines.count; k += 1) {
+    ctx.beginPath();
+    ctx.moveTo(W * 0.12, top + k * step);
+    ctx.lineTo(W * 0.88, top + k * step);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export async function renderPage(
   page: Page,
   W: number,
@@ -1212,7 +1329,16 @@ export async function renderPage(
   else if (page.texture === 'watercolor') drawWatercolor(ctx, W, H, page.accent ?? '#9cc7e6');
   else if (page.texture === 'dots')
     drawDots(ctx, W, H, luminance(page.background) > 0.5 ? '#2a2233' : '#ffffff');
+  const art = page.art;
+  const artSeed = hashSeed(page.cells.map((c) => c.itemId).join('|') || page.background);
+  if (art?.photoBg) {
+    const src = await lookup(art.photoBg.itemId, Math.max(320, Math.round(Math.max(W, H) / 4)));
+    if (src) drawPhotoBg(ctx, src.bitmap, art.photoBg, W, H);
+  }
+  if (art?.pattern) drawPattern(ctx, art.pattern, W, H);
+  if (art?.washes?.length) drawWashes(ctx, art.washes, W, H, artSeed);
   drawOrnament(ctx, page, W, H, 'under');
+  if (art?.mid?.length) drawMid(ctx, art.mid, W, H, true, artSeed);
 
   const rects = page.cells.map((cell) => cellRect(page, cell, W, H));
   if (page.text?.position === 'below' && page.text.y === undefined && rects.length)
@@ -1222,6 +1348,9 @@ export async function renderPage(
     const redraw = await drawCell(ctx, page, cell, rects[i]!, lookup, W);
     if (redraw) fronts.push(redraw);
   }
+  if (art?.mid?.length) drawMid(ctx, art.mid, W, H, false, artSeed);
+  if (page.map) drawRouteMap(ctx, page.map, W, H);
+  if (page.lines) drawRuled(ctx, page.lines, W, H);
   drawOrnament(ctx, page, W, H, 'over');
   if (page.text) drawText(ctx, page, page.text, W, H, rects);
   // People set in front of the title are drawn again over it.
