@@ -1,0 +1,17 @@
+feat(m28): pick photos by date, one video at a time, phone-first saving
+
+- Pick by date in the library: Last 7 days, This month and each trip
+  (split where two whole days have no photos), each with a count; a
+  short confirm, then "Keep only these". The rest are set aside in
+  memory and "Bring them back" returns them
+- One heavy job at a time: a second video (story, reel, flipbook or
+  moving image) waits for the first, showing "Waiting for the other
+  video to finish…", so phones don't run out of memory
+- Plain device notes in the library: no fast video support (720p, slower
+  method, update the browser), 720p-only encoders, low-memory devices
+- Fewer decoded photos kept on phones (14 instead of 40)
+- Phones: Share or save to photos / Save to gallery is the main button
+  in Story image and Post, Download comes second
+- iPhone: an "Add to Home Screen" button with the Share > Add to Home
+  Screen steps; Android and desktop keep the Install app button
+- Chips are one shared style

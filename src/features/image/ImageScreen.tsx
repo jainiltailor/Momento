@@ -1,3 +1,4 @@
+import { isTouchDevice } from '../../lib/device.ts';
 import { useState } from 'react';
 import type { Tier } from '../analysis/capability.ts';
 import { canShareFiles, downloadBlob, shareFiles, slugify, zipFiles } from '../../lib/download.ts';
@@ -175,6 +176,8 @@ function ImageDownload({ variant }: { variant: Variant }) {
     useImageOutput.getState().markSaved();
   };
 
+  // On phones, sharing (to Photos or straight to Instagram) is the main way to save.
+  const sharePrimary = isTouchDevice() && typeof navigator.share === 'function';
   const share = async () => {
     const files = await render();
     if (canShareFiles(files) && (await shareFiles(files, title || 'Momento')))
@@ -210,15 +213,25 @@ function ImageDownload({ variant }: { variant: Variant }) {
         </p>
       )}
       <div className="download-actions">
+        {sharePrimary && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!!busy}
+            onClick={() => void share()}
+          >
+            Share or save to photos
+          </button>
+        )}
         <button
           type="button"
-          className="btn btn-primary"
+          className={sharePrimary ? 'btn' : 'btn btn-primary'}
           disabled={!!busy}
           onClick={() => void download()}
         >
           {multi ? `Download ${variant.pages.length} frames (ZIP)` : 'Download'}
         </button>
-        {typeof navigator.share === 'function' && (
+        {!sharePrimary && typeof navigator.share === 'function' && (
           <button type="button" className="btn" disabled={!!busy} onClick={() => void share()}>
             Share or save to photos
           </button>

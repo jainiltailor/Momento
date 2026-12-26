@@ -756,3 +756,53 @@ legend {
   border-color: #6fa0f0;
   color: #0b0d2a;
 }
+
+/* Chips: small rounded choices, used across screens. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.chip:hover {
+  border-color: var(--ink-3);
+}
+
+/* iPhone: how to add Momento to the Home Screen. */
+.ios-install {
+  max-width: min(92vw, 28rem);
+  padding: 1.25rem 1.4rem;
+  color: var(--ink-2);
+}
+
+.ios-install::backdrop {
+  background: var(--scrim);
+}
+
+.ios-install h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-weight: 440;
+  font-size: 1.4rem;
+}
+
+.ios-install ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.5rem;
+}

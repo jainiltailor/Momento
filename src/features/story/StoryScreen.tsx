@@ -539,11 +539,13 @@ function StoryRender({ variant }: { variant: StoryVariantState }) {
       {progress && (
         <div className="analysis-progress" aria-live="polite">
           <span>
-            {progress.stage === 'preparing'
-              ? 'Getting photos and videos ready…'
-              : progress.stage === 'rendering'
-                ? `Rendering… ${pct}%`
-                : 'Finishing…'}
+            {progress.stage === 'waiting'
+              ? 'Waiting for the other video to finish…'
+              : progress.stage === 'preparing'
+                ? 'Getting photos and videos ready…'
+                : progress.stage === 'rendering'
+                  ? `Rendering… ${pct}%`
+                  : 'Finishing…'}
           </span>
           <div className="meter-track">
             <div

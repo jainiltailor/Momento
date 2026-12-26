@@ -1,5 +1,6 @@
 import { formatBytes, plural } from '../../lib/format.ts';
 import { MAX_ITEMS, MAX_TOTAL_BYTES, TOTAL_LIMIT_LABEL } from './limits.ts';
+import { DatePick } from './DatePick.tsx';
 import { MediaGrid } from './MediaGrid.tsx';
 import { PickerPanel } from './PickerPanel.tsx';
 import { sortByDate, totals, useMedia, visible } from './store.ts';
@@ -74,6 +75,7 @@ export function LibraryScreen({ actions, renderBadges, status }: LibraryScreenPr
             </div>
           </div>
           {status}
+          <DatePick />
           <MediaGrid items={sorted} onRemove={remove} renderBadges={renderBadges} />
           {actions && <div className="action-bar">{actions}</div>}
         </>

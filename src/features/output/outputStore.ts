@@ -1,3 +1,4 @@
+import { lowMemoryDevice } from '../../lib/device.ts';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import { canvasToBlob } from '../../lib/canvas.ts';
@@ -71,7 +72,8 @@ interface OutputConfig {
  * Start over or when the module resets.
  */
 export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<OutputState>> {
-  const cache = new SourceCache(40);
+  // Fewer decoded photos kept on phones, where memory is tight.
+  const cache = new SourceCache(lowMemoryDevice() ? 14 : 40);
   const lookup = makeLookup(cache);
   let generation = 0;
   const tokens: Record<string, number> = {};

@@ -203,7 +203,13 @@ export function MovePanel({ variant, title }: { variant: Variant; title: string 
       )}
       {progress && (
         <div className="analysis-progress" aria-live="polite">
-          <span>{progress.stage === 'rendering' ? `Making the video… ${pct}%` : 'Preparing…'}</span>
+          <span>
+            {progress.stage === 'waiting'
+              ? 'Waiting for the other video to finish…'
+              : progress.stage === 'rendering'
+                ? `Making the video… ${pct}%`
+                : 'Preparing…'}
+          </span>
           <button
             type="button"
             className="btn btn-sm btn-ghost"

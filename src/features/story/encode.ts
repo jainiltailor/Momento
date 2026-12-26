@@ -1,3 +1,4 @@
+import { runHeavy } from '../../lib/heavy.ts';
 import type { AudioBufferSource, CanvasSource } from 'mediabunny';
 
 /** The MP4 writer loads only when a video is made, keeping the first page light. */
@@ -11,7 +12,7 @@ import { RenderSources } from './sources.ts';
 export const FPS = 30;
 
 export interface EncodeProgress {
-  stage: 'preparing' | 'rendering' | 'finishing';
+  stage: 'waiting' | 'preparing' | 'rendering' | 'finishing';
   done: number;
   total: number;
 }
@@ -111,10 +112,16 @@ export async function renderCover(plan: StoryPlan, width = 1080, height = 1920):
   }
 }
 
-export async function encodeStory(args: EncodeArgs): Promise<Blob> {
-  await ensureFonts();
-  if (await canUseWebCodecs(args.width, args.height)) return encodeWebCodecs(args);
-  return encodeFfmpeg(args);
+/** One video at a time: a second one waits (stage 'waiting') for the first. */
+export function encodeStory(args: EncodeArgs): Promise<Blob> {
+  return runHeavy(
+    async () => {
+      await ensureFonts();
+      if (await canUseWebCodecs(args.width, args.height)) return encodeWebCodecs(args);
+      return encodeFfmpeg(args);
+    },
+    () => args.onProgress({ stage: 'waiting', done: 0, total: 1 }),
+  );
 }
 
 async function renderFrames(

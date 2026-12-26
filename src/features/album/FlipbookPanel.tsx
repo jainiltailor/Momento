@@ -113,7 +113,11 @@ export function FlipbookPanel({
         {progress && (
           <>
             <span className="download-progress">
-              {progress.stage === 'rendering' ? `Rendering… ${pct}%` : 'Preparing pages…'}
+              {progress.stage === 'waiting'
+                ? 'Waiting for the other video to finish…'
+                : progress.stage === 'rendering'
+                  ? `Rendering… ${pct}%`
+                  : 'Preparing pages…'}
             </span>
             <button
               type="button"

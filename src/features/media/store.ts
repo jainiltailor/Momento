@@ -26,6 +26,14 @@ interface MediaState {
   pending: number;
   addFiles: (picked: readonly PickedFile[], source?: MediaSource) => Promise<void>;
   remove: (id: string) => void;
+  /**
+   * Keep only these photos and videos (with their Live Photo clips). The rest
+   * are set aside in memory, so `bringBack` can return them.
+   */
+  keepOnly: (ids: readonly string[]) => void;
+  /** Photos set aside by keepOnly, still in memory. */
+  setAside: MediaItem[];
+  bringBack: () => void;
   dismissNotice: (id: string) => void;
   /** Forget everything and free memory. */
   clear: () => void;
@@ -128,6 +136,7 @@ export const useMedia = create<MediaState>((set, get) => ({
   items: [],
   notices: [],
   pending: 0,
+  setAside: [],
 
   async addFiles(picked, source = 'device') {
     const gen = generation;
@@ -244,6 +253,22 @@ export const useMedia = create<MediaState>((set, get) => ({
     set((s) => ({ items: s.items.filter((i) => i.id !== id && i.id !== clip?.id) }));
   },
 
+  keepOnly(ids) {
+    const keep = new Set(ids);
+    for (const i of get().items) if (keep.has(i.id) && i.live) keep.add(i.live);
+    const items = get().items;
+    const kept = items.filter((i) => keep.has(i.id));
+    const aside = items.filter((i) => !keep.has(i.id));
+    if (!aside.length) return;
+    set((s) => ({ items: kept, setAside: [...s.setAside, ...aside] }));
+  },
+
+  bringBack() {
+    const back = get().setAside;
+    if (!back.length) return;
+    set((s) => ({ items: [...s.items, ...back], setAside: [] }));
+  },
+
   dismissNotice(id) {
     set((s) => ({ notices: s.notices.filter((n) => n.id !== id) }));
   },
@@ -251,7 +276,8 @@ export const useMedia = create<MediaState>((set, get) => ({
   clear() {
     generation += 1;
     get().items.forEach(revoke);
-    set({ items: [], notices: [], pending: 0 });
+    get().setAside.forEach(revoke);
+    set({ items: [], notices: [], pending: 0, setAside: [] });
   },
 }));
 

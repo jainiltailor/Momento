@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx';
 import { Header } from '../components/Header.tsx';
 import { AnalysisBadges, AnalysisStatus } from '../features/analysis/AnalysisStatus.tsx';
 import { startAnalysisSync } from '../features/analysis/store.ts';
 import { ChooseScreen } from '../features/create/ChooseScreen.tsx';
-import { useInstall } from './install.ts';
+import { isIosBrowser, useInstall } from './install.ts';
 import { ModuleTabs } from '../features/create/ModuleTabs.tsx';
 import { LibraryScreen } from '../features/media/LibraryScreen.tsx';
 import { useMedia } from '../features/media/store.ts';
@@ -28,19 +28,55 @@ const StoryScreen = lazy(() =>
   import('../features/story/StoryScreen.tsx').then((m) => ({ default: m.StoryScreen })),
 );
 
-/** Shown when the browser offers to install Momento as an app. */
+/**
+ * Shown when the browser offers to install Momento as an app (Android,
+ * desktop Chrome and Edge). iPhones have no install prompt, so there the
+ * button explains Share > Add to Home Screen.
+ */
 function InstallButton() {
   const { prompt, installed, install } = useInstall();
-  if (!prompt || installed) return null;
+  const [ios] = useState(isIosBrowser);
+  const dialog = useRef<HTMLDialogElement>(null);
+  if (installed) return null;
+  if (prompt)
+    return (
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost"
+        onClick={() => void install()}
+        title="Opens in its own window and works offline after the first use"
+      >
+        Install app
+      </button>
+    );
+  if (!ios) return null;
   return (
-    <button
-      type="button"
-      className="btn btn-sm btn-ghost"
-      onClick={() => void install()}
-      title="Opens in its own window and works offline after the first use"
-    >
-      Install app
-    </button>
+    <>
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost"
+        onClick={() => dialog.current?.showModal()}
+      >
+        Add to Home Screen
+      </button>
+      <dialog ref={dialog} className="ios-install card" aria-labelledby="ios-install-title">
+        <h2 id="ios-install-title">Add Momento to your Home Screen</h2>
+        <ol>
+          <li>
+            In Safari, tap the <strong>Share</strong> button (the square with an arrow, at the
+            bottom or top of the screen).
+          </li>
+          <li>
+            Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.
+          </li>
+          <li>Open Momento from its new icon: it fills the screen and works offline.</li>
+        </ol>
+        <p className="muted">In Chrome on iPhone, the Share button is in the address bar.</p>
+        <button type="button" className="btn btn-primary" onClick={() => dialog.current?.close()}>
+          Got it
+        </button>
+      </dialog>
+    </>
   );
 }
 

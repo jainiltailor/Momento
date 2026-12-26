@@ -43,3 +43,14 @@ export function setupInstall() {
       void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     });
 }
+
+/** iPhone or iPad in a browser tab (not already added to the Home Screen). */
+export function isIosBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const standalone =
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches);
+  return ios && !standalone;
+}

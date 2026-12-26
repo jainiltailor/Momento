@@ -158,24 +158,6 @@
   gap: 0.4rem;
 }
 
-.chip {
-  min-height: 34px;
-  padding: 0.3rem 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.chip.is-on {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-}
-
 .length-choice {
   display: flex;
   flex-wrap: wrap;

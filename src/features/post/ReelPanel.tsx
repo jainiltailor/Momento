@@ -149,7 +149,11 @@ export function ReelPanel({ pages, slideWidth, slideHeight, title }: ReelPanelPr
       {progress && (
         <div className="analysis-progress" aria-live="polite">
           <span>
-            {progress.stage === 'rendering' ? `Rendering the reel… ${pct}%` : 'Preparing slides…'}
+            {progress.stage === 'waiting'
+              ? 'Waiting for the other video to finish…'
+              : progress.stage === 'rendering'
+                ? `Rendering the reel… ${pct}%`
+                : 'Preparing slides…'}
           </span>
           <button
             type="button"

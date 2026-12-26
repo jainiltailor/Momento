@@ -164,6 +164,8 @@ function PostDownload({ variant }: { variant: Variant }) {
     }
   };
 
+  // On phones, sharing (to Photos or straight to Instagram) is the main way to save.
+  const sharePrimary = isTouchDevice() && typeof navigator.share === 'function';
   const share = async () => {
     const files = await render();
     if (canShareFiles(files) && (await shareFiles(files, title || 'Momento')))
@@ -180,9 +182,19 @@ function PostDownload({ variant }: { variant: Variant }) {
       </p>
       {quality.notice && <p className="quality-notice">{quality.notice}</p>}
       <div className="download-actions">
+        {sharePrimary && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!!progress}
+            onClick={() => void share()}
+          >
+            Save to gallery
+          </button>
+        )}
         <button
           type="button"
-          className="btn btn-primary"
+          className={sharePrimary ? 'btn' : 'btn btn-primary'}
           disabled={!!progress}
           onClick={() => void download()}
         >
@@ -197,11 +209,6 @@ function PostDownload({ variant }: { variant: Variant }) {
         >
           Every shape (ZIP)
         </button>
-        {isTouchDevice() && typeof navigator.share === 'function' && (
-          <button type="button" className="btn" disabled={!!progress} onClick={() => void share()}>
-            Save to gallery
-          </button>
-        )}
       </div>
       {progress && (
         <p className="download-progress" aria-live="polite">

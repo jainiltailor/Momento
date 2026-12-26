@@ -75,3 +75,18 @@ describe('media store', () => {
     expect(useMedia.getState().pending).toBe(0);
   });
 });
+
+describe('keep only some photos', () => {
+  it('sets the rest aside and brings them back', async () => {
+    await useMedia
+      .getState()
+      .addFiles([picked('p1.jpg', 1), picked('p2.jpg', 2), picked('p3.jpg', 3)]);
+    const [a, b, c] = sortByDate(useMedia.getState().items);
+    useMedia.getState().keepOnly([a!.id, c!.id]);
+    expect(useMedia.getState().items.map((i) => i.id)).toEqual([a!.id, c!.id]);
+    expect(useMedia.getState().setAside.map((i) => i.id)).toEqual([b!.id]);
+    useMedia.getState().bringBack();
+    expect(useMedia.getState().items).toHaveLength(3);
+    expect(useMedia.getState().setAside).toHaveLength(0);
+  });
+});
