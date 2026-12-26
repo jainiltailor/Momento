@@ -1,4 +1,4 @@
-# Momento
+# Momento [![Netlify Status](https://api.netlify.com/api/v1/badges/cf15d124-ff56-4e17-9f82-fd26dfa69325/deploy-status)](https://app.netlify.com/projects/yourmomento/deploys)
 
 Turn your photos, videos and favourite song into Instagram posts, a story
 reel and a printable photo album, all in the browser. One upload makes all
