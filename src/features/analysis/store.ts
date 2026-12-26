@@ -13,6 +13,9 @@ import { detectFaces, type FaceBox } from './faces.ts';
 import { flagsOf, measure, qualityScore, type ImageMetrics, type QualityFlags } from './metrics.ts';
 import type { Moment } from './moments.ts';
 import { analyseVideo } from './video.ts';
+import { onShed } from '../../lib/memory.ts';
+import { unloadClassifier } from './classifier.ts';
+import { unloadFaceDetector } from './faces.ts';
 
 export interface PhotoAnalysis {
   kind: 'image';
@@ -75,14 +78,23 @@ let generation = 0;
 const queue: MediaItem[] = [];
 const queued = new Set<string>();
 let worker: Remote<AnalysisWorkerApi> | null | undefined;
+let rawWorker: Worker | null = null;
+
+// In the background, with nothing left to read: free the detectors and the worker.
+onShed(async () => {
+  if (useAnalysis.getState().running || queue.length) return;
+  await Promise.all([unloadFaceDetector(), unloadClassifier()]);
+  rawWorker?.terminate();
+  rawWorker = null;
+  worker = undefined;
+});
 
 function getWorker(): Remote<AnalysisWorkerApi> | null {
   if (worker !== undefined) return worker;
   try {
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') throw new Error();
-    worker = wrap<AnalysisWorkerApi>(
-      new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' }),
-    );
+    rawWorker = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' });
+    worker = wrap<AnalysisWorkerApi>(rawWorker);
   } catch {
     worker = null;
   }

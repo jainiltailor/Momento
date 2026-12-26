@@ -3,6 +3,8 @@ import { onStartOver } from '../../app/session.ts';
 import { useMedia } from '../media/store.ts';
 import { clusterFaces, type FaceVector } from './cluster.ts';
 import { faceThumb, facesIn, loadFaceApi, type FoundFace } from './detect.ts';
+import { onShed } from '../../lib/memory.ts';
+import { unloadFaceApi } from './detect.ts';
 
 export interface Person {
   id: string;
@@ -144,3 +146,9 @@ export const usePeople = create<PeopleState>((set, get) => ({
 onStartOver(() => usePeople.getState().reset());
 
 export const personName = (p: Person, index: number) => p.name || `Person ${index + 1}`;
+
+// In the background, when no one is being looked for: free face recognition.
+onShed(async () => {
+  const status = usePeople.getState().status;
+  if (status !== 'running' && status !== 'loading') await unloadFaceApi();
+});

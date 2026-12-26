@@ -4,6 +4,7 @@ import { onStartOver } from '../../app/session.ts';
 import { useMedia } from '../media/store.ts';
 import type { SpeechWorkerApi } from './speech.worker.ts';
 import { chunksToWords, retimeText, type Word } from './words.ts';
+import { onShed } from '../../lib/memory.ts';
 
 export const SPEECH_RATE = 16000;
 /** Whisper language names; '' detects the language. */
@@ -55,6 +56,11 @@ function getApi(): Remote<SpeechWorkerApi> {
   }
   return api;
 }
+
+// In the background, when nothing is being transcribed: stop the worker and its model.
+onShed(() => {
+  if (!useSpeech.getState().progress) stopWorker();
+});
 
 function stopWorker() {
   worker?.terminate();

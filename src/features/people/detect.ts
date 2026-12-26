@@ -17,6 +17,26 @@ export interface FoundFace {
   vector: Float32Array;
 }
 
+/**
+ * Free face-api: its models and the WebGL context TensorFlow keeps, which
+ * weighs a lot on phones. Loads again on next use (see lib/memory.ts).
+ */
+export async function unloadFaceApi(): Promise<void> {
+  const r = ready;
+  ready = null;
+  const faceapi = await r?.catch(() => null);
+  if (!faceapi) return;
+  try {
+    faceapi.nets.tinyFaceDetector.dispose();
+    faceapi.nets.faceLandmark68TinyNet.dispose();
+    faceapi.nets.faceRecognitionNet.dispose();
+    const tf = faceapi.tf as unknown as { removeBackend?: (name: string) => void };
+    tf.removeBackend?.('webgl');
+  } catch (err) {
+    console.warn('Could not free face recognition', err);
+  }
+}
+
 /** Load face-api and its three small models, or null when they aren't installed. */
 export function loadFaceApi(): Promise<FaceApi | null> {
   ready ??= (async () => {

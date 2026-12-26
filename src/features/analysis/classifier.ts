@@ -16,6 +16,13 @@ let classifier: Promise<ImageClassifier | null> | null = null;
  * classes), loaded once. Resolves to null when the model isn't installed;
  * captions then use colour cues only.
  */
+/** Close the classifier; it loads again on next use (see lib/memory.ts). */
+export async function unloadClassifier(): Promise<void> {
+  const c = classifier;
+  classifier = null;
+  (await c?.catch(() => null))?.close();
+}
+
 export function loadClassifier(): Promise<ImageClassifier | null> {
   classifier ??= (async () => {
     try {

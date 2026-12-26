@@ -1,0 +1,22 @@
+fix(m31): free memory when Momento goes to the background on phones
+
+Choosing a song opens the phone's own picker (and Find a free song opens
+another tab), which sends Momento to the background. Phones kill a
+background tab that holds a lot of memory and reload it on return: as
+nothing is stored, the story and every output were lost.
+
+- lib/memory.ts: things that can be rebuilt register a freer; they run
+  when the page is hidden, on pagehide, and just before a file picker
+  or a new tab opens
+- Freed: the face detector and image classifier (MediaPipe), the
+  analysis worker, face recognition (face-api models and its WebGL
+  context), the cut-out and speech workers when idle, and each output
+  module's decoded photos when nothing is drawing. All load again on
+  next use
+- Song limits on phones: 30 MB and 10 minutes (60 MB, 15 minutes on
+  computers), so a long mix can't pass the memory limit while decoding
+- After a reload, the landing page says plainly that phones sometimes
+  reload a page left in the background, and what helps
+- Measured (40 phone-size photos, after Make all four): opening the song
+  picker now frees about 32 MB of the page's own memory; everything works
+  after it (15 story options, previews intact)

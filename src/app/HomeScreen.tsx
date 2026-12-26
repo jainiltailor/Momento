@@ -293,6 +293,30 @@ function AlbumDemo({ photos }: { photos: string[] }) {
   );
 }
 
+/** The page was reloaded: if it wasn't on purpose, the phone may have done it. */
+function wasReloaded(): boolean {
+  const nav = performance.getEntriesByType?.('navigation')[0] as
+    PerformanceNavigationTiming | undefined;
+  return nav?.type === 'reload';
+}
+
+function ReloadNote() {
+  const [show, setShow] = useState(wasReloaded);
+  if (!show) return null;
+  return (
+    <p className="notice reload-note" role="status">
+      <span>
+        Did the page reload by itself? Phones sometimes reload a page left in the background (for
+        example while you choose a song) to free memory. Momento keeps nothing, so add your photos
+        again. Adding fewer at a time, or choosing the song first, helps.
+      </span>
+      <button type="button" className="btn btn-sm btn-ghost" onClick={() => setShow(false)}>
+        OK
+      </button>
+    </p>
+  );
+}
+
 export function HomeScreen({ onStart }: HomeScreenProps) {
   const [demo, setDemo] = useState<Demo>('story');
   const [dropped, setDropped] = useState<File[]>([]);
@@ -314,6 +338,7 @@ export function HomeScreen({ onStart }: HomeScreenProps) {
 
   return (
     <main className="screen home">
+      <ReloadNote />
       <section
         className={`home-hero${over ? ' is-over' : ''}`}
         onDragOver={(e) => {
