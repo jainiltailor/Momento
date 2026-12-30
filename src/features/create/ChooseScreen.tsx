@@ -119,7 +119,10 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
             >
               <h2>{m.title}</h2>
               <p>{m.text}</p>
-              <span className={`module-status is-${status}`}>{STATUS_LABEL[status]}</span>
+              {/* Stamps are always ready: they need no making. */}
+              {m.id !== 'stamps' && (
+                <span className={`module-status is-${status}`}>{STATUS_LABEL[status]}</span>
+              )}
             </button>
           );
         })}

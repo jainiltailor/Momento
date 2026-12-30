@@ -24,6 +24,9 @@ const AlbumScreen = lazy(() =>
 const ImageScreen = lazy(() =>
   import('../features/image/ImageScreen.tsx').then((m) => ({ default: m.ImageScreen })),
 );
+const StampsScreen = lazy(() =>
+  import('../features/stamps/StampsScreen.tsx').then((m) => ({ default: m.StampsScreen })),
+);
 const StoryScreen = lazy(() =>
   import('../features/story/StoryScreen.tsx').then((m) => ({ default: m.StoryScreen })),
 );
@@ -145,7 +148,8 @@ export function App() {
           screen === 'post' ||
           screen === 'album' ||
           screen === 'story' ||
-          screen === 'image') && <ModuleTabs current={screen} onGo={go} />}
+          screen === 'image' ||
+          screen === 'stamps') && <ModuleTabs current={screen} onGo={go} />}
         <ErrorBoundary key={screen} onReset={() => go(hasMedia ? 'create' : 'home')}>
           <Suspense fallback={<main className="screen muted">Loading…</main>}>
             {screen === 'home' && (
@@ -174,6 +178,7 @@ export function App() {
             {screen === 'album' && <AlbumScreen onBack={() => go('create')} />}
             {screen === 'story' && <StoryScreen onBack={() => go('create')} />}
             {screen === 'image' && <ImageScreen onBack={() => go('create')} />}
+            {screen === 'stamps' && <StampsScreen onBack={() => go('create')} />}
           </Suspense>
         </ErrorBoundary>
       </div>

@@ -10,7 +10,7 @@ import { useUnsaved } from '../output/unsaved.ts';
 import { useProject } from '../project/store.ts';
 import type { PageOrientation, PageSize } from '../album/layouts.ts';
 
-export type ModuleId = 'post' | 'album' | 'story' | 'image';
+export type ModuleId = 'post' | 'album' | 'story' | 'image' | 'stamps';
 export type ModuleStatus = 'new' | 'ready' | 'saved';
 
 /** A module is new until it has options, ready while they are not downloaded, then saved. */
@@ -168,6 +168,11 @@ export const MODULES: ModuleCard[] = [
     id: 'post',
     title: 'Insta post',
     text: 'A single photo, a carousel of up to 20, a seamless carousel or a collage.',
+  },
+  {
+    id: 'stamps',
+    title: 'Stamps',
+    text: 'Every photo as a realistic postage stamp, with its place and date.',
   },
 ];
 

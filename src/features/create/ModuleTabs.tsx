@@ -11,9 +11,10 @@ const TAB_LABEL: Record<ModuleId, string> = {
   image: 'Story image',
   album: 'E-album',
   post: 'Post',
+  stamps: 'Stamps',
 };
 
-/** Overview, Story video, Story image, E-album and Post, one tap away; each keeps its work. */
+/** Overview, Story video, Story image, E-album, Post and Stamps, one tap away; each keeps its work. */
 export function ModuleTabs({ current, onGo }: ModuleTabsProps) {
   const pending = useUnsaved((s) => s.pending);
   const tabs: Array<{ id: ModuleId | 'create'; label: string }> = [
@@ -23,7 +24,7 @@ export function ModuleTabs({ current, onGo }: ModuleTabsProps) {
   return (
     <nav className="module-tabs" aria-label="What you're making">
       {tabs.map((t) => {
-        const status = t.id === 'create' ? null : statusOf(pending, t.id);
+        const status = t.id === 'create' || t.id === 'stamps' ? null : statusOf(pending, t.id);
         return (
           <button
             key={t.id}
