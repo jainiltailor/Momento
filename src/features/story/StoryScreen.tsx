@@ -11,6 +11,7 @@ import { useMedia } from '../media/store.ts';
 import { MusicStep } from '../music/MusicStep.tsx';
 import { useMusic } from '../music/store.ts';
 import { useUnsaved } from '../output/unsaved.ts';
+import { NewPhotos } from '../create/NewPhotos.tsx';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
 import { decodeAudio, mixAudio } from './audio.ts';
@@ -99,6 +100,7 @@ export function StoryScreen({ onBack }: { onBack: () => void }) {
 
       {phase === 'results' && (
         <>
+          <NewPhotos module="story" />
           <div className="results-head">
             <p className="muted">
               Each option is cut to {musicReady ? 'the beat of your song' : 'a steady pace'}. Press

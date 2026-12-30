@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { mapLimit } from '../../lib/concurrency.ts';
 import { newId } from '../../lib/id.ts';
+import type { PhotoEdit } from '../crop/geometry.ts';
+import { pictureChanged } from './changed.ts';
 import type { PickedFile } from './collect.ts';
 import { describeRejections, fileKey, MAX_VIDEO_SECONDS, planSelection } from './limits.ts';
 import { readImage, readVideo, type ReadResult } from './read.ts';
@@ -25,6 +27,11 @@ interface MediaState {
   /** Number of files still being read. */
   pending: number;
   addFiles: (picked: readonly PickedFile[], source?: MediaSource) => Promise<void>;
+  /** A photo was cropped, or (without `edit`) put back as it was added. */
+  setPicture: (
+    id: string,
+    next: { blob: Blob; width: number; height: number; thumb: Blob; edit?: PhotoEdit },
+  ) => void;
   remove: (id: string) => void;
   /**
    * Keep only these photos and videos (with their Live Photo clips). The rest
@@ -242,6 +249,34 @@ export const useMedia = create<MediaState>((set, get) => ({
       });
     }
     if (extra.length) set((s) => ({ notices: [...s.notices, ...extra] }));
+  },
+
+  setPicture(id, { blob, width, height, thumb, edit }) {
+    const old = get().items.find((i) => i.id === id);
+    if (!old) return;
+    // First, so that what is worked out again starts from the new picture.
+    pictureChanged(id);
+    const thumbUrl = URL.createObjectURL(thumb);
+    const uncropped = old.uncropped ?? { blob: old.blob, width: old.width, height: old.height };
+    set((s) => ({
+      items: s.items.map((i) =>
+        i.id === id
+          ? {
+              ...i,
+              blob,
+              width,
+              height,
+              orientation: orientationOf(width, height),
+              thumbUrl,
+              edit,
+              uncropped: edit ? uncropped : undefined,
+              rev: (i.rev ?? 0) + 1,
+            }
+          : i,
+      ),
+    }));
+    // Pictures on screen may still be loading the old one.
+    if (old.thumbUrl) setTimeout(() => URL.revokeObjectURL(old.thumbUrl!), 5000);
   },
 
   remove(id) {

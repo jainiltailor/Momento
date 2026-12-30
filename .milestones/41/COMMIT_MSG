@@ -1,0 +1,11 @@
+feat(m41): exact places fill in by themselves
+
+- Opening Stamps or Journal looks up the landmark by every photo that has a
+  location, with no button to press and nothing to agree to first
+- A line says how far it is, that Wikipedia gets the location and never the
+  photo, and has "Use city names only"; the choice lasts for the visit
+- Shown a few at a time, so stamps and pages aren't redrawn for each photo;
+  photos of one spot ask once. Places the user gave are kept
+- Without a connection it stops after two tries, shows city names and offers
+  "Try again"
+- The home page, footer and README say what is sent and what isn't

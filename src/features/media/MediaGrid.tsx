@@ -4,6 +4,8 @@ import type { MediaItem } from './types.ts';
 interface MediaGridProps {
   items: readonly MediaItem[];
   onRemove?: (id: string) => void;
+  /** Opens the cropper for a photo. */
+  onCrop?: (id: string) => void;
   /** Extra content per tile, e.g. analysis badges. */
   renderBadges?: (item: MediaItem) => React.ReactNode;
 }
@@ -20,7 +22,7 @@ const dateFmt = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
 });
 
-export function MediaGrid({ items, onRemove, renderBadges }: MediaGridProps) {
+export function MediaGrid({ items, onRemove, onCrop, renderBadges }: MediaGridProps) {
   return (
     <ul className="media-grid" aria-label="Selected photos and videos">
       {items.map((item) => (
@@ -45,6 +47,18 @@ export function MediaGrid({ items, onRemove, renderBadges }: MediaGridProps) {
                 {formatSize(item.size)}
               </span>
             </span>
+          )}
+          {onCrop && item.kind === 'image' && item.status === 'ready' && (
+            <button
+              type="button"
+              className={`tile-crop${item.edit ? ' is-on' : ''}`}
+              onClick={() => onCrop(item.id)}
+              aria-label={`Crop ${item.name}${item.edit ? ' (cropped)' : ''}`}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 2v15h15M2 7h15v15" />
+              </svg>
+            </button>
           )}
           {onRemove && (
             <button

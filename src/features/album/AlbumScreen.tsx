@@ -8,6 +8,7 @@ import { PhotoPicker } from '../media/PhotoPicker.tsx';
 import { sortByDate, useMedia } from '../media/store.ts';
 import { renderFull, type Variant } from '../output/outputStore.ts';
 import { VariantResults } from '../output/VariantResults.tsx';
+import { NewPhotos } from '../create/NewPhotos.tsx';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
 import { pageMm, type PageOrientation, type PageSize, type Trim } from './layouts.ts';
@@ -88,6 +89,7 @@ export function AlbumScreen({ onBack }: { onBack: () => void }) {
 
       {phase === 'results' && (
         <>
+          <NewPhotos module="album" onPick={() => setPhase('pick')} />
           <div className="results-head">
             <p className="muted">Pick one, change any page, then download a print-ready PDF.</p>
             <button type="button" className="btn btn-sm" onClick={() => setPhase('wizard')}>

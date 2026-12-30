@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { noteMade } from '../create/upToDate.ts';
+import { photoInsights } from '../captions/insights.ts';
 import { onStartOver } from '../../app/session.ts';
 import { useAnalysis } from '../analysis/store.ts';
 import { DESIGNS, type DesignId, type Texture } from './designs.ts';
@@ -9,7 +11,6 @@ import { MAX_ITEMS } from '../media/limits.ts';
 import { sortByDate, useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
 import { createOutputStore, type Variant } from '../output/outputStore.ts';
-import type { PhotoInsight } from '../captions/themes.ts';
 import type { PhotoInfo } from '../post/layouts.ts';
 import { usablePhotos } from '../post/store.ts';
 import { useProject } from '../project/store.ts';
@@ -111,27 +112,6 @@ function albumPhotos(a: Answers): MediaItem[] {
   return sharp.length >= 4 ? sharp : usable;
 }
 
-/** What each photo shows, for captions: faces, classifier labels and colour cues. */
-function photoInsights(photos: readonly MediaItem[]): Map<string, PhotoInsight> {
-  const { results } = useAnalysis.getState();
-  return new Map(
-    photos.map((p) => {
-      const r = results[p.id];
-      const img = r?.kind === 'image' ? r : null;
-      return [
-        p.id,
-        {
-          id: p.id,
-          takenAt: p.takenAt,
-          faces: img?.faces?.length ?? 0,
-          labels: img?.labels ?? null,
-          scene: img?.metrics.scene ?? null,
-        },
-      ];
-    }),
-  );
-}
-
 /** People found in the photos, as album chapters (named people first). */
 function peopleChapters() {
   const people = usePeople.getState().people;
@@ -142,6 +122,7 @@ function peopleChapters() {
 }
 
 export async function generateAlbums() {
+  noteMade('album');
   const a = currentAlbumAnswers();
   const photos = albumPhotos(a);
   const hints = useProject.getState().hints;

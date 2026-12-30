@@ -1,0 +1,17 @@
+feat(m32): stamps, the fifth tab, every photo as a realistic postage stamp
+
+- Seven designs: Classic, Classic Postmark, Heritage, Heritage Postmark,
+  Engraved, Modern and Airmail. One for all, or a different one for any
+  stamp; "Mix the designs" gives every stamp its own
+- Drawn, not filtered: punched holes with torn teeth, paper fibres and
+  grain, print dots, line engraving, banknote borders and worn postmark ink
+- Airmail borders take their colours from the photo; pick a photo colour,
+  a ready-made one or any colour, for either stripe
+- The postmark picks the calmest corner, keeps off faces and turns pale on
+  dark photos. The two Postmark designs print the place and date nowhere else
+- The date is only ever the one inside the photo, never the file's date;
+  without it the layout closes up. Places can be typed for one or many stamps
+- Direction, photo position and zoom, undo, and a 4K view of any stamp
+  that says when a photo is too small for true 4K
+- Works without canvas filters (Safari), one 4K stamp at a time, under the
+  canvas limit of older iPhones

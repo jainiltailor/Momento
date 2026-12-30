@@ -326,6 +326,10 @@ legend {
   background: var(--accent);
 }
 
+.app .tab-dot.is-stale {
+  background: var(--gold, #d9a441);
+}
+
 .app .tab-dot.is-saved {
   background: var(--good);
 }

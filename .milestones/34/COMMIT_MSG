@@ -1,0 +1,14 @@
+feat(m34): the stamp book, in five styles, with a page-turning preview
+
+- "Download stamp book" on the Stamps tab: choose a style (Heritage cloth,
+  Collector, Traveller, Royal leather, Gallery), a page size and direction,
+  a cover photo from the library or an upload, a title and a subtitle
+- The book is shown first, two pages at a time with turning pages (one page
+  on phones); style, size, direction and stamps per page can be changed there
+- Chapters by place in the order first visited, by month when the place is
+  unknown, by region or country when there are many cities. Every stamp is in
+  once, in its own design; the page count is always even
+- Saves as a print PDF (300 DPI, 3 mm bleed, trim box), a lighter PDF, or one
+  offline page-turning HTML file
+- src/features/books holds what every book shares: size, cover, preview,
+  drawing in millimetres, files; the preview queue moved to src/lib

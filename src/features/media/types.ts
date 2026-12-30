@@ -1,3 +1,5 @@
+import type { PhotoEdit } from '../crop/geometry.ts';
+
 export type MediaKind = 'image' | 'video';
 export type MediaSource = 'device' | 'google';
 export type Orientation = 'portrait' | 'landscape' | 'square';
@@ -37,6 +39,12 @@ export interface MediaItem {
   live?: string;
   /** A Live or Motion Photo's clip: not shown in the library, used by the story. */
   liveOf?: string;
+  /** How the user cropped and turned this photo. `blob` and the size are the result. */
+  edit?: PhotoEdit;
+  /** The picture before cropping, to crop again or go back. */
+  uncropped?: { blob: Blob; width: number; height: number };
+  /** Goes up each time the picture changes, so nothing old is reused. */
+  rev?: number;
 }
 
 export function orientationOf(width: number, height: number): Orientation {

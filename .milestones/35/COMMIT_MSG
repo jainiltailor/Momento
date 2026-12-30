@@ -1,0 +1,13 @@
+feat(m35): Momento Journal, a sixth tab that puts every photo in one book
+
+- Five styles drawn in full: Travel notes, Editorial, Field notebook,
+  Midnight and Instant photos, each with its own cover, paper and captions
+- Page size and direction are the user's choice, as are photos per page (a
+  changing mix, or 1, 2, 3, 4 or 6), the cover photo, title and subtitle
+- Photos stay in date order. A new chapter starts when the city changes; when
+  that would make too many, by region, country or month. A contents page
+  lists them
+- Photos are shown whole, in rows picked to make them as large as the page
+  allows; the caption below has the place and date when they are known
+- Page-turning preview shared with the stamp book. Editing captions and
+  saving the journal come in milestone 36

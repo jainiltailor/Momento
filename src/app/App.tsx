@@ -9,6 +9,7 @@ import { ModuleTabs } from '../features/create/ModuleTabs.tsx';
 import { LibraryScreen } from '../features/media/LibraryScreen.tsx';
 import { useMedia } from '../features/media/store.ts';
 import { useLeaveWarning } from '../features/output/unsaved.ts';
+import { useCrop } from '../features/crop/store.ts';
 import { HomeScreen } from './HomeScreen.tsx';
 import { useScreen } from './screens.ts';
 import { startOver } from './session.ts';
@@ -23,6 +24,15 @@ const AlbumScreen = lazy(() =>
 );
 const ImageScreen = lazy(() =>
   import('../features/image/ImageScreen.tsx').then((m) => ({ default: m.ImageScreen })),
+);
+const StampsScreen = lazy(() =>
+  import('../features/stamps/StampsScreen.tsx').then((m) => ({ default: m.StampsScreen })),
+);
+const JournalScreen = lazy(() =>
+  import('../features/journal/JournalScreen.tsx').then((m) => ({ default: m.JournalScreen })),
+);
+const CropDialog = lazy(() =>
+  import('../features/crop/CropDialog.tsx').then((m) => ({ default: m.CropDialog })),
 );
 const StoryScreen = lazy(() =>
   import('../features/story/StoryScreen.tsx').then((m) => ({ default: m.StoryScreen })),
@@ -84,6 +94,7 @@ export function App() {
   const screen = useScreen((s) => s.screen);
   const go = useScreen((s) => s.go);
   const hasMedia = useMedia((s) => s.items.length > 0);
+  const cropping = useCrop((s) => s.ids.length > 0);
   const reading = useMedia((s) => s.pending > 0);
   const hasPhotos = useMedia((s) =>
     s.items.some((i) => i.kind === 'image' && i.status === 'ready'),
@@ -145,7 +156,9 @@ export function App() {
           screen === 'post' ||
           screen === 'album' ||
           screen === 'story' ||
-          screen === 'image') && <ModuleTabs current={screen} onGo={go} />}
+          screen === 'image' ||
+          screen === 'stamps' ||
+          screen === 'journal') && <ModuleTabs current={screen} onGo={go} />}
         <ErrorBoundary key={screen} onReset={() => go(hasMedia ? 'create' : 'home')}>
           <Suspense fallback={<main className="screen muted">Loading…</main>}>
             {screen === 'home' && (
@@ -174,12 +187,19 @@ export function App() {
             {screen === 'album' && <AlbumScreen onBack={() => go('create')} />}
             {screen === 'story' && <StoryScreen onBack={() => go('create')} />}
             {screen === 'image' && <ImageScreen onBack={() => go('create')} />}
+            {screen === 'stamps' && <StampsScreen onBack={() => go('create')} />}
+            {screen === 'journal' && <JournalScreen onBack={() => go('create')} />}
           </Suspense>
         </ErrorBoundary>
       </div>
+      {cropping && (
+        <Suspense fallback={null}>
+          <CropDialog />
+        </Suspense>
+      )}
       <Toasts />
       <footer className="app-footer">
-        <p>Momento runs entirely in your browser. No uploads, no storage, no tracking.</p>
+        <p>Your photos stay in your browser: never uploaded, never stored. No tracking.</p>
       </footer>
     </div>
   );

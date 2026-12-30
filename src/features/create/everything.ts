@@ -1,17 +1,19 @@
 /**
- * One upload, four outputs: make every module's options at once, and download
+ * One upload, six outputs: make every module's options at once, and download
  * everything made so far in one ZIP. The modules are imported on demand so the
  * first page load stays small.
  */
-import { downloadBlob, slugify, zipFiles } from '../../lib/download.ts';
+import { downloadBlob, slugify } from '../../lib/download.ts';
 import { lowMemoryDevice } from '../../lib/device.ts';
 import { ensureFonts } from '../../lib/render/fonts.ts';
+import { ZipBuilder } from '../../lib/zipStream.ts';
 import { useUnsaved } from '../output/unsaved.ts';
 import { useProject } from '../project/store.ts';
+import { bringUpToDate, usePhotoChange, type Maker } from './upToDate.ts';
 import type { PageOrientation, PageSize } from '../album/layouts.ts';
 
-export type ModuleId = 'post' | 'album' | 'story' | 'image';
-export type ModuleStatus = 'new' | 'ready' | 'saved';
+export type ModuleId = 'post' | 'album' | 'story' | 'image' | 'stamps' | 'journal';
+export type ModuleStatus = 'new' | 'ready' | 'saved' | 'stale';
 
 /** A module is new until it has options, ready while they are not downloaded, then saved. */
 export function statusOf(pending: Record<string, boolean>, id: ModuleId): ModuleStatus {
@@ -34,13 +36,25 @@ export function breathe(ms = lowMemoryDevice() ? 600 : 0): Promise<void> {
   });
 }
 
+/** What only the user can decide before the rest can be made. */
+export interface StillNeeds {
+  /** The story waits for a song, or "No music". */
+  music: boolean;
+  /** The journal waits for a page size and direction. */
+  page: boolean;
+  /** Changed by hand, so not made again with photos added since. */
+  kept: Maker[];
+}
+
 /**
- * Make the post and album options with default answers (modules already
- * started are left alone), and the story too when its music is decided.
- * Returns 'needs-music' when the story still waits for a song.
+ * Make everything that isn't started yet with default answers: posts, album,
+ * story image and stamps, the journal once its page is chosen, and the story
+ * once its music is decided.
  */
-export async function makeAll(): Promise<'done' | 'needs-music'> {
+export async function makeAll(): Promise<StillNeeds> {
   await ensureFonts();
+  // Photos added since: what was made before gets them too.
+  const kept = await bringUpToDate();
   const pending = useUnsaved.getState().pending;
   if (pending.post === undefined) {
     const { generatePosts } = await import('../post/store.ts');
@@ -57,28 +71,49 @@ export async function makeAll(): Promise<'done' | 'needs-music'> {
     await generateImages();
     await breathe();
   }
-  if (pending.story !== undefined) return 'done';
+  if (pending.stamps === undefined) useUnsaved.getState().mark('stamps', true);
+  let page = false;
+  if (pending.journal === undefined) {
+    const { useJournal } = await import('../journal/store.ts');
+    const { trimOf } = await import('../books/size.ts');
+    page = !trimOf(useJournal.getState().size);
+    if (!page) {
+      useJournal.getState().set({ step: 'preview', page: 0 });
+      useUnsaved.getState().mark('journal', true);
+    }
+  }
+  if (pending.story !== undefined) return { music: false, page, kept };
   const { useMusic } = await import('../music/store.ts');
   const m = useMusic.getState();
   if (m.status === 'ready' || m.skipped) {
     const { generateStories } = await import('../story/store.ts');
     generateStories();
-    return 'done';
+    return { music: false, page, kept };
   }
-  return 'needs-music';
+  return { music: true, page, kept };
 }
 
 export interface EverythingResult {
   included: string[];
   skipped: string[];
+  /** Changed by hand, so without photos added since. */
+  kept: Maker[];
 }
 
-/** One ZIP with the chosen post (slides), story image, the album as a digital PDF and the story MP4, if made. */
+/** More 4K stamps than this don't fit in one ZIP with everything else. */
+export const stampsFit = (count: number, limit: number, each: number) => count * each <= limit;
+
+/**
+ * One ZIP with what has been made: post slides, story image, album, stamps in
+ * 4K, stamp book and journal (as digital PDFs) and the story MP4. Files go in
+ * one at a time, so phones don't have to hold them all.
+ */
 export async function downloadEverything(
   onProgress: (text: string) => void,
 ): Promise<EverythingResult> {
+  const kept = await bringUpToDate((m) => onProgress(`Adding your new photos: ${m}…`));
   const pending = useUnsaved.getState().pending;
-  const files: Array<{ name: string; blob: Blob }> = [];
+  const zip = new ZipBuilder();
   const included: string[] = [];
   const skipped: string[] = [];
   const title = useProject.getState().hints.title;
@@ -91,7 +126,7 @@ export async function downloadEverything(
     if (v) {
       onProgress('Post: rendering slides…');
       for (const f of await postFiles(v, (t) => onProgress(`Post: ${t}`)))
-        files.push({ name: `post/${f.name}`, blob: f });
+        await zip.add(`post/${f.name}`, f);
       included.push('post');
       s.markSaved();
     }
@@ -104,7 +139,7 @@ export async function downloadEverything(
     if (v) {
       onProgress('Story image: rendering…');
       const [blob] = await renderFull(v.pages, 1440, 2560);
-      if (blob) files.push({ name: `${slugify(title || 'momento')}-story-image.jpg`, blob });
+      if (blob) await zip.add(`${slugify(title || 'momento')}-story-image.jpg`, blob);
       included.push('image');
       s.markSaved();
     }
@@ -121,25 +156,29 @@ export async function downloadEverything(
       const pdf = await buildAlbumPdf(v.pages, trim, 'digital', title, (d, t) =>
         onProgress(`Album: page ${d} of ${t}…`),
       );
-      files.push({ name: `${slugify(title || 'momento')}-album.pdf`, blob: pdf });
+      await zip.add(`${slugify(title || 'momento')}-album.pdf`, pdf);
       included.push('album');
       s.markSaved();
     }
+  }
+  if (pending.stamps !== undefined || pending.journal !== undefined) {
+    const { addKeepsakes } = await import('./keepsakes.ts');
+    await addKeepsakes(zip, pending, onProgress, included, skipped);
   }
   if (pending.story !== undefined) {
     const { useStory } = await import('../story/store.ts');
     const made = useStory.getState().made;
     if (made) {
-      files.push({ name: made.name, blob: made });
+      await zip.add(made.name, made);
       included.push('story');
       useUnsaved.getState().mark('story', false);
     } else skipped.push('story');
   }
-  if (files.length) {
+  if (zip.count) {
     onProgress('Zipping…');
-    downloadBlob(await zipFiles(files), `${slugify(title || 'momento')}-everything.zip`);
+    downloadBlob(zip.finish(), `${slugify(title || 'momento')}-everything.zip`);
   }
-  return { included, skipped };
+  return { included, skipped, kept };
 }
 
 interface ModuleCard {
@@ -169,10 +208,35 @@ export const MODULES: ModuleCard[] = [
     title: 'Insta post',
     text: 'A single photo, a carousel of up to 20, a seamless carousel or a collage.',
   },
+  {
+    id: 'stamps',
+    title: 'Stamps',
+    text: 'Every photo as a realistic postage stamp, with its place and date.',
+  },
+  {
+    id: 'journal',
+    title: 'Momento Journal',
+    text: 'All your photos in one book to print and keep, each with its place and date.',
+  },
 ];
 
 export const STATUS_LABEL: Record<ModuleStatus, string> = {
   new: 'Not started',
   ready: 'Ready to download',
   saved: 'Downloaded',
+  stale: 'New photos to add',
 };
+
+/** Each module's status, with "new photos to add" for options made before some were uploaded. */
+export function useStatuses(): Record<ModuleId, ModuleStatus> {
+  const pending = useUnsaved((s) => s.pending);
+  const stale: Partial<Record<ModuleId, boolean>> = {
+    post: !!usePhotoChange('post'),
+    album: !!usePhotoChange('album'),
+    image: !!usePhotoChange('image'),
+    story: !!usePhotoChange('story'),
+  };
+  return Object.fromEntries(
+    MODULES.map((m) => [m.id, stale[m.id] ? 'stale' : statusOf(pending, m.id)]),
+  ) as Record<ModuleId, ModuleStatus>;
+}

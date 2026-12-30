@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { noteMade } from '../create/upToDate.ts';
 import { onStartOver } from '../../app/session.ts';
 import type { Look, Page } from '../../lib/render/recipe.ts';
 import { dateRangeLabel, type Mood } from '../context/context.ts';
@@ -160,6 +161,7 @@ function personLike(alpha: ArrayLike<number>): boolean {
 
 /** Make the options (three smart picks first, more to scroll) and render previews. */
 export async function generateImages() {
+  noteMade('image');
   const a = currentImageAnswers();
   const hints = useProject.getState().hints;
   const { photos, exact } = chosenPhotos(a);

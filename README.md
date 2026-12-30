@@ -1,8 +1,8 @@
 # Momento [![Netlify Status](https://api.netlify.com/api/v1/badges/cf15d124-ff56-4e17-9f82-fd26dfa69325/deploy-status)](https://app.netlify.com/projects/yourmomento/deploys)
 
 Turn your photos, videos and favourite song into Instagram posts, a story
-reel and a printable photo album, all in the browser. One upload makes all
-three. Nothing is uploaded to a server and nothing is stored.
+reel, a printable photo album, 4K photo stamps and a travel journal, all in
+the browser. One upload makes all of them. Your photos are never uploaded and nothing is stored.
 
 ## What it makes
 
@@ -11,7 +11,8 @@ Every tab shows three kinds of option, each with a badge: **Suggested**
 what you wrote, from a dated, built-in trend pack) and **Your reference**
 (copied from a reel you upload). A filter shows All or any mix.
 
-Four tabs share one upload: Story video, Story image, E-album and Post.
+Six tabs share one upload: Story video, Story image, E-album, Post, Stamps
+and Journal.
 
 **Story image**
 
@@ -144,8 +145,45 @@ Four tabs share one upload: Story video, Story image, E-album and Post.
   song, offline.
 - Up to 8 album looks to scroll through, each with **Shuffle layouts**.
 
-**For all three**
+**Stamps**
 
+- Every photo becomes a realistic postage stamp: torn teeth, printed paper,
+  ink and postmarks, drawn at 4K (3840 × 3072 or 3072 × 3840).
+- **Seven designs**: Classic, Engraved, Modern, Heritage, Airmail, and
+  Classic and Heritage with the place and date only in the postmark. Use one
+  for all or a different one for each stamp. Airmail takes its border colours
+  from the photo until you pick your own.
+- **Place and date** come from the photo. City names are found on the device,
+  in a list of 46,569 places; what isn't known stays blank, and you can add or
+  change it.
+- **Exact places** by themselves: the London Eye instead of London, from
+  Wikipedia. One tap goes back to city names. The Place box searches as you
+  type.
+- **Download all stamps** as a 4K ZIP (JPG, or PNG with see-through edges).
+- **Download stamp book**: five styles (Heritage cloth, Collector, Traveller,
+  Royal leather, Gallery), any page size and direction, your cover photo,
+  title and subtitle, and a page-turning preview first.
+
+**Momento Journal**
+
+- All your photos in one book, in date order, with a chapter for each place
+  and a contents page. Five styles: Travel notes, Editorial, Field notebook,
+  Midnight and Instant photos.
+- You choose the page size, direction and photos per page.
+- **A caption for every photo**, written on your device from what the photo
+  shows, where and when it was taken, with other ideas to pick from.
+- **Every caption can be edited in the preview**: your own line, the place and
+  the date, or no caption. "Next missing" finds photos without a place or date.
+- Both books save as a print PDF (300 DPI, 3 mm bleed), a lighter digital PDF
+  or a page-turning HTML file that works offline.
+
+**For posts, stories and albums**
+
+- **Crop first**: crop or turn any photo right after adding it, freely or to
+  a set shape. Every tab uses the cropped photo, and the original is kept so
+  you can crop again or go back.
+- **Add photos later**: options you already made are made again with the new
+  photos. If you changed them by hand, Momento asks first.
 - **People and search**: "Find people" groups faces on the device
   (face-api, MIT) so you can name people, merge or hide them, and tap faces
   to use only their photos. Or describe what you want ("the beach day",
@@ -191,6 +229,9 @@ refresh, on close or with Start over. There are no accounts, no analytics,
 no local storage and no third-party scripts. Outputs are download-only;
 nothing is posted for you.
 
+**Exact places** are the one thing looked up elsewhere. When you open Stamps or
+Journal, Wikipedia is sent the location of photos that have one, and it is sent what you type in the Place box, never the photos. **Use city names only** turns it off for your visit.
+
 ## Requirements
 
 - Node.js 22.22 or newer, or Node 24 LTS (older 22.x versions work but show
@@ -221,9 +262,10 @@ video encoding, the share sheet and workers on secure pages.
 2. Quality checks run on their own: blurry, dark, near-duplicate photos,
    faces, and each video's best moments.
 3. **Continue** → the overview. Fill in the optional **What's this for?**
-   once; all three outputs use it. Tabs for **Post · Story · Album** stay at
-   the top and keep your work as you switch. **Make all three** builds every
-   tab with sensible defaults; **Download everything** gives one ZIP.
+   once; posts, stories and albums use it. The six tabs stay at the top and
+   keep your work as you switch. **Make all six** builds every tab with
+   sensible defaults, except what only you can choose (the story's song, the
+   journal's page); **Download everything** gives one ZIP.
 4. In a tab, answer a few quick questions (format, shape, design…) or skip
    straight to the results. The story asks for its song and length first.
 5. Pick one of **three options**, change anything with the controls or in
@@ -336,7 +378,7 @@ src/
   features/media/     Picking files and folders, limits, metadata, thumbnails
   features/analysis/  Quality scores, near-duplicates, faces, video moments, device check
   features/context/   Reads the optional "What's this for?" text
-  features/create/    Overview, tabs, "Make all four", "Download everything"
+  features/create/    Overview, tabs, "Make all six", "Download everything"
   features/captions/  Smart captions and themes from what photos show
   features/wizard/    Preference wizard shared by all modules
   features/edit/      Change requests in plain words, and edit controls
@@ -344,6 +386,13 @@ src/
   features/image/     Story image: 9:16 templates, suggestions by photo count, photo colours
   features/post/      Insta post: layouts, seamless carousels, captions, video slides, reel
   features/album/     E-album: layouts, designs, print and digital PDF, flipbook
+  features/stamps/    Stamps: seven designs, postmarks, 4K ZIP
+  features/stampbook/ Stamp book: five styles, pages and chapters
+  features/journal/   Momento Journal: five styles, page layout, caption editing
+  features/books/     What both books share: size, cover, preview, PDF and HTML files
+  features/crop/      Crop and turn photos before anything is made
+  features/notes/     Places, dates and lines the user adds to photos
+  features/places/    City names on the device; exact places from Wikipedia
   features/music/     Song decoding, BPM, beats, sections, best part per length
   features/story/     Story video: cut plan, templates, effects, preview, audio, MP4
   features/google/    Google Photos picker flow (talks to the local server)
@@ -357,7 +406,7 @@ src/
 
 | Feature                       | Chrome / Edge               | Safari (16.4+)         | Firefox (130+)                         |
 | ----------------------------- | --------------------------- | ---------------------- | -------------------------------------- |
-| Library, posts, albums        | Yes                         | Yes                    | Yes                                    |
+| Library, posts, albums, books | Yes                         | Yes                    | Yes                                    |
 | HEIC photos                   | Converted                   | Native                 | Converted                              |
 | Story video encoding          | WebCodecs                   | WebCodecs              | WebCodecs, or the ffmpeg.wasm fallback |
 | Story looks on video frames   | Yes                         | Photos only (baked in) | Yes                                    |
@@ -439,6 +488,13 @@ never pushes. On Windows, run it from Git Bash.
 | 37. Landing page                                             | Done   |
 | 38. App-wide look                                            | Done   |
 | 39. Story image                                              | Done   |
+| 40. Stamps, places and dates                                 | Done   |
+| 41. Stamp book                                               | Done   |
+| 42. Momento Journal                                          | Done   |
+| 43. Crop after upload, photos added later                    | Done   |
+| 44. Exact places                                             | Done   |
+| 45. Written captions in the journal                          | Done   |
+| 46. Exact places by themselves                               | Done   |
 
 ## Install and offline
 
@@ -447,6 +503,11 @@ window. A small service worker keeps the app's code, fonts and models, so
 it opens and works offline after it has been used once (Google Photos
 needs the internet). It never stores photos, videos, songs or anything you
 make; those stay in the page's memory as before.
+
+## Credits
+
+City names: [GeoNames](https://www.geonames.org), CC BY 4.0. Exact places:
+[Wikipedia](https://www.wikipedia.org).
 
 ## Privacy details
 

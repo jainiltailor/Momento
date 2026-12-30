@@ -1,0 +1,214 @@
+.crop-dialog {
+  width: min(100vw, 1100px);
+  height: min(100dvh, 900px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink-2);
+}
+
+.crop-dialog::backdrop {
+  background: var(--scrim);
+}
+
+.cropper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.crop-top {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+}
+
+.crop-top h2 {
+  margin: 0 auto 0 0;
+  font-size: 1.15rem;
+}
+
+.crop-size,
+.crop-count {
+  font-size: 0.88rem;
+  color: var(--ink-3);
+}
+
+.crop-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: var(--bg-deep);
+  container-type: size;
+}
+
+/* As large as the stage allows, in the photo's own shape. */
+.crop-area {
+  position: relative;
+  width: min(100cqw, 100cqh * var(--ratio));
+  touch-action: none;
+  user-select: none;
+  overflow: clip;
+  overflow-clip-margin: 24px;
+}
+
+.crop-area canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.crop-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.crop-box {
+  position: absolute;
+  box-shadow: 0 0 0 4000px rgb(8 10 24 / 62%);
+  outline: 2px solid #fff;
+  cursor: move;
+  touch-action: none;
+  background:
+    linear-gradient(rgb(255 255 255 / 40%), rgb(255 255 255 / 40%)) 33.33% 0 / 1px 100% no-repeat,
+    linear-gradient(rgb(255 255 255 / 40%), rgb(255 255 255 / 40%)) 66.66% 0 / 1px 100% no-repeat,
+    linear-gradient(rgb(255 255 255 / 40%), rgb(255 255 255 / 40%)) 0 33.33% / 100% 1px no-repeat,
+    linear-gradient(rgb(255 255 255 / 40%), rgb(255 255 255 / 40%)) 0 66.66% / 100% 1px no-repeat;
+}
+
+.crop-box:focus-visible {
+  outline: 3px solid var(--accent);
+}
+
+/* A finger-sized target around a small white grip. */
+.crop-handle {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  margin: -20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+}
+
+.crop-handle::after {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 50%);
+}
+
+.crop-handle:focus-visible::after {
+  background: var(--accent);
+}
+
+.crop-handle.is-nw,
+.crop-handle.is-n,
+.crop-handle.is-ne {
+  top: 0;
+}
+
+.crop-handle.is-e,
+.crop-handle.is-w {
+  top: 50%;
+}
+
+.crop-handle.is-sw,
+.crop-handle.is-s,
+.crop-handle.is-se {
+  top: 100%;
+}
+
+.crop-handle.is-nw,
+.crop-handle.is-w,
+.crop-handle.is-sw {
+  left: 0;
+}
+
+.crop-handle.is-n,
+.crop-handle.is-s {
+  left: 50%;
+}
+
+.crop-handle.is-ne,
+.crop-handle.is-e,
+.crop-handle.is-se {
+  left: 100%;
+}
+
+.crop-handle.is-nw,
+.crop-handle.is-se {
+  cursor: nwse-resize;
+}
+
+.crop-handle.is-ne,
+.crop-handle.is-sw {
+  cursor: nesw-resize;
+}
+
+.crop-handle.is-n,
+.crop-handle.is-s {
+  cursor: ns-resize;
+}
+
+.crop-handle.is-e,
+.crop-handle.is-w {
+  cursor: ew-resize;
+}
+
+.crop-tools {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem calc(0.8rem + env(safe-area-inset-bottom));
+}
+
+.crop-shapes {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 0.15rem;
+}
+
+.crop-shapes .btn {
+  flex: none;
+}
+
+.crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.crop-gap {
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .crop-dialog {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .crop-gap {
+    flex-basis: 100%;
+  }
+
+  .crop-actions .btn:not(.btn-sm) {
+    flex: 1;
+    padding-inline: 0.6rem;
+  }
+}

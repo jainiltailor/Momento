@@ -667,6 +667,12 @@ function outlineInPlace(canvas: AnyCanvas, color: string, r: number) {
   releaseCanvas(o);
 }
 
+/** A photo was cropped: what was made from its pixels is no longer right. */
+export function forgetPhoto(id: string): void {
+  for (const cache of [erasedCache, stickerCache])
+    for (const key of [...cache.keys()]) if (key.startsWith(`${id}@`)) cache.delete(key);
+}
+
 /** Photos with things removed by hand, kept for a few re-renders. */
 const erasedCache = new Map<string, AnyCanvas>();
 

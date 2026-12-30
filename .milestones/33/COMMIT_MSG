@@ -1,0 +1,16 @@
+feat(m33): city names on the device, place and date editing, all stamps in 4K
+
+- Photos with coordinates get their city, region and country from a list of
+  46,569 places (GeoNames, CC BY 4.0; 0.6 MB, fetched from this site only
+  when needed). Nothing is sent anywhere. The largest city whose reach
+  covers the spot wins, so Wembley is London and Clifton is Nottingham
+- Place and date can be added, changed or taken off for one photo or many,
+  with city suggestions; one place can be used for a whole day, and "Back to
+  what the photo says" undoes it. A new date moves the photo in the order.
+  Kept in one shared store for every tab that prints them
+- Stamps without a place are counted and can be selected at once; on
+  Android, a note says why the place is missing
+- Download all stamps: a 4K ZIP as JPG, or PNG with see-through edges, named
+  by order, place and date. Drawn one at a time into a streamed ZIP; large
+  sets split into parts, and phones save each part with a tap
+- scripts/build-cities.mjs rebuilds the city list

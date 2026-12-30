@@ -1,0 +1,13 @@
+feat(m39): exact places - the London Eye instead of London
+
+- "Find exact places" on the Stamps tab and in the journal names the
+  landmark each photo was clearly taken at (within 300 m and well known);
+  the rest keep their city. Undone in one press; places the user gave are
+  never replaced
+- "Find exact place" by the Place field lists what is near one photo, with
+  distances, or searches by name. Any name can still be typed
+- Looked up on Wikipedia, only after the user agrees: it gets the photo's
+  location or the typed words, never the photo. Events, companies and
+  institutions are left out
+- Photos with an exact or typed place stay in their city's chapter in both
+  books, so a day in London is one chapter

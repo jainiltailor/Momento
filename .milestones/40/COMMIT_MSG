@@ -1,0 +1,11 @@
+feat(m40): the journal writes a caption for every photo, with other ideas
+
+- Each photo gets a line from what it shows (labels, faces, colours), its
+  place and the time it was taken: "Coffee stop in Nottingham", "Hello,
+  Tower Bridge". Written on the device, always the same for the same photos
+- Four other ideas under the caption, and "More ideas"; or type your own.
+  Clearing the box leaves only the place and date for that photo
+- "Captions: Written for you / Only place and date" for the whole journal
+- No line is used twice until the ideas run out, and neighbours don't share
+  a pattern. A guess about a photo is only used when it is likely right, and
+  the time only when the photo itself has it

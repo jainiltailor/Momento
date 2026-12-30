@@ -93,6 +93,18 @@
   background: color-mix(in srgb, var(--accent) 18%, var(--surface));
 }
 
+.module-status.is-stale {
+  background: color-mix(in srgb, #d9a441 32%, var(--surface));
+}
+
+.new-photos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+
 .module-status.is-saved {
   background: color-mix(in srgb, #3a9d5d 18%, var(--surface));
 }

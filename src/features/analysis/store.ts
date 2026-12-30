@@ -2,6 +2,7 @@ import { wrap, transfer, type Remote } from 'comlink';
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import { context2d, createCanvas } from '../../lib/canvas.ts';
+import { onPictureChanged } from '../media/changed.ts';
 import { useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
 import type { AnalysisWorkerApi } from './analysis.worker.ts';
@@ -257,6 +258,40 @@ export function syncAnalysis() {
     useAnalysis.setState((s) => ({ total: s.total + added }));
     void drain();
   }
+}
+
+/** A photo was cropped: check it again as it is now. */
+onPictureChanged((id) => {
+  const waiting = queue.findIndex((i) => i.id === id);
+  if (waiting >= 0) queue.splice(waiting, 1);
+  queued.delete(id);
+  useAnalysis.setState((s) => {
+    const results = { ...s.results };
+    delete results[id];
+    return {
+      results,
+      failed: s.failed.filter((f) => f !== id),
+      total: s.total - (waiting >= 0 ? 1 : 0),
+    };
+  });
+});
+
+/** Resolves when these photos have been checked, or after a while. */
+export function whenChecked(ids: readonly string[], most = 15_000): Promise<void> {
+  const ready = () => {
+    const { results, failed } = useAnalysis.getState();
+    return ids.every((id) => results[id] || failed.includes(id));
+  };
+  if (ready()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      stop();
+      resolve();
+    };
+    const timer = setTimeout(done, most);
+    const stop = useAnalysis.subscribe(() => ready() && done());
+  });
 }
 
 let started = false;

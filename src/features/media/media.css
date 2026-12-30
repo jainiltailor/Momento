@@ -214,6 +214,48 @@
   cursor: pointer;
 }
 
+.tile-crop {
+  position: absolute;
+  top: 4px;
+  right: 38px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+  cursor: pointer;
+}
+
+.tile-crop.is-on {
+  background: var(--accent-strong, var(--accent));
+}
+
+.tile-crop svg {
+  width: 16px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+}
+
+/* Larger to tap than it looks. */
+.tile-crop::after {
+  content: '';
+  position: absolute;
+  inset: -6px -3px -10px -10px;
+}
+
+.crop-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  margin: 0.9rem 0;
+  font-size: 0.9rem;
+}
+
 .action-bar {
   position: sticky;
   bottom: 0;
