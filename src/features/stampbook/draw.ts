@@ -205,7 +205,7 @@ function coverTexture(p: PageArt, look: Look) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (look.texture === 'cloth') over(clothTile(mm(0.11)), 0.75);
   if (look.texture === 'leather') {
-    over(noiseTile(90, 300, 320, mm(1.1)), 0.34);
+    over(noiseTile(90, 300, 320, mm(0.8)), 0.17);
     over(noiseTile(120, 240, 321, mm(0.45)), 0.2);
   }
   if (look.texture === 'kraft') {

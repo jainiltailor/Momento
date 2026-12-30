@@ -10,12 +10,22 @@ export interface PhotoNote {
   place?: Place;
   /** 'YYYY-MM-DD'; '' means the date was taken off on purpose. */
   date?: string;
+  /** The user's own words, printed with the photo in the journal. */
+  line?: string;
+  /** Leave the journal's caption out for this photo. */
+  hidden?: boolean;
 }
+
+const MAX_PAST = 60;
 
 interface NotesState {
   byId: Record<string, PhotoNote>;
+  past: Array<Record<string, PhotoNote>>;
+  /** Changes with the same tag, one after another, are undone together (typing). */
+  tag: string | null;
   /** undefined goes back to what the photo says. */
-  change: (ids: readonly string[], patch: PhotoNote) => void;
+  change: (ids: readonly string[], patch: PhotoNote, tag?: string) => void;
+  undo: () => void;
   reset: () => void;
 }
 
@@ -25,16 +35,28 @@ interface NotesState {
  */
 export const useNotes = create<NotesState>((set) => ({
   byId: {},
-  change: (ids, patch) => {
+  past: [],
+  tag: null,
+  change: (ids, patch, tag) => {
     // Typed places would be lost on leaving: warn until something is downloaded.
     useUnsaved.getState().mark('notes', true);
     set((s) => {
       const byId = { ...s.byId };
       for (const id of ids) byId[id] = { ...byId[id], ...patch };
-      return { byId };
+      const same = !!tag && tag === s.tag;
+      return {
+        byId,
+        tag: tag ?? null,
+        past: same ? s.past : [...s.past.slice(1 - MAX_PAST), s.byId],
+      };
     });
   },
-  reset: () => set({ byId: {} }),
+  undo: () =>
+    set((s) => {
+      const byId = s.past.at(-1);
+      return byId ? { byId, past: s.past.slice(0, -1), tag: null } : {};
+    }),
+  reset: () => set({ byId: {}, past: [], tag: null }),
 }));
 
 onStartOver(() => useNotes.getState().reset());

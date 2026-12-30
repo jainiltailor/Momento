@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { BookPhoto } from '../books/chapters.ts';
-import { MONTHS } from '../notes/store.ts';
+import { labelOf, MONTHS, useNotes } from '../notes/store.ts';
 import { layoutPage, type Caption } from './layout.ts';
+import type { MediaItem } from '../media/types.ts';
+import { NO_COVER } from '../books/cover.ts';
+import { buildJournal, captionFrom, missing, softPages } from './model.ts';
 import { pageSizes, placePhotos, planJournal, type JournalStyleId, type PerPage } from './plan.ts';
 
 const photo = (i: number, place = 'Surat'): BookPhoto => ({
@@ -98,5 +101,50 @@ describe('placing photos', () => {
     const page = { kind: 'photos' as const, heading: null, photos: [photo(1)] };
     const [cell] = layoutPage(page, TRIMS[0]!, 'travel', () => ({ ...caption, hidden: true }));
     expect(cell!.caption.h).toBe(0);
+  });
+});
+
+describe('captions', () => {
+  it('print the user’s words with the place and date, and say what is missing', () => {
+    const item = { takenAt: 0, dateSource: 'file' as const };
+    expect(missing(captionFrom(labelOf(item)))).toBe('place and date');
+    const note = { line: ' Home ', place: { name: 'Surat', region: '', country: 'India' } };
+    const c = captionFrom(labelOf(item, note), note);
+    expect([c.line, c.place, c.date, missing(c)]).toEqual(['Home', 'Surat', '', 'date']);
+    expect(missing(captionFrom(labelOf(item), { hidden: true }))).toBeNull();
+  });
+  it('undoes typing in one go, and other changes one by one', () => {
+    const s = () => useNotes.getState();
+    s().reset();
+    s().change(['a'], { date: '2026-05-01' });
+    for (const line of ['H', 'Ho', 'Home']) s().change(['a'], { line }, 'line|a');
+    s().change(['a'], { hidden: true });
+    s().undo();
+    expect(s().byId.a).toEqual({ date: '2026-05-01', line: 'Home' });
+    s().undo();
+    expect(s().byId.a).toEqual({ date: '2026-05-01' });
+    s().undo();
+    expect(s().byId.a).toBeUndefined();
+    s().undo();
+    expect(s().past).toEqual([]);
+  });
+});
+
+describe('print quality', () => {
+  it('names the pages where a photo is too small', () => {
+    const item = (id: string, width: number) =>
+      ({ id, name: id, width, height: width, takenAt: 0, dateSource: 'file' }) as MediaItem;
+    const j = buildJournal(
+      [item('a', 4000), item('b', 500)],
+      (i) => labelOf(i),
+      {},
+      {
+        style: 'travel',
+        trim: { w: 210, h: 297 },
+        perPage: 1,
+        cover: NO_COVER,
+      },
+    );
+    expect(softPages(j)).toEqual({ photos: 1, pages: [4] });
   });
 });

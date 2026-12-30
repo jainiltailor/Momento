@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { plural } from '../../lib/format.ts';
+import { PHONE, useMatchMedia } from '../../lib/useMatchMedia.ts';
+import { BookDownload } from '../books/BookDownload.tsx';
 import { BookPreview } from '../books/BookPreview.tsx';
 import '../books/books.css';
 import '../edit/edit.css';
@@ -15,13 +17,18 @@ import { useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
 import { useNotes, type PhotoLabel } from '../notes/store.ts';
 import { useLabels } from '../notes/useLabels.ts';
+import { BottomSheet } from '../output/ResultsChrome.tsx';
 import { useUnsaved } from '../output/unsaved.ts';
 import { useFocus } from '../people/focus.ts';
 import { stampItems } from '../stamps/store.ts';
+import { CaptionEditor } from './CaptionEditor.tsx';
 import { LOOKS } from './draw.ts';
-import { buildJournal } from './model.ts';
+import { layoutPage } from './layout.ts';
+import { buildJournal, softPages } from './model.ts';
+import { PhotoSpots } from './PhotoSpots.tsx';
 import type { JournalStyleId, PerPage } from './plan.ts';
 import { useJournal } from './store.ts';
+import './journal.css';
 
 const STYLES = Object.keys(LOOKS) as JournalStyleId[];
 const PER_PAGE: ReadonlyArray<[PerPage, string]> = [
@@ -88,12 +95,17 @@ function Setup({ items, labelFor }: PartProps) {
         <h2>1. Choose a style</h2>
         <div className="book-styles">
           {STYLES.map((id) => {
-            const book = buildJournal(items, labelFor, {
-              style: id,
-              trim: shape,
-              perPage: j.perPage,
-              cover: j.cover,
-            });
+            const book = buildJournal(
+              items,
+              labelFor,
+              {},
+              {
+                style: id,
+                trim: shape,
+                perPage: j.perPage,
+                cover: j.cover,
+              },
+            );
             return (
               <StyleTile
                 key={id}
@@ -148,12 +160,38 @@ function Preview({ items, labelFor }: PartProps) {
   const j = useJournal();
   const { set, style, perPage, cover } = j;
   const trim = trimOf(j.size);
+  const notes = useNotes((s) => s.byId);
+  const phone = useMatchMedia(PHONE);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(false);
   const w = trim?.w;
   const h = trim?.h;
   const book = useMemo(
     () =>
-      w && h ? buildJournal(items, labelFor, { style, trim: { w, h }, perPage, cover }) : null,
-    [items, labelFor, style, w, h, perPage, cover],
+      w && h
+        ? buildJournal(items, labelFor, notes, { style, trim: { w, h }, perPage, cover })
+        : null,
+    [items, labelFor, notes, style, w, h, perPage, cover],
+  );
+
+  const pageOf = (id: string) =>
+    book?.pages.findIndex((p) => p.kind === 'photos' && p.photos.some((x) => x.id === id)) ?? -1;
+  // A new date or page size can move the photo being edited: turn to where it went.
+  const where = selected ? pageOf(selected) : -1;
+  const was = useRef({ id: selected, page: where });
+  useEffect(() => {
+    if (selected && was.current.id === selected && was.current.page !== where && where >= 0)
+      set({ page: where });
+    was.current = { id: selected, page: where };
+  }, [selected, where, set]);
+  const select = (id: string) => {
+    setSelected(id);
+    const page = pageOf(id);
+    if (page >= 0) set({ page });
+  };
+  const soft = useMemo(() => (book ? softPages(book) : null), [book]);
+  const editor = (
+    <CaptionEditor items={items} labelFor={labelFor} selected={selected} onSelect={select} />
   );
   return (
     <>
@@ -193,26 +231,78 @@ function Preview({ items, labelFor }: PartProps) {
       {!book || !trim ? (
         <p className="muted">Choose a direction to see the journal.</p>
       ) : (
-        <BookPreview
-          count={book.pages.length}
-          aspect={trim.w / trim.h}
-          at={j.page}
-          onAt={(page) => set({ page })}
-          keyOf={book.keyOf}
-          render={book.picture}
-          describe={(i) => {
-            const page = book.pages[i]!;
-            if (page.kind === 'cover') return `Cover: ${book.title}`;
-            if (page.kind === 'back') return 'Back cover';
-            if (page.kind !== 'photos') return `Page ${i + 1}`;
-            const said = page.photos.map((p) => {
-              const c = book.input.captionOf(p.id);
-              return [c.line, c.place, c.date].filter(Boolean).join(', ') || 'no caption';
-            });
-            return `Page ${i + 1}: ${plural(page.photos.length, 'photo')} (${said.join('; ')})`;
-          }}
-        />
+        <>
+          <div className="journal-layout">
+            <BookPreview
+              count={book.pages.length}
+              aspect={trim.w / trim.h}
+              at={j.page}
+              onAt={(page) => set({ page })}
+              keyOf={book.keyOf}
+              render={book.picture}
+              overlay={(i) => {
+                const page = book.pages[i]!;
+                return (
+                  page.kind === 'photos' && (
+                    <PhotoSpots
+                      cells={layoutPage(page, trim, style, book.input.captionOf)}
+                      trim={trim}
+                      captionOf={book.input.captionOf}
+                      selected={selected}
+                      onPick={(id) => {
+                        setSelected(id);
+                        setSheet(true);
+                      }}
+                    />
+                  )
+                );
+              }}
+              describe={(i) => {
+                const page = book.pages[i]!;
+                if (page.kind === 'cover') return `Cover: ${book.title}`;
+                if (page.kind === 'back') return 'Back cover';
+                if (page.kind !== 'photos') return `Page ${i + 1}`;
+                const said = page.photos.map((p) => {
+                  const c = book.input.captionOf(p.id);
+                  return [c.line, c.place, c.date].filter(Boolean).join(', ') || 'no caption';
+                });
+                return `Page ${i + 1}: ${plural(page.photos.length, 'photo')} (${said.join('; ')})`;
+              }}
+            />
+            {!phone && (
+              <aside className="card journal-side" aria-label="Caption">
+                {editor}
+              </aside>
+            )}
+          </div>
+          <BookDownload
+            heading="Download journal"
+            trim={trim}
+            pages={book.pages.length}
+            draw={book.draw}
+            title={book.title}
+            fileName={book.title}
+            backdrop={LOOKS[style].backdrop}
+            warning={soft?.photos ? softText(soft) : null}
+            onSaved={() => {
+              useUnsaved.getState().mark('journal', false);
+              useUnsaved.getState().mark('notes', false);
+            }}
+          />
+          {phone && (
+            <BottomSheet title="Edit the captions" open={sheet} onOpenChange={setSheet}>
+              {editor}
+            </BottomSheet>
+          )}
+        </>
       )}
     </>
   );
 }
+
+const softText = ({ photos, pages }: { photos: number; pages: number[] }) => {
+  const list = pages.slice(0, 6).join(', ') + (pages.length > 6 ? '…' : '');
+  return `${plural(photos, 'photo')} may look soft in print, because the ${
+    photos === 1 ? 'original is' : 'originals are'
+  } small (page ${list}). More photos on a page, or a smaller page, makes them sharper.`;
+};

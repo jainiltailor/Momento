@@ -124,7 +124,8 @@ export function layoutPage(
     id: page.photos[i]!.id,
     photo,
     caption: { x: photo.x, y: photo.y + photo.h, w: photo.w, h: room },
-    tilt: tilt(page.photos[i]!.id),
+    // A wide photo turns less, so its corner stays off the caption.
+    tilt: tilt(page.photos[i]!.id) * Math.min(1, (60 * u) / photo.w),
     full: false,
     frame: null,
   }));

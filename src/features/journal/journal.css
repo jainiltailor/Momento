@@ -1,0 +1,123 @@
+.journal > .card {
+  margin-bottom: 1.1rem;
+}
+
+.journal-layout > .card,
+.journal-layout > .book-preview {
+  margin: 0;
+}
+
+.journal-layout {
+  display: grid;
+  gap: 1.1rem;
+  align-items: start;
+  margin-bottom: 1.1rem;
+}
+
+@media (min-width: 1000px) {
+  .journal-layout {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
+  .journal-side {
+    position: sticky;
+    top: 84px;
+    max-height: calc(100dvh - 100px);
+    overflow-y: auto;
+  }
+}
+
+.photo-spot {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.photo-spot:hover {
+  box-shadow: 0 0 0 2px rgb(110 160 240 / 70%);
+}
+
+.photo-spot.is-on {
+  box-shadow: 0 0 0 3px #4f8df0;
+}
+
+.ps-tag {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  max-width: calc(100% - 0.8rem);
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: rgb(20 22 40 / 82%);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.caption-editor {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.caption-editor p {
+  margin: 0;
+}
+
+.caption-editor .note-form {
+  margin-top: 0;
+}
+
+.ce-photo {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+}
+
+.ce-photo img {
+  width: 74px;
+  height: 74px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.ce-step {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.ce-step .btn {
+  min-width: 44px;
+}
+
+.app .caption-editor textarea {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  resize: none;
+}
+
+.ce-hide {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 40px;
+  font-size: 0.9rem;
+}
+
+.ce-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+
+.ce-foot p {
+  flex-basis: 100%;
+  font-size: 0.88rem;
+}

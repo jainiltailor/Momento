@@ -7,9 +7,9 @@ import { coverItem, type CoverChoice } from '../books/cover.ts';
 import type { DrawPage } from '../books/export.ts';
 import { bookPhotos } from '../books/photos.ts';
 import type { MediaItem } from '../media/types.ts';
-import { dateText, type PhotoLabel } from '../notes/store.ts';
+import { dateText, type PhotoLabel, type PhotoNote } from '../notes/store.ts';
 import { drawJournalPage, type JournalInput } from './draw.ts';
-import type { Caption } from './layout.ts';
+import { layoutPage, type Caption } from './layout.ts';
 import { planJournal, type JournalPage, type JournalStyleId, type PerPage } from './plan.ts';
 
 export interface JournalChoices {
@@ -31,13 +31,43 @@ export interface Journal {
   picture: (i: number, width: number) => Promise<Blob>;
 }
 
-export function captionFrom(label: PhotoLabel): Caption {
-  return { line: '', place: label.place, date: dateText(label.date), hidden: false };
+export function captionFrom(label: PhotoLabel, note?: PhotoNote): Caption {
+  return {
+    line: note?.line?.trim() ?? '',
+    place: label.place,
+    date: dateText(label.date),
+    hidden: !!note?.hidden,
+  };
+}
+
+/** What a caption still lacks, or null. One left out on purpose lacks nothing. */
+export function missing(c: Caption): 'place and date' | 'place' | 'date' | null {
+  if (c.hidden || (c.place && c.date)) return null;
+  return !c.place && !c.date ? 'place and date' : c.place ? 'date' : 'place';
+}
+
+/** Pages where a photo has too few pixels to print sharply (under 150 DPI). */
+export function softPages(j: Journal): { photos: number; pages: number[] } {
+  let photos = 0;
+  const pages = new Set<number>();
+  j.pages.forEach((page, i) => {
+    if (page.kind !== 'photos') return;
+    for (const c of layoutPage(page, j.input.trim, j.input.style, j.input.captionOf)) {
+      const item = j.input.photo(c.id);
+      if (!item?.width || !item.height) continue;
+      const dpi = Math.min(item.width / c.photo.w, item.height / c.photo.h) * 25.4;
+      if (dpi >= 150) continue;
+      photos += 1;
+      pages.add(i + 1);
+    }
+  });
+  return { photos, pages: [...pages] };
 }
 
 export function buildJournal(
   items: readonly MediaItem[],
   labelFor: (item: MediaItem) => PhotoLabel,
+  notes: Record<string, PhotoNote>,
   o: JournalChoices,
 ): Journal {
   const photos = bookPhotos(items, labelFor);
@@ -59,7 +89,7 @@ export function buildJournal(
     cover: front,
     extras,
     photo: (id) => byId.get(id),
-    captionOf: (id) => captionFrom(labelFor(byId.get(id)!)),
+    captionOf: (id) => captionFrom(labelFor(byId.get(id)!), notes[id]),
   };
   const pages = planJournal(photos, o.trim, o.perPage);
   const base = `journal|${o.style}|${o.trim.w}x${o.trim.h}`;

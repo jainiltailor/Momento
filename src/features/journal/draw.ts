@@ -559,7 +559,7 @@ function material(p: PageArt, style: JournalStyleId) {
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (style === 'travel' || style === 'midnight') {
-    over(noiseTile(90, 300, 320, mm(1.1)), 0.34);
+    over(noiseTile(90, 300, 320, mm(0.8)), 0.17);
     over(noiseTile(120, 240, 321, mm(0.45)), 0.22);
   } else over(noiseTile(256, 200, 322, mm(0.2)), style === 'field' ? 0.32 : 0.16);
   if (style === 'field') over(noiseTile(60, 200, 323, mm(1.4)), 0.2);

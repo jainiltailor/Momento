@@ -1,0 +1,12 @@
+feat(m36): edit every caption in the journal preview, then print or save it
+
+- Tap a photo in the preview to write a line, set its place and date, or
+  leave its caption out. The page redraws as you type, and the book turns to
+  the photo when a new date moves it
+- "Next missing" goes to the next photo without a place or date; one place
+  can be used for a whole day; every change can be undone, typing in one go
+- "Download journal": print PDF (300 DPI, 3 mm bleed), a lighter digital PDF
+  or an offline page-turning file, with a warning that names the pages where
+  a photo is too small to print sharply
+- Captions share the places and dates of the Stamps tab. Smoother leather
+  grain on both kinds of book
