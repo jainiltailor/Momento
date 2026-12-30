@@ -88,19 +88,60 @@ export function chaptersByPlace(photos: readonly BookPhoto[], most = 14): Chapte
   return regions.length <= most * 1.5 ? regions : wider('country');
 }
 
-/** Chapters as the trip went: a new one each time the place changes. */
-export function chaptersInOrder(photos: readonly BookPhoto[]): Chapter[] {
+type Level = 'place' | 'region' | 'country';
+
+/** Photos one after another that belong together. One without a place joins the day around it. */
+function runsBy(photos: readonly BookPhoto[], level: Level): BookPhoto[][] {
   const runs: BookPhoto[][] = [];
   const key = (p: BookPhoto) =>
-    p.label.place ? `${p.label.place}|${p.label.country}` : `~${blankName(p)}`;
+    p.label.place
+      ? `${p.label[level] || p.label.country || p.label.place}|${p.label.country}`
+      : `~${blankName(p)}`;
   for (const p of photos) {
     const run = runs.at(-1);
-    if (run && key(run[0]!) === key(p)) run.push(p);
+    const last = run?.at(-1);
+    const sameDay = last?.label.date && p.label.date && num(last.label.date) === num(p.label.date);
+    if (run && (key(run[0]!) === key(p) || (sameDay && !p.label.place))) run.push(p);
     else runs.push([p]);
   }
-  return build(new Map(runs.map((r, i) => [String(i), r])), (p) =>
-    [p.label.region, p.label.country].filter(Boolean).join(', '),
-  );
+  return runs;
+}
+
+function byMonth(photos: readonly BookPhoto[]): Chapter[] {
+  const map = new Map<string, BookPhoto[]>();
+  for (const p of photos) map.set(blankName(p), [...(map.get(blankName(p)) ?? []), p]);
+  return [...map].map(([title, list]) => ({
+    title,
+    where: '',
+    when: dateSpan(list.map((p) => p.label)),
+    photos: list,
+  }));
+}
+
+/**
+ * Chapters as the trip went, never out of order: a new one each time the city
+ * changes. When that would make a chapter of every other photo, by region,
+ * then country, then month.
+ */
+export function chaptersInOrder(photos: readonly BookPhoto[]): Chapter[] {
+  const few = (n: number) => n <= 6 || (n <= 24 && photos.length / n >= 2.5);
+  for (const level of ['place', 'region', 'country'] as const) {
+    const runs = runsBy(photos, level);
+    if (!few(runs.length)) continue;
+    return runs.map((run) => {
+      const l = run[0]!.label;
+      const title = l.place ? l[level] || l.country || l.place : blankName(run[0]!);
+      const around =
+        level === 'place' ? [l.region, l.country] : level === 'region' ? [l.country] : [];
+      return {
+        title,
+        where: around.filter((x) => x && x !== title).join(', '),
+        when: dateSpan(run.map((p) => p.label)),
+        photos: run,
+      };
+    });
+  }
+  return byMonth(photos);
 }
 
 export interface Totals {

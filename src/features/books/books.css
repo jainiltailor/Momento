@@ -142,6 +142,10 @@
   gap: 1rem;
 }
 
+.journal > .card {
+  margin-bottom: 1.1rem;
+}
+
 /* Leafing through */
 .book-preview {
   padding: 1.5rem 1rem 1rem;

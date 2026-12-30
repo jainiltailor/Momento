@@ -12,9 +12,10 @@ const TAB_LABEL: Record<ModuleId, string> = {
   album: 'E-album',
   post: 'Post',
   stamps: 'Stamps',
+  journal: 'Journal',
 };
 
-/** Overview, Story video, Story image, E-album, Post and Stamps, one tap away; each keeps its work. */
+/** Overview, Story video, Story image, E-album, Post, Stamps and Journal, one tap away; each keeps its work. */
 export function ModuleTabs({ current, onGo }: ModuleTabsProps) {
   const pending = useUnsaved((s) => s.pending);
   const tabs: Array<{ id: ModuleId | 'create'; label: string }> = [

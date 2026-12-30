@@ -10,7 +10,7 @@ import { useUnsaved } from '../output/unsaved.ts';
 import { useProject } from '../project/store.ts';
 import type { PageOrientation, PageSize } from '../album/layouts.ts';
 
-export type ModuleId = 'post' | 'album' | 'story' | 'image' | 'stamps';
+export type ModuleId = 'post' | 'album' | 'story' | 'image' | 'stamps' | 'journal';
 export type ModuleStatus = 'new' | 'ready' | 'saved';
 
 /** A module is new until it has options, ready while they are not downloaded, then saved. */
@@ -173,6 +173,11 @@ export const MODULES: ModuleCard[] = [
     id: 'stamps',
     title: 'Stamps',
     text: 'Every photo as a realistic postage stamp, with its place and date.',
+  },
+  {
+    id: 'journal',
+    title: 'Momento Journal',
+    text: 'All your photos in one book to print and keep, each with its place and date.',
   },
 ];
 

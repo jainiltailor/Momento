@@ -34,7 +34,9 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
   const setContext = useProject((s) => s.setContext);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const anyMade = MODULES.some((m) => m.id !== 'stamps' && statusOf(pending, m.id) !== 'new');
+  const anyMade = MODULES.some(
+    (m) => m.id !== 'stamps' && m.id !== 'journal' && statusOf(pending, m.id) !== 'new',
+  );
 
   const makeAll = async () => {
     setNote(null);
