@@ -491,8 +491,9 @@ export function HomeScreen({ onStart }: HomeScreenProps) {
       <section className="home-private">
         <h2>Private by design</h2>
         <p>
-          Your photos never leave your device. Nothing is uploaded and nothing is stored: refresh
-          the page and everything is gone.
+          Your photos never leave your device, and nothing is stored: refresh the page and
+          everything is gone. To name exact places on stamps and in the journal, Wikipedia is sent
+          the location of a photo, never the photo. You can turn that off there.
         </p>
       </section>
     </main>

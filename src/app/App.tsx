@@ -199,7 +199,7 @@ export function App() {
       )}
       <Toasts />
       <footer className="app-footer">
-        <p>Momento runs entirely in your browser. No uploads, no storage, no tracking.</p>
+        <p>Your photos stay in your browser: never uploaded, never stored. No tracking.</p>
       </footer>
     </div>
   );

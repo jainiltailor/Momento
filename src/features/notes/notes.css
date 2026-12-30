@@ -67,8 +67,7 @@
 }
 
 /* Exact places */
-.ep,
-.ep-ask {
+.ep {
   display: grid;
   gap: 0.6rem;
   width: 100%;
@@ -77,15 +76,9 @@
   border-radius: var(--radius-sm);
 }
 
-.ep p,
-.ep-ask p {
+.ep p {
   margin: 0;
   font-size: 0.9rem;
-}
-
-.exact-bar .ep-ask {
-  padding: 0;
-  border: 0;
 }
 
 .ep-row {
@@ -94,10 +87,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-}
-
-.ep-ask .ep-row {
-  justify-content: flex-start;
 }
 
 .app .ep-row input {
@@ -142,6 +131,10 @@
 
 .ep-list small {
   grid-column: 1 / -1;
+}
+
+.exact-bar > span:first-child {
+  flex: 1 1 18rem;
 }
 
 .exact-bar {

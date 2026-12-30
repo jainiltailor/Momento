@@ -1,7 +1,7 @@
 /**
- * Exact places (London Eye, not just London), looked up on Wikipedia and only
- * when the user asks. What is sent: a photo's coordinates, or the words typed.
- * Never the photo.
+ * Exact places (London Eye, not just London), looked up on Wikipedia unless
+ * the user turns it off. What is sent: a photo's coordinates, or the words
+ * typed. Never the photo.
  */
 import { nearestPlace, type Cities, type Place } from './lookup.ts';
 

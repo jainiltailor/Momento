@@ -1,34 +1,7 @@
 import { useEffect, useState } from 'react';
 import { distanceText, findSpots, placeOf, spotsNear, type Spot } from './exact.ts';
 import type { Place } from './lookup.ts';
-import { loadCities, usePlaces } from './store.ts';
-
-/** Said once, before anything is sent. */
-export function AskFirst({ onYes, onNo }: { onYes?: () => void; onNo: () => void }) {
-  return (
-    <div className="ep-ask">
-      <p>
-        To find exact places, Momento asks Wikipedia. It sends the photo's location or the words you
-        type, never the photo itself.
-      </p>
-      <div className="ep-row">
-        <button
-          type="button"
-          className="btn btn-sm btn-primary"
-          onClick={() => {
-            usePlaces.setState({ mayAsk: true });
-            onYes?.();
-          }}
-        >
-          OK, look it up
-        </button>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={onNo}>
-          Not now
-        </button>
-      </div>
-    </div>
-  );
-}
+import { loadCities } from './store.ts';
 
 interface ExactPlaceProps {
   /** Where the photo was taken, when that is known. */
@@ -39,7 +12,6 @@ interface ExactPlaceProps {
 
 /** Landmarks near a photo, and a search by name. */
 export function ExactPlace({ gps, onChoose, onClose }: ExactPlaceProps) {
-  const mayAsk = usePlaces((s) => s.mayAsk);
   const [text, setText] = useState('');
   const [spots, setSpots] = useState<Spot[] | null>(null);
   const [state, setState] = useState<'idle' | 'looking' | 'failed'>(gps ? 'looking' : 'idle');
@@ -48,7 +20,7 @@ export function ExactPlace({ gps, onChoose, onClose }: ExactPlaceProps) {
   const lon = gps?.lon;
 
   useEffect(() => {
-    if (!mayAsk || lat === undefined || lon === undefined) return;
+    if (lat === undefined || lon === undefined) return;
     let live = true;
     spotsNear(lat, lon)
       .then((found) => {
@@ -60,9 +32,7 @@ export function ExactPlace({ gps, onChoose, onClose }: ExactPlaceProps) {
     return () => {
       live = false;
     };
-  }, [mayAsk, lat, lon]);
-
-  if (!mayAsk) return <AskFirst onNo={onClose} />;
+  }, [lat, lon]);
 
   const search = async () => {
     if (text.trim().length < 2) return;
@@ -128,7 +98,7 @@ export function ExactPlace({ gps, onChoose, onClose }: ExactPlaceProps) {
         </ul>
       )}
       <div className="ep-row">
-        <small className="muted">Places from Wikipedia</small>
+        <small className="muted">Places from Wikipedia. It gets the words you type.</small>
         <button type="button" className="btn btn-sm btn-ghost" onClick={onClose}>
           Close
         </button>
