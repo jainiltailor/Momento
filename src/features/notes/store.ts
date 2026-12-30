@@ -1,31 +1,39 @@
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import type { MediaItem } from '../media/types.ts';
+import { useUnsaved } from '../output/unsaved.ts';
+import type { Place } from '../places/lookup.ts';
 
 /** What the user added or changed about one photo. Memory only. */
 export interface PhotoNote {
-  /** '' means the user cleared it on purpose. */
-  place?: string;
+  /** Typed or chosen; an empty name means the place was taken off on purpose. */
+  place?: Place;
+  /** 'YYYY-MM-DD'; '' means the date was taken off on purpose. */
+  date?: string;
 }
 
 interface NotesState {
   byId: Record<string, PhotoNote>;
-  setPlace: (ids: readonly string[], place: string) => void;
+  /** undefined goes back to what the photo says. */
+  change: (ids: readonly string[], patch: PhotoNote) => void;
   reset: () => void;
 }
 
 /**
- * Places the user typed for their photos, shared by every tab that prints
- * them, so nobody types the same place twice.
+ * Places and dates the user gave their photos, shared by every tab that
+ * prints them, so nobody types the same thing twice.
  */
 export const useNotes = create<NotesState>((set) => ({
   byId: {},
-  setPlace: (ids, place) =>
+  change: (ids, patch) => {
+    // Typed places would be lost on leaving: warn until something is downloaded.
+    useUnsaved.getState().mark('notes', true);
     set((s) => {
       const byId = { ...s.byId };
-      for (const id of ids) byId[id] = { ...byId[id], place };
+      for (const id of ids) byId[id] = { ...byId[id], ...patch };
       return { byId };
-    }),
+    });
+  },
   reset: () => set({ byId: {} }),
 }));
 
@@ -33,27 +41,57 @@ onStartOver(() => useNotes.getState().reset());
 
 export interface PhotoLabel {
   place: string;
-  /** Day, month and year, or null when the photo doesn't say. */
+  region: string;
+  country: string;
+  /** Day, month and year, or null when nobody knows. */
   date: { day: number; month: string; year: number } | null;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
-/**
- * The place and date to print for a photo. The date is only ever the one in
- * the photo itself: a file's saved date is often the day it was copied.
- */
-export function labelOf(
-  item: Pick<MediaItem, 'takenAt' | 'dateSource'>,
-  note?: PhotoNote,
-): PhotoLabel {
-  const d = item.dateSource === 'metadata' ? new Date(item.takenAt) : null;
+type Dated = Pick<MediaItem, 'takenAt' | 'dateSource'>;
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** The day a photo was taken as 'YYYY-MM-DD', or '' when it isn't known. */
+export function dayOf(item: Dated, note?: PhotoNote): string {
+  if (note?.date !== undefined) return note.date;
+  // A file's saved date is often the day it was copied, so it never counts.
+  if (item.dateSource !== 'metadata') return '';
+  const d = new Date(item.takenAt);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** For putting photos in order: a date the user gave wins over the file's. */
+export function timeOf(item: Dated, note?: PhotoNote): number {
+  if (!note?.date || note.date === dayOf(item)) return item.takenAt;
+  const [y, m, d] = note.date.split('-').map(Number);
+  return new Date(y!, m! - 1, d, 12).getTime();
+}
+
+/** The place and date to print for a photo. Unknown parts stay empty, never guessed. */
+export function labelOf(item: Dated, note?: PhotoNote, found?: Place | null): PhotoLabel {
+  const p = note?.place ?? found ?? null;
+  const [y, m, d] = dayOf(item, note).split('-').map(Number);
   return {
-    place: (note?.place ?? '').trim(),
-    date:
-      d && !Number.isNaN(d.getTime())
-        ? { day: d.getDate(), month: MONTHS[d.getMonth()]!, year: d.getFullYear() }
-        : null,
+    place: p?.name.trim() ?? '',
+    region: p?.region ?? '',
+    country: p?.country ?? '',
+    date: y && m && d ? { day: d, month: MONTHS[m - 1]!, year: y } : null,
   };
 }
 

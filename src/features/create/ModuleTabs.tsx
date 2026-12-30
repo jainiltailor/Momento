@@ -24,7 +24,7 @@ export function ModuleTabs({ current, onGo }: ModuleTabsProps) {
   return (
     <nav className="module-tabs" aria-label="What you're making">
       {tabs.map((t) => {
-        const status = t.id === 'create' || t.id === 'stamps' ? null : statusOf(pending, t.id);
+        const status = t.id === 'create' ? null : statusOf(pending, t.id);
         return (
           <button
             key={t.id}

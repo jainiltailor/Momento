@@ -1,0 +1,67 @@
+.note-form {
+  display: grid;
+  gap: 0.45rem;
+  justify-items: start;
+  margin-top: 1rem;
+}
+
+.nf-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.nf-hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.nf-place {
+  position: relative;
+  display: grid;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.app .note-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+}
+
+.nf-list {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-lift);
+}
+
+.nf-list button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.nf-list button:hover,
+.nf-list button.is-on {
+  background: var(--accent-soft);
+}
+
+.nf-list small {
+  color: var(--ink-3);
+}

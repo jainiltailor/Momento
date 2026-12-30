@@ -13,7 +13,7 @@ interface StampPanelProps {
   targets: MediaItem[];
   total: number;
   labelFor: (item: MediaItem) => PhotoLabel;
-  /** Fields for the place (and later the date) of the selected stamps. */
+  /** Fields for the place and date of the selected stamps. */
   details?: React.ReactNode;
 }
 
@@ -60,6 +60,8 @@ export function StampPanel({ targets, total, labelFor, details }: StampPanelProp
           : 'Changes here apply to every stamp. Tap stamps to change only those.'}
       </p>
 
+      {details}
+
       <fieldset className="sp-group">
         <legend>Design</legend>
         <div className="design-tiles">
@@ -87,8 +89,6 @@ export function StampPanel({ targets, total, labelFor, details }: StampPanelProp
       </fieldset>
 
       {airmail.length > 0 && <AirmailColors item={airmail[0]!} />}
-
-      {details}
 
       <div className="sp-group">
         <label className="sp-check">

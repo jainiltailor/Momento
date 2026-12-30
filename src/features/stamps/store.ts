@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
-import { sortByDate, useMedia } from '../media/store.ts';
+import { useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
+import { timeOf, useNotes } from '../notes/store.ts';
+import { useUnsaved } from '../output/unsaved.ts';
 import { applyFocus } from '../people/focus.ts';
 import { DEFAULT_STYLE, DESIGNS, type StampStyle } from './types.ts';
 
@@ -36,8 +38,10 @@ const without = (o: Partial<StampStyle>, keys: ReadonlyArray<keyof StampStyle>) 
   ) as Partial<StampStyle>;
 
 export const useStamps = create<StampsState>((set, get) => {
-  const step = (next: Partial<Snapshot>) =>
+  const step = (next: Partial<Snapshot>) => {
+    useUnsaved.getState().mark('stamps', true);
     set((s) => ({ ...next, past: [...s.past.slice(1 - MAX_PAST), { all: s.all, byId: s.byId }] }));
+  };
   return {
     all: DEFAULT_STYLE,
     byId: {},
@@ -105,5 +109,8 @@ export const styleOf = (s: Snapshot, id: string): StampStyle => ({ ...s.all, ...
 
 /** Every photo becomes a stamp, oldest first. Videos are left out. */
 export function stampItems(items: readonly MediaItem[] = useMedia.getState().items): MediaItem[] {
-  return sortByDate(applyFocus(items.filter((i) => i.kind === 'image' && i.status === 'ready')));
+  const notes = useNotes.getState().byId;
+  return applyFocus(items.filter((i) => i.kind === 'image' && i.status === 'ready')).sort(
+    (a, b) => timeOf(a, notes[a.id]) - timeOf(b, notes[b.id]) || a.name.localeCompare(b.name),
+  );
 }

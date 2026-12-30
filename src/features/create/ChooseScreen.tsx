@@ -34,7 +34,7 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
   const setContext = useProject((s) => s.setContext);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const anyMade = MODULES.some((m) => statusOf(pending, m.id) !== 'new');
+  const anyMade = MODULES.some((m) => m.id !== 'stamps' && statusOf(pending, m.id) !== 'new');
 
   const makeAll = async () => {
     setNote(null);
@@ -119,10 +119,7 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
             >
               <h2>{m.title}</h2>
               <p>{m.text}</p>
-              {/* Stamps are always ready: they need no making. */}
-              {m.id !== 'stamps' && (
-                <span className={`module-status is-${status}`}>{STATUS_LABEL[status]}</span>
-              )}
+              <span className={`module-status is-${status}`}>{STATUS_LABEL[status]}</span>
             </button>
           );
         })}

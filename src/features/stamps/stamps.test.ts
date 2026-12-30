@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { labelOf } from '../notes/store.ts';
+import type { MediaItem } from '../media/types.ts';
+import { labelOf, type PhotoLabel } from '../notes/store.ts';
 import { AIRMAIL_DEFAULT, borderFrom, companion, contrast, photoInks, textInk } from './colors.ts';
+import { stampFileName, zipStamps } from './download.ts';
 import { edgePoints, hashId, photoCrop, sharpness } from './geometry.ts';
 import { pickSpot } from './postmark.ts';
 import { toneCurve } from './print.ts';
@@ -69,9 +71,12 @@ describe('place and date', () => {
   });
   it('leaves the place blank until there is one', () => {
     expect(labelOf({ takenAt: taken, dateSource: 'file' }).place).toBe('');
-    expect(labelOf({ takenAt: taken, dateSource: 'file' }, { place: ' Surat ' }).place).toBe(
-      'Surat',
-    );
+    expect(
+      labelOf(
+        { takenAt: taken, dateSource: 'file' },
+        { place: { name: ' Surat ', region: '', country: '' } },
+      ).place,
+    ).toBe('Surat');
   });
 });
 
@@ -176,5 +181,51 @@ describe('choosing designs', () => {
   it('gives each photo its own steady seed', () => {
     expect(hashId('m1')).toBe(hashId('m1'));
     expect(hashId('m1')).not.toBe(hashId('m2'));
+  });
+});
+
+describe('downloading every stamp', () => {
+  const item = (id: string) => ({ id, name: `${id}.jpg` }) as MediaItem;
+  const label: PhotoLabel = {
+    place: 'São Paulo',
+    region: '',
+    country: 'Brazil',
+    date: { day: 3, month: 'May', year: 2026 },
+  };
+  const blob = (size: number) =>
+    ({ size, arrayBuffer: async () => new ArrayBuffer(size) }) as unknown as Blob;
+
+  it('names files in order, by place and date, and copes with blanks', () => {
+    expect(stampFileName(11, label, 'jpg')).toBe('012-sao-paulo-2026-05-03.jpg');
+    expect(stampFileName(0, { place: '', region: '', country: '', date: null }, 'png')).toBe(
+      '001.png',
+    );
+  });
+
+  it('splits a large set into parts and loses none, even if one stamp fails', async () => {
+    const parts: number[] = [];
+    let last = false;
+    const failed = await zipStamps({
+      items: ['a', 'b', 'c', 'd', 'e', 'f'].map(item),
+      styleFor: () => DEFAULT_STYLE,
+      labelFor: () => label,
+      format: 'jpg',
+      signal: new AbortController().signal,
+      maxBytes: 2600,
+      onProgress: () => undefined,
+      onPart: async (p) => {
+        parts.push(p.stamps);
+        last = p.last;
+        return true;
+      },
+      make: async (i) => {
+        if (i.id === 'c') throw new Error('broken');
+        return blob(1000);
+      },
+    });
+    expect(failed).toBe(1);
+    expect(parts.reduce((a, b) => a + b, 0)).toBe(5);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(last).toBe(true);
   });
 });

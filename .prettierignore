@@ -9,3 +9,4 @@ public/ffmpeg
 server/**/bin
 server/**/obj
 server/**/TestResults
+src/features/places/cities.json

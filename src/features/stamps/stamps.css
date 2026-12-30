@@ -16,6 +16,53 @@
   gap: 0.5rem;
 }
 
+.stamps-blank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.stamps-blank span {
+  flex: 1 1 20rem;
+}
+
+/* Two classes, so later files' card and notice rules don't win. */
+.app .stamp-download,
+.app .stamps-blank {
+  margin: 0 0 1.1rem;
+}
+
+.app .stamp-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+}
+
+.stamp-download > div {
+  flex: 1 1 16rem;
+}
+
+.stamp-download h2 {
+  font-size: 1.15rem;
+  margin: 0;
+}
+
+.stamp-download p {
+  margin: 0;
+}
+
+.stamp-download select {
+  min-height: 44px;
+  padding: 0.4rem 0.6rem;
+}
+
+.sd-line {
+  flex-basis: 100%;
+}
+
 .stamps-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 330px;
@@ -241,12 +288,6 @@
   gap: 0.6rem;
   min-height: 36px;
   font-size: 0.88rem;
-}
-
-.sp-place input {
-  min-height: 44px;
-  padding: 0.5rem 0.75rem;
-  width: 100%;
 }
 
 .stamp-panel > .sp-hint {

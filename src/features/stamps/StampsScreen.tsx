@@ -5,9 +5,12 @@ import { PickerPanel } from '../media/PickerPanel.tsx';
 import '../media/media.css';
 import { useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
-import { dateText, labelOf, useNotes } from '../notes/store.ts';
+import { PlaceDateForm } from '../notes/PlaceDateForm.tsx';
+import { dateText, useNotes } from '../notes/store.ts';
+import { useLabels } from '../notes/useLabels.ts';
 import { BottomSheet } from '../output/ResultsChrome.tsx';
 import { useFocus } from '../people/focus.ts';
+import { StampDownload } from './StampDownload.tsx';
 import { StampImage } from './StampImage.tsx';
 import { StampPanel } from './StampPanel.tsx';
 import { StampViewer } from './StampViewer.tsx';
@@ -20,14 +23,16 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
   const pending = useMedia((s) => s.pending);
   const addFiles = useMedia((s) => s.addFiles);
   useFocus((s) => s.ids);
-  const notes = useNotes((s) => s.byId);
+  // A new date moves a stamp to its place in the order.
+  useNotes((s) => s.byId);
   const s = useStamps();
   const phone = useMatchMedia(PHONE);
   const [sheet, setSheet] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
 
   const stamps = stampItems(items);
-  const labelFor = (item: MediaItem) => labelOf(item, notes[item.id]);
+  const labelFor = useLabels(stamps);
+  const blank = stamps.filter((i) => !labelFor(i).place);
   const chosen = stamps.filter((i) => s.selected.includes(i.id));
   const targets = chosen.length ? chosen : stamps;
   const viewed = stamps.find((i) => i.id === viewing);
@@ -43,9 +48,7 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
       total={stamps.length}
       labelFor={labelFor}
       details={
-        chosen.length > 0 && (
-          <PlaceField key={chosen.map((i) => i.id).join()} items={chosen} labelFor={labelFor} />
-        )
+        chosen.length > 0 && <PlaceDateForm items={chosen} all={stamps} labelFor={labelFor} />
       }
     />
   );
@@ -90,6 +93,26 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
               </button>
             </div>
           </div>
+          {blank.length > 0 && (
+            <div className="notice stamps-blank">
+              <span>
+                {blank.length === stamps.length && isAndroid()
+                  ? 'Android hides where photos were taken from websites, so the place is blank. Add places here, or use a computer to have them filled in.'
+                  : `${plural(blank.length, 'stamp')} ${blank.length === 1 ? 'has' : 'have'} no place, because the photo doesn't say. Leave it blank, or add one.`}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  s.select(blank.map((i) => i.id));
+                  setSheet(true);
+                }}
+              >
+                Select {blank.length === 1 ? 'it' : 'them'}
+              </button>
+            </div>
+          )}
+          <StampDownload items={stamps} />
           <div className="stamps-layout">
             <ul className="stamp-grid">
               {stamps.map((item) => {
@@ -150,43 +173,4 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-function PlaceField({
-  items,
-  labelFor,
-}: {
-  items: MediaItem[];
-  labelFor: (item: MediaItem) => { place: string };
-}) {
-  const setPlace = useNotes((s) => s.setPlace);
-  const places = new Set(items.map((i) => labelFor(i).place));
-  const [text, setText] = useState(places.size === 1 ? [...places][0]! : '');
-  const save = () => {
-    if (places.size > 1 && !text.trim()) return;
-    setPlace(
-      items.map((i) => i.id),
-      text.trim(),
-    );
-  };
-  return (
-    <form
-      className="sp-group sp-place"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save();
-      }}
-    >
-      <label htmlFor="stamp-place" className="sp-label">
-        Place
-      </label>
-      <input
-        id="stamp-place"
-        type="text"
-        maxLength={60}
-        value={text}
-        placeholder={places.size > 1 ? 'Different places' : 'Blank: tap to add one'}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={save}
-      />
-    </form>
-  );
-}
+const isAndroid = () => /Android/i.test(navigator.userAgent);
