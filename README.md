@@ -156,6 +156,8 @@ and Journal.
 - **Place and date** come from the photo. City names are found on the device,
   in a list of 46,569 places; what isn't known stays blank, and you can add or
   change it.
+- **Exact places**, if you ask: the London Eye instead of London. Momento looks
+  up landmarks by each photo on Wikipedia, or you search by name.
 - **Download all stamps** as a 4K ZIP (JPG, or PNG with see-through edges).
 - **Download stamp book**: five styles (Heritage cloth, Collector, Traveller,
   Royal leather, Gallery), any page size and direction, your cover photo,
@@ -223,6 +225,10 @@ Media is processed on the device, kept in memory only, and cleared on
 refresh, on close or with Start over. There are no accounts, no analytics,
 no local storage and no third-party scripts. Outputs are download-only;
 nothing is posted for you.
+
+**Exact places** are the one thing looked up elsewhere, and only after you
+agree: Wikipedia is sent a photo's location or the words you type, never the
+photo.
 
 ## Requirements
 
@@ -384,7 +390,7 @@ src/
   features/books/     What both books share: size, cover, preview, PDF and HTML files
   features/crop/      Crop and turn photos before anything is made
   features/notes/     Places, dates and lines the user adds to photos
-  features/places/    City names from coordinates, on the device
+  features/places/    City names on the device; exact places from Wikipedia, if asked
   features/music/     Song decoding, BPM, beats, sections, best part per length
   features/story/     Story video: cut plan, templates, effects, preview, audio, MP4
   features/google/    Google Photos picker flow (talks to the local server)
@@ -484,6 +490,7 @@ never pushes. On Windows, run it from Git Bash.
 | 41. Stamp book                                               | Done   |
 | 42. Momento Journal                                          | Done   |
 | 43. Crop after upload, photos added later                    | Done   |
+| 44. Exact places                                             | Done   |
 
 ## Install and offline
 
@@ -495,7 +502,8 @@ make; those stay in the page's memory as before.
 
 ## Credits
 
-City names: [GeoNames](https://www.geonames.org), CC BY 4.0.
+City names: [GeoNames](https://www.geonames.org), CC BY 4.0. Exact places:
+[Wikipedia](https://www.wikipedia.org).
 
 ## Privacy details
 

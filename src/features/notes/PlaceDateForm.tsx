@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import { plural } from '../../lib/format.ts';
 import type { MediaItem } from '../media/types.ts';
-import { placeLine, suggestPlaces, type Place } from '../places/lookup.ts';
+import { ExactPlace } from '../places/ExactPlace.tsx';
+import { fold, placeLine, suggestPlaces, type Place } from '../places/lookup.ts';
 import { loadCities, usePlaces } from '../places/store.ts';
 import { dayOf, useNotes, type PhotoLabel } from './store.ts';
 import './notes.css';
@@ -20,6 +21,8 @@ const same = <T,>(v: T[]): T | null => (v.length && v.every((x) => x === v[0]) ?
 export function PlaceDateForm({ items, all, labelFor }: PlaceDateFormProps) {
   const notes = useNotes((s) => s.byId);
   const change = useNotes((s) => s.change);
+  const changeEach = useNotes((s) => s.changeEach);
+  const [finding, setFinding] = useState<string | null>(null);
   const id = useId();
   const ids = items.map((i) => i.id);
   const days = items.map((i) => dayOf(i, notes[i.id]));
@@ -34,7 +37,7 @@ export function PlaceDateForm({ items, all, labelFor }: PlaceDateFormProps) {
     const l = labelFor(first);
     change(
       sameDay.map((i) => i.id),
-      { place: { name: l.place, region: l.region, country: l.country } },
+      { place: { name: l.place, region: l.region, country: l.country, city: l.city } },
     );
   };
 
@@ -45,8 +48,46 @@ export function PlaceDateForm({ items, all, labelFor }: PlaceDateFormProps) {
         id={`${id}-place`}
         value={place ?? ''}
         mixed={place === null}
-        onSave={(p) => change(ids, { place: p })}
+        onSave={(p, typed) => {
+          if (!typed || !p.name) {
+            change(ids, { place: p });
+            return;
+          }
+          // A name of the user's own, somewhere in the city the photo is from.
+          changeEach(
+            Object.fromEntries(
+              items.map((i) => {
+                const l = labelFor(i);
+                const city = l.city || l.place;
+                return [
+                  i.id,
+                  {
+                    place:
+                      city && fold(city) !== fold(p.name)
+                        ? { name: p.name, region: l.region, country: l.country, city }
+                        : p,
+                  },
+                ];
+              }),
+            ),
+          );
+        }}
       />
+      {finding === ids.join() ? (
+        <ExactPlace
+          key={ids.join()}
+          gps={items.length === 1 ? first.gps : undefined}
+          onChoose={(p) => {
+            change(ids, { place: p });
+            setFinding(null);
+          }}
+          onClose={() => setFinding(null)}
+        />
+      ) : (
+        <button type="button" className="btn btn-sm" onClick={() => setFinding(ids.join())}>
+          Find exact place
+        </button>
+      )}
       <label className="nf-label" htmlFor={`${id}-date`}>
         Date
       </label>
@@ -80,7 +121,7 @@ interface PlaceFieldProps {
   id: string;
   value: string;
   mixed: boolean;
-  onSave: (place: Place) => void;
+  onSave: (place: Place, typed: boolean) => void;
 }
 
 function PlaceField({ id, value, mixed, onSave }: PlaceFieldProps) {
@@ -93,11 +134,11 @@ function PlaceField({ id, value, mixed, onSave }: PlaceFieldProps) {
   }, [open]);
   const found = open && cities && text !== value ? suggestPlaces(cities, text) : [];
 
-  const save = (p: Place) => {
+  const save = (p: Place, typed = false) => {
     setText(p.name);
     setOpen(false);
     setAt(-1);
-    onSave(p);
+    onSave(p, typed);
   };
   const typed = () => {
     const name = text.trim();
@@ -105,7 +146,10 @@ function PlaceField({ id, value, mixed, onSave }: PlaceFieldProps) {
       setOpen(false);
       return;
     }
-    save({ name, region: '', country: '' });
+    // A city typed in full is that city, chosen from the list or not.
+    const known = cities && suggestPlaces(cities, name, 1)[0];
+    if (known && fold(known.name) === fold(name)) save(known);
+    else save({ name, region: '', country: '' }, true);
   };
 
   return (

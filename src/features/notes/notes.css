@@ -65,3 +65,90 @@
 .nf-list small {
   color: var(--ink-3);
 }
+
+/* Exact places */
+.ep,
+.ep-ask {
+  display: grid;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.ep p,
+.ep-ask p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.exact-bar .ep-ask {
+  padding: 0;
+  border: 0;
+}
+
+.ep-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ep-ask .ep-row {
+  justify-content: flex-start;
+}
+
+.app .ep-row input {
+  flex: 1 1 8rem;
+  width: auto;
+  min-width: 0;
+}
+
+.ep-list {
+  display: grid;
+  max-height: 300px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ep-list button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.75rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ep-list button:hover {
+  background: var(--accent-soft);
+}
+
+.ep-list span,
+.ep-list small {
+  color: var(--ink-3);
+  font-size: 0.8rem;
+}
+
+.ep-list small {
+  grid-column: 1 / -1;
+}
+
+.exact-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  margin-bottom: 1.1rem;
+}

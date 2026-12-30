@@ -4,6 +4,8 @@ export interface Place {
   name: string;
   region: string;
   country: string;
+  /** The city around an exact place ("London" for the London Eye). */
+  city?: string;
 }
 
 export interface CityFile {

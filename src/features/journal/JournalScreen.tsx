@@ -15,6 +15,7 @@ import { PickerPanel } from '../media/PickerPanel.tsx';
 import '../media/media.css';
 import { useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
+import { ExactPlacesBar } from '../notes/ExactPlacesBar.tsx';
 import { useNotes, type PhotoLabel } from '../notes/store.ts';
 import { useLabels } from '../notes/useLabels.ts';
 import { BottomSheet } from '../output/ResultsChrome.tsx';
@@ -72,9 +73,15 @@ export function JournalScreen({ onBack }: { onBack: () => void }) {
           </button>
         </>
       ) : step === 'setup' ? (
-        <Setup items={photos} labelFor={labelFor} />
+        <>
+          <ExactPlacesBar items={photos} />
+          <Setup items={photos} labelFor={labelFor} />
+        </>
       ) : (
-        <Preview items={photos} labelFor={labelFor} />
+        <>
+          <ExactPlacesBar items={photos} />
+          <Preview items={photos} labelFor={labelFor} />
+        </>
       )}
     </main>
   );

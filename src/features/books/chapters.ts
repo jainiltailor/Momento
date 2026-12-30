@@ -1,4 +1,4 @@
-import { MONTHS, type PhotoLabel } from '../notes/store.ts';
+import { cityOf, MONTHS, type PhotoLabel } from '../notes/store.ts';
 
 /** A photo with what is known about it, in the order it goes in the book. */
 export interface BookPhoto {
@@ -48,7 +48,7 @@ function build(groups: Map<string, BookPhoto[]>, where: (p: BookPhoto) => string
   return [...groups.values()].map((photos) => {
     const first = photos[0]!;
     return {
-      title: first.label.place || blankName(first),
+      title: cityOf(first.label) || blankName(first),
       where: first.label.place ? where(first) : '',
       when: dateSpan(photos.map((p) => p.label)),
       photos,
@@ -71,15 +71,15 @@ export function chaptersByPlace(photos: readonly BookPhoto[], most = 14): Chapte
     return map;
   };
   const line = (...parts: string[]) => parts.filter(Boolean).join(', ');
-  const cities = group((p) => `${p.label.place}|${p.label.country}`);
+  const cities = group((p) => `${cityOf(p.label)}|${p.label.country}`);
   if (cities.size <= most) return build(cities, (p) => line(p.label.region, p.label.country));
   const wider = (field: 'region' | 'country') => {
-    const groups = group((p) => p.label[field] || p.label.country || p.label.place);
+    const groups = group((p) => p.label[field] || p.label.country || cityOf(p.label));
     const out = build(groups, () => '');
     out.forEach((c) => {
       const l = c.photos[0]!.label;
       if (!l.place) return;
-      c.title = l[field] || l.country || l.place;
+      c.title = l[field] || l.country || cityOf(l);
       c.where = field === 'region' && l.region ? l.country : '';
     });
     return out;
@@ -90,13 +90,14 @@ export function chaptersByPlace(photos: readonly BookPhoto[], most = 14): Chapte
 
 type Level = 'place' | 'region' | 'country';
 
+const named = (l: PhotoLabel, level: Level) =>
+  (level === 'place' ? cityOf(l) : l[level]) || l.country || cityOf(l);
+
 /** Photos one after another that belong together. One without a place joins the day around it. */
 function runsBy(photos: readonly BookPhoto[], level: Level): BookPhoto[][] {
   const runs: BookPhoto[][] = [];
   const key = (p: BookPhoto) =>
-    p.label.place
-      ? `${p.label[level] || p.label.country || p.label.place}|${p.label.country}`
-      : `~${blankName(p)}`;
+    p.label.place ? `${named(p.label, level)}|${p.label.country}` : `~${blankName(p)}`;
   for (const p of photos) {
     const run = runs.at(-1);
     const last = run?.at(-1);
@@ -130,7 +131,7 @@ export function chaptersInOrder(photos: readonly BookPhoto[]): Chapter[] {
     if (!few(runs.length)) continue;
     return runs.map((run) => {
       const l = run[0]!.label;
-      const title = l.place ? l[level] || l.country || l.place : blankName(run[0]!);
+      const title = l.place ? named(l, level) : blankName(run[0]!);
       const around =
         level === 'place' ? [l.region, l.country] : level === 'region' ? [l.country] : [];
       return {
@@ -163,7 +164,7 @@ export function bookTotals(photos: readonly BookPhoto[]): Totals {
 
 /** Title and subtitle to suggest while the user hasn't written their own. */
 export function suggestTitles(photos: readonly BookPhoto[], what: string) {
-  const places = [...new Set(photos.map((p) => p.label.place).filter(Boolean))];
+  const places = [...new Set(photos.map((p) => cityOf(p.label)).filter(Boolean))];
   const years = [
     ...new Set(photos.flatMap((p) => (p.label.date ? [p.label.date.year] : []))),
   ].sort();

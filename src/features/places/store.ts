@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import type { MediaItem } from '../media/types.ts';
+import { forgetSpots } from './exact.ts';
 import { nearestPlace, openCities, type Cities, type CityFile, type Place } from './lookup.ts';
 import citiesUrl from './cities.json?url';
 
@@ -8,13 +9,19 @@ interface PlacesState {
   /** The city for each photo that has coordinates; null when none is near. */
   byId: Record<string, Place | null>;
   cities: Cities | null;
+  /** The user said yes to asking Wikipedia, for this visit. */
+  mayAsk: boolean;
   reset: () => void;
 }
 
 export const usePlaces = create<PlacesState>((set) => ({
   byId: {},
   cities: null,
-  reset: () => set({ byId: {} }),
+  mayAsk: false,
+  reset: () => {
+    forgetSpots();
+    set({ byId: {}, mayAsk: false });
+  },
 }));
 
 onStartOver(() => usePlaces.getState().reset());

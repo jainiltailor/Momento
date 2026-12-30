@@ -6,6 +6,7 @@ import { PickerPanel } from '../media/PickerPanel.tsx';
 import '../media/media.css';
 import { useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
+import { ExactPlacesBar } from '../notes/ExactPlacesBar.tsx';
 import { PlaceDateForm } from '../notes/PlaceDateForm.tsx';
 import { dateText, useNotes } from '../notes/store.ts';
 import { useLabels } from '../notes/useLabels.ts';
@@ -140,6 +141,7 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
               </button>
             </div>
           )}
+          <ExactPlacesBar items={stamps} />
           <div className="stamps-save">
             <StampDownload items={stamps} />
             <section className="card stamp-download" aria-label="Download stamp book">

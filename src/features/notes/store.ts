@@ -25,6 +25,8 @@ interface NotesState {
   tag: string | null;
   /** undefined goes back to what the photo says. */
   change: (ids: readonly string[], patch: PhotoNote, tag?: string) => void;
+  /** A change of its own for each photo, undone in one go. */
+  changeEach: (patches: Record<string, PhotoNote>) => void;
   undo: () => void;
   reset: () => void;
 }
@@ -51,6 +53,14 @@ export const useNotes = create<NotesState>((set) => ({
       };
     });
   },
+  changeEach: (patches) => {
+    useUnsaved.getState().mark('notes', true);
+    set((s) => {
+      const byId = { ...s.byId };
+      for (const [id, patch] of Object.entries(patches)) byId[id] = { ...byId[id], ...patch };
+      return { byId, tag: null, past: [...s.past.slice(1 - MAX_PAST), s.byId] };
+    });
+  },
   undo: () =>
     set((s) => {
       const byId = s.past.at(-1);
@@ -65,6 +75,8 @@ export interface PhotoLabel {
   place: string;
   region: string;
   country: string;
+  /** The city, when `place` is somewhere exact in it. */
+  city?: string;
   /** Day, month and year, or null when nobody knows. */
   date: { day: number; month: string; year: number } | null;
 }
@@ -113,8 +125,12 @@ export function labelOf(item: Dated, note?: PhotoNote, found?: Place | null): Ph
     place: p?.name.trim() ?? '',
     region: p?.region ?? '',
     country: p?.country ?? '',
+    ...(p?.city && p.name.trim() ? { city: p.city } : {}),
     date: y && m && d ? { day: d, month: MONTHS[m - 1]!, year: y } : null,
   };
 }
+
+/** What a photo is filed under: its city, or the place itself. */
+export const cityOf = (l: PhotoLabel) => l.city || l.place;
 
 export const dateText = (d: PhotoLabel['date']) => (d ? `${d.day} ${d.month} ${d.year}` : '');
