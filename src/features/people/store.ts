@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
+import { onPictureChanged } from '../media/changed.ts';
 import { useMedia } from '../media/store.ts';
 import { clusterFaces, type FaceVector } from './cluster.ts';
 import { faceThumb, facesIn, loadFaceApi, type FoundFace } from './detect.ts';
@@ -152,3 +153,11 @@ onShed(async () => {
   const status = usePeople.getState().status;
   if (status !== 'running' && status !== 'loading') await unloadFaceApi();
 });
+
+onPictureChanged((id) =>
+  usePeople.setState((s) => {
+    const faces = { ...s.faces };
+    delete faces[id];
+    return { faces };
+  }),
+);

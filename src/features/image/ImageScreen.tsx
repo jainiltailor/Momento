@@ -8,6 +8,7 @@ import { sortByDate, useMedia } from '../media/store.ts';
 import { renderFull, type Variant } from '../output/outputStore.ts';
 import { chooseQuality } from '../output/quality.ts';
 import { VariantResults } from '../output/VariantResults.tsx';
+import { NewPhotos } from '../create/NewPhotos.tsx';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
 import './image.css';
@@ -92,6 +93,7 @@ export function ImageScreen({ onBack }: ImageScreenProps) {
 
       {phase === 'results' && (
         <>
+          <NewPhotos module="image" onPick={() => setPhase('pick')} />
           <div className="results-head">
             <p className="muted">
               9:16 stories, with text kept clear of Instagram's name bar and reply box. Pick one,

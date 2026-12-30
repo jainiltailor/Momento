@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { plural } from '../../lib/format.ts';
 import { PHONE, useMatchMedia } from '../../lib/useMatchMedia.ts';
+import { useCrop } from '../crop/store.ts';
 import { PickerPanel } from '../media/PickerPanel.tsx';
 import '../media/media.css';
 import { useMedia } from '../media/store.ts';
@@ -32,6 +33,7 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
   const styleFor = useCallback((id: string) => styleOf({ all, byId }, id), [all, byId]);
   const step = useStampBook((b) => b.step);
   const setBook = useStampBook((b) => b.set);
+  const crop = useCrop((b) => b.open);
   const phone = useMatchMedia(PHONE);
   const [sheet, setSheet] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -55,7 +57,18 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
       total={stamps.length}
       labelFor={labelFor}
       details={
-        chosen.length > 0 && <PlaceDateForm items={chosen} all={stamps} labelFor={labelFor} />
+        chosen.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => crop(chosen.map((i) => i.id))}
+            >
+              Crop {chosen.length === 1 ? 'photo' : 'photos'}
+            </button>
+            <PlaceDateForm items={chosen} all={stamps} labelFor={labelFor} />
+          </>
+        )
       }
     />
   );

@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { plural } from '../../lib/format.ts';
+import { useCrop } from '../crop/store.ts';
 import type { MediaItem } from '../media/types.ts';
 import { PlaceDateForm } from '../notes/PlaceDateForm.tsx';
 import { useNotes, type PhotoLabel } from '../notes/store.ts';
@@ -21,6 +22,7 @@ export function CaptionEditor({ items, labelFor, selected, onSelect }: CaptionEd
   const change = useNotes((s) => s.change);
   const undo = useNotes((s) => s.undo);
   const canUndo = useNotes((s) => s.past.length > 0);
+  const crop = useCrop((s) => s.open);
   const at = items.findIndex((i) => i.id === selected);
   const item = items[at];
   const lacking = items.filter((i) => missing(captionFrom(labelFor(i), notes[i.id])));
@@ -61,6 +63,9 @@ export function CaptionEditor({ items, labelFor, selected, onSelect }: CaptionEd
                   aria-label="Next photo"
                 >
                   ›
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => crop([item.id])}>
+                  Crop
                 </button>
               </div>
             </div>

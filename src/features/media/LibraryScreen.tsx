@@ -1,5 +1,6 @@
 import { formatBytes, plural } from '../../lib/format.ts';
 import { MAX_ITEMS, MAX_TOTAL_BYTES, TOTAL_LIMIT_LABEL } from './limits.ts';
+import { useCrop } from '../crop/store.ts';
 import { DatePick } from './DatePick.tsx';
 import { MediaGrid } from './MediaGrid.tsx';
 import { PickerPanel } from './PickerPanel.tsx';
@@ -23,7 +24,15 @@ export function LibraryScreen({ actions, renderBadges, status }: LibraryScreenPr
   const remove = useMedia((s) => s.remove);
   const dismissNotice = useMedia((s) => s.dismissNotice);
 
+  const crop = useCrop((s) => s.open);
+
   const sorted = sortByDate(items);
+  const photos = sorted.filter((i) => i.kind === 'image' && i.status === 'ready');
+  const cropFrom = (id?: string) =>
+    crop(
+      photos.map((i) => i.id),
+      id,
+    );
   const t = totals(items);
   const empty = items.length === 0;
 
@@ -76,7 +85,23 @@ export function LibraryScreen({ actions, renderBadges, status }: LibraryScreenPr
           </div>
           {status}
           <DatePick />
-          <MediaGrid items={sorted} onRemove={remove} renderBadges={renderBadges} />
+          {photos.length > 0 && (
+            <div className="crop-hint">
+              <button type="button" className="btn btn-sm" onClick={() => cropFrom()}>
+                Crop photos
+              </button>
+              <span className="muted">
+                Go through them all, or use the crop button on one photo. Everything you make uses
+                the cropped photo.
+              </span>
+            </div>
+          )}
+          <MediaGrid
+            items={sorted}
+            onRemove={remove}
+            onCrop={cropFrom}
+            renderBadges={renderBadges}
+          />
           {actions && <div className="action-bar">{actions}</div>}
         </>
       )}

@@ -76,7 +76,7 @@ export function PeopleSearch() {
       <h2 className="people-h">Choose photos</h2>
       <p className="muted">
         Optional. Pick people or describe what you want; everything you make then use only those
-        photos. Make them again after changing this.
+        photos.
       </p>
 
       {focus.ids && (

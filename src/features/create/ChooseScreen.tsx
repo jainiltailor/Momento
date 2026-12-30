@@ -1,21 +1,30 @@
 import { useState } from 'react';
 import { useAnalysis } from '../analysis/store.ts';
 import { totals, useMedia } from '../media/store.ts';
-import { useUnsaved } from '../output/unsaved.ts';
 import { useProject } from '../project/store.ts';
 import {
   downloadEverything,
   makeAll as makeEverything,
   MODULES,
   STATUS_LABEL,
-  statusOf,
+  useStatuses,
   type ModuleId,
 } from './everything.ts';
+import type { Maker } from './upToDate.ts';
 import { PeopleSearch } from '../people/PeopleSearch.tsx';
 import { TemplateCard } from '../templates/TemplateCard.tsx';
 import './create.css';
 
 export type { ModuleId };
+
+const KEPT_NAME: Record<Maker, string> = {
+  post: 'post',
+  album: 'album',
+  image: 'story image',
+  story: 'story video',
+};
+const keptText = (kept: Maker[]) =>
+  `Your ${kept.map((m) => KEPT_NAME[m]).join(' and ')} ${kept.length > 1 ? 'have' : 'has'} your own changes or choice of photos, so the new photos weren't added there.`;
 
 interface ChooseScreenProps {
   onChoose: (id: ModuleId) => void;
@@ -29,12 +38,12 @@ interface ChooseScreenProps {
 export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
   const t = totals(useMedia((s) => s.items));
   const running = useAnalysis((s) => s.running);
-  const pending = useUnsaved((s) => s.pending);
+  const statuses = useStatuses();
   const context = useProject((s) => s.context);
   const setContext = useProject((s) => s.setContext);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const anyMade = MODULES.some((m) => statusOf(pending, m.id) !== 'new');
+  const anyMade = MODULES.some((m) => statuses[m.id] !== 'new');
 
   const makeAll = async () => {
     setNote(null);
@@ -44,6 +53,7 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
       const waiting = [
         result.music && 'The story video needs a song, or "No music".',
         result.page && 'The journal needs a page size and direction.',
+        result.kept.length > 0 && keptText(result.kept),
       ].filter(Boolean);
       setNote(
         waiting.length
@@ -70,6 +80,7 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
           r.included.length ? 'Downloaded what you made.' : 'Nothing to download yet.',
           r.skipped.includes('story') &&
             'The story video isn\u2019t made yet: open Story and press "Make video" to add it next time.',
+          r.kept.length > 0 && keptText(r.kept),
           r.skipped.includes('stamps') &&
             'There are too many 4K stamps for one file: download them from the Stamps tab.',
         ]
@@ -115,7 +126,7 @@ export function ChooseScreen({ onChoose, onBack }: ChooseScreenProps) {
 
       <div className="module-grid">
         {MODULES.map((m) => {
-          const status = statusOf(pending, m.id);
+          const status = statuses[m.id];
           return (
             <button
               key={m.id}

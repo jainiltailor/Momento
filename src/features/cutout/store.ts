@@ -2,6 +2,7 @@ import { transfer, wrap, type Remote } from 'comlink';
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import { decodeScaled } from '../analysis/decode.ts';
+import { onPictureChanged } from '../media/changed.ts';
 import { useMedia } from '../media/store.ts';
 import type { CutoutWorkerApi, Mask } from './cutout.worker.ts';
 import { maskCoverage } from './mask.ts';
@@ -212,3 +213,14 @@ export const useCutouts = create<CutoutState>((set, get) => ({
 }));
 
 onStartOver(() => useCutouts.getState().reset());
+
+onPictureChanged((id) =>
+  useCutouts.setState((s) => {
+    const without = <T>(all: Record<string, T>) => {
+      const next = { ...all };
+      delete next[id];
+      return next;
+    };
+    return { masks: without(s.masks), subjects: without(s.subjects), quick: without(s.quick) };
+  }),
+);

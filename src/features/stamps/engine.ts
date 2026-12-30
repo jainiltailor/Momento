@@ -15,6 +15,7 @@ import { SourceCache } from '../../lib/render/sources.ts';
 import { decodeScaled } from '../analysis/decode.ts';
 import type { FaceBox } from '../analysis/faces.ts';
 import { useAnalysis } from '../analysis/store.ts';
+import { onPictureChanged } from '../media/changed.ts';
 import type { MediaItem } from '../media/types.ts';
 import type { PhotoLabel } from '../notes/store.ts';
 import { borderFrom, photoInks, type BorderColors } from './colors.ts';
@@ -125,6 +126,7 @@ export async function stampBlob(
 onShed(() => {
   if (!previewsBusy()) cache.release();
 });
+onPictureChanged((id) => inkCache.delete(id));
 onStartOver(() => {
   inkCache.clear();
   cache.release();

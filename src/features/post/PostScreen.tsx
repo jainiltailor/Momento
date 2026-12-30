@@ -13,6 +13,7 @@ import { ReelPanel } from './ReelPanel.tsx';
 import { videoOf } from './videoSlide.ts';
 import { postFiles, postFilesAllShapes } from './download.ts';
 import { VariantResults } from '../output/VariantResults.tsx';
+import { NewPhotos } from '../create/NewPhotos.tsx';
 import { useProject } from '../project/store.ts';
 import { Wizard } from '../wizard/Wizard.tsx';
 import {
@@ -85,6 +86,7 @@ export function PostScreen({ onBack }: PostScreenProps) {
 
       {phase === 'results' && (
         <>
+          <NewPhotos module="post" onPick={() => setPhase('pick')} />
           <div className="results-head">
             <p className="muted">Pick one, change anything you like, then download.</p>
             <button type="button" className="btn btn-sm" onClick={() => setPhase('wizard')}>

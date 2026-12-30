@@ -1,5 +1,4 @@
-import { useUnsaved } from '../output/unsaved.ts';
-import { MODULES, STATUS_LABEL, statusOf, type ModuleId } from './everything.ts';
+import { MODULES, STATUS_LABEL, useStatuses, type ModuleId } from './everything.ts';
 
 interface ModuleTabsProps {
   current: ModuleId | 'create';
@@ -17,7 +16,7 @@ const TAB_LABEL: Record<ModuleId, string> = {
 
 /** Overview, Story video, Story image, E-album, Post, Stamps and Journal, one tap away; each keeps its work. */
 export function ModuleTabs({ current, onGo }: ModuleTabsProps) {
-  const pending = useUnsaved((s) => s.pending);
+  const statuses = useStatuses();
   const tabs: Array<{ id: ModuleId | 'create'; label: string }> = [
     { id: 'create', label: 'Overview' },
     ...MODULES.map((m) => ({ id: m.id, label: TAB_LABEL[m.id] })),
@@ -25,7 +24,7 @@ export function ModuleTabs({ current, onGo }: ModuleTabsProps) {
   return (
     <nav className="module-tabs" aria-label="What you're making">
       {tabs.map((t) => {
-        const status = t.id === 'create' ? null : statusOf(pending, t.id);
+        const status = t.id === 'create' ? null : statuses[t.id];
         return (
           <button
             key={t.id}

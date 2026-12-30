@@ -6,6 +6,7 @@ import { suggestTitles } from '../books/chapters.ts';
 import { coverItem, type CoverChoice } from '../books/cover.ts';
 import type { DrawPage } from '../books/export.ts';
 import { bookPhotos } from '../books/photos.ts';
+import { pictureKey } from '../media/changed.ts';
 import type { MediaItem } from '../media/types.ts';
 import { dateText, type PhotoLabel, type PhotoNote } from '../notes/store.ts';
 import { drawJournalPage, type JournalInput } from './draw.ts';
@@ -103,10 +104,12 @@ export function buildJournal(
     keyOf: (i) => {
       const page = pages[i]!;
       if (page.kind === 'cover')
-        return `${base}|cover|${words}|${front?.id}|${extras.map((e) => e.id).join()}`;
+        return `${base}|cover|${words}|${front && pictureKey(front)}|${extras.map(pictureKey).join()}`;
       if (page.kind === 'opening') return `${base}|${words}|${JSON.stringify(page.chapters)}`;
       if (page.kind !== 'photos') return `${base}|${page.kind}|${i}`;
-      const each = page.photos.map((p) => p.id + JSON.stringify(input.captionOf(p.id)));
+      const each = page.photos.map(
+        (p) => pictureKey(byId.get(p.id)!) + JSON.stringify(input.captionOf(p.id)),
+      );
       return `${base}|${i}|${JSON.stringify(page.heading)}|${each.join('+')}`;
     },
     draw,

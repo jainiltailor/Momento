@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { noteMade } from '../create/upToDate.ts';
 import { onStartOver } from '../../app/session.ts';
 import { useAnalysis } from '../analysis/store.ts';
 import { DESIGNS, type DesignId, type Texture } from './designs.ts';
@@ -142,6 +143,7 @@ function peopleChapters() {
 }
 
 export async function generateAlbums() {
+  noteMade('album');
   const a = currentAlbumAnswers();
   const photos = albumPhotos(a);
   const hints = useProject.getState().hints;

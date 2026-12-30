@@ -2,9 +2,11 @@ import { lowMemoryDevice } from '../../lib/device.ts';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import { canvasToBlob, releaseCanvas } from '../../lib/canvas.ts';
-import { renderPage } from '../../lib/render/compose.ts';
+import { forgetPhoto, renderPage } from '../../lib/render/compose.ts';
 import type { Page } from '../../lib/render/recipe.ts';
 import { SourceCache } from '../../lib/render/sources.ts';
+import { whenChecked } from '../analysis/store.ts';
+import { onPictureChanged, onPicturesSettled } from '../media/changed.ts';
 import { useCutouts } from '../cutout/store.ts';
 import type { OptionKind } from '../kinds/kinds.ts';
 import { applyOps } from '../edit/applyEdit.ts';
@@ -76,6 +78,8 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
   // Fewer decoded photos kept on phones, where memory is tight.
   const cache = new SourceCache(lowMemoryDevice() ? 14 : 40);
   const lookup = makeLookup(cache);
+  /** Draw again every option that shows one of these photos. */
+  let redraw: (ids: readonly string[]) => Promise<void> = () => Promise.resolve();
   let generation = 0;
   const tokens: Record<string, number> = {};
   let rendering = (): boolean => false;
@@ -139,6 +143,29 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
         };
       });
     }
+
+    redraw = async (ids) => {
+      const uses = (text: string) => ids.some((id) => text.includes(`"${id}"`));
+      const hit = get().variants.filter((v) => uses(JSON.stringify(v.pages)));
+      if (!hit.length) return;
+      const gen = generation;
+      for (const v of hit) {
+        // Old pictures stay up until the new ones are drawn, but are never reused.
+        const kept = [...(drawn[v.id] ?? [])];
+        drawn[v.id] = new Map(kept.map(([k, url]) => [uses(k) ? `old|${url}` : k, url]));
+      }
+      set((s) => ({
+        rendering: { ...s.rendering, ...Object.fromEntries(hit.map((v) => [v.id, true])) },
+      }));
+      useUnsaved.getState().mark(config.module, true);
+      // Faces first, so no crop cuts one.
+      await whenChecked(ids);
+      for (const { id } of hit) {
+        const now = get().variants.find((v) => v.id === id);
+        if (gen !== generation) return;
+        if (now) await renderPreviews(now);
+      }
+    };
 
     const update = async (id: string, pages: Page[], pushHistory: boolean) => {
       const current = get().variants.find((v) => v.id === id);
@@ -313,9 +340,12 @@ export function createOutputStore(config: OutputConfig): UseBoundStore<StoreApi<
     };
   });
 
+  onPicturesSettled((ids) => void redraw(ids));
   onStartOver(() => store.getState().reset());
   return store;
 }
+
+onPictureChanged(forgetPhoto);
 
 /** Render every page of a variant at full size, as JPEG blobs, with a fresh cache that is freed afterwards. */
 export async function renderFull(

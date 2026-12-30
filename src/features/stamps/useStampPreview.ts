@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { pictureKey } from '../media/changed.ts';
 import type { MediaItem } from '../media/types.ts';
 import type { PhotoLabel } from '../notes/store.ts';
 import { requestPreview } from '../../lib/previewQueue.ts';
@@ -20,7 +21,7 @@ export function useStampPreview(
   const [url, setUrl] = useState<string | null>(null);
   const [drawn, setDrawn] = useState('');
   const key = item
-    ? `${item.id}|${long}|${JSON.stringify(style)}|${JSON.stringify(label)}|${facesOf(item.id)?.length ?? 0}`
+    ? `${pictureKey(item)}|${long}|${JSON.stringify(style)}|${JSON.stringify(label)}|${facesOf(item.id)?.length ?? 0}`
     : '';
 
   useEffect(() => {

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { applyFocus } from '../people/focus.ts';
 import { currentProfile } from '../suggest/current.ts';
 import { suggestPosts } from '../suggest/post.ts';
+import { noteMade } from '../create/upToDate.ts';
 import { onStartOver } from '../../app/session.ts';
 import { rankItems, useAnalysis } from '../analysis/store.ts';
 import { dateRangeLabel, type Mood } from '../context/context.ts';
@@ -122,6 +123,7 @@ const FORMAT_NAME: Record<PostFormat, string> = {
 };
 
 export async function generatePosts() {
+  noteMade('post');
   const a = currentAnswers();
   const { picked, answers } = usePost.getState();
   const items = useMedia.getState().items;

@@ -9,10 +9,11 @@ import { ensureFonts } from '../../lib/render/fonts.ts';
 import { ZipBuilder } from '../../lib/zipStream.ts';
 import { useUnsaved } from '../output/unsaved.ts';
 import { useProject } from '../project/store.ts';
+import { bringUpToDate, usePhotoChange, type Maker } from './upToDate.ts';
 import type { PageOrientation, PageSize } from '../album/layouts.ts';
 
 export type ModuleId = 'post' | 'album' | 'story' | 'image' | 'stamps' | 'journal';
-export type ModuleStatus = 'new' | 'ready' | 'saved';
+export type ModuleStatus = 'new' | 'ready' | 'saved' | 'stale';
 
 /** A module is new until it has options, ready while they are not downloaded, then saved. */
 export function statusOf(pending: Record<string, boolean>, id: ModuleId): ModuleStatus {
@@ -41,6 +42,8 @@ export interface StillNeeds {
   music: boolean;
   /** The journal waits for a page size and direction. */
   page: boolean;
+  /** Changed by hand, so not made again with photos added since. */
+  kept: Maker[];
 }
 
 /**
@@ -50,6 +53,8 @@ export interface StillNeeds {
  */
 export async function makeAll(): Promise<StillNeeds> {
   await ensureFonts();
+  // Photos added since: what was made before gets them too.
+  const kept = await bringUpToDate();
   const pending = useUnsaved.getState().pending;
   if (pending.post === undefined) {
     const { generatePosts } = await import('../post/store.ts');
@@ -77,20 +82,22 @@ export async function makeAll(): Promise<StillNeeds> {
       useUnsaved.getState().mark('journal', true);
     }
   }
-  if (pending.story !== undefined) return { music: false, page };
+  if (pending.story !== undefined) return { music: false, page, kept };
   const { useMusic } = await import('../music/store.ts');
   const m = useMusic.getState();
   if (m.status === 'ready' || m.skipped) {
     const { generateStories } = await import('../story/store.ts');
     generateStories();
-    return { music: false, page };
+    return { music: false, page, kept };
   }
-  return { music: true, page };
+  return { music: true, page, kept };
 }
 
 export interface EverythingResult {
   included: string[];
   skipped: string[];
+  /** Changed by hand, so without photos added since. */
+  kept: Maker[];
 }
 
 /** More 4K stamps than this don't fit in one ZIP with everything else. */
@@ -104,6 +111,7 @@ export const stampsFit = (count: number, limit: number, each: number) => count *
 export async function downloadEverything(
   onProgress: (text: string) => void,
 ): Promise<EverythingResult> {
+  const kept = await bringUpToDate((m) => onProgress(`Adding your new photos: ${m}…`));
   const pending = useUnsaved.getState().pending;
   const zip = new ZipBuilder();
   const included: string[] = [];
@@ -170,7 +178,7 @@ export async function downloadEverything(
     onProgress('Zipping…');
     downloadBlob(zip.finish(), `${slugify(title || 'momento')}-everything.zip`);
   }
-  return { included, skipped };
+  return { included, skipped, kept };
 }
 
 interface ModuleCard {
@@ -216,4 +224,19 @@ export const STATUS_LABEL: Record<ModuleStatus, string> = {
   new: 'Not started',
   ready: 'Ready to download',
   saved: 'Downloaded',
+  stale: 'New photos to add',
 };
+
+/** Each module's status, with "new photos to add" for options made before some were uploaded. */
+export function useStatuses(): Record<ModuleId, ModuleStatus> {
+  const pending = useUnsaved((s) => s.pending);
+  const stale: Partial<Record<ModuleId, boolean>> = {
+    post: !!usePhotoChange('post'),
+    album: !!usePhotoChange('album'),
+    image: !!usePhotoChange('image'),
+    story: !!usePhotoChange('story'),
+  };
+  return Object.fromEntries(
+    MODULES.map((m) => [m.id, stale[m.id] ? 'stale' : statusOf(pending, m.id)]),
+  ) as Record<ModuleId, ModuleStatus>;
+}

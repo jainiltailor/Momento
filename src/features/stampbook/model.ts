@@ -6,6 +6,7 @@ import { suggestTitles } from '../books/chapters.ts';
 import { coverItem, type CoverChoice } from '../books/cover.ts';
 import type { DrawPage } from '../books/export.ts';
 import { bookPhotos } from '../books/photos.ts';
+import { pictureKey } from '../media/changed.ts';
 import type { MediaItem } from '../media/types.ts';
 import type { PhotoLabel } from '../notes/store.ts';
 import { landscapeOf, renderStamp } from '../stamps/engine.ts';
@@ -65,7 +66,7 @@ export function buildStampBook(
   };
   const pages = planStampBook(photos, o.trim, o.style, o.density);
   const stampKey = (p: { id: string }) =>
-    `${p.id}${JSON.stringify(styleFor(p.id))}${JSON.stringify(labels.get(p.id))}`;
+    `${pictureKey(byId.get(p.id)!)}${JSON.stringify(styleFor(p.id))}${JSON.stringify(labels.get(p.id))}`;
   const draw: DrawPage = (i, scale, bleed) => drawStampPage(input, pages[i]!, i, scale, bleed);
   return {
     title,
@@ -74,7 +75,9 @@ export function buildStampBook(
     keyOf: (i) => {
       const page = pages[i]!;
       const own =
-        page.kind === 'cover' || page.kind === 'owner' ? `${front?.id}|${title}|${subtitle}` : i;
+        page.kind === 'cover' || page.kind === 'owner'
+          ? `${front && pictureKey(front)}|${title}|${subtitle}`
+          : i;
       return `stampbook|${o.style}|${o.trim.w}x${o.trim.h}|${own}|${pageKey(page, stampKey)}`;
     },
     draw,

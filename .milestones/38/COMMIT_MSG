@@ -1,0 +1,14 @@
+feat(m38): crop photos after upload; photos added later reach every tab
+
+- Crop and turn any photo from the library, the Stamps tab or the journal:
+  free or in a set shape, by mouse, touch or arrow keys, one after another
+  with "Save and next". Always cut from the photo as it was added, so
+  cropping again loses nothing and "Whole photo" brings it back
+- Every tab uses the cropped photo. Faces, cut-outs, colours and previews are
+  worked out again; a finished story video is marked out of date
+- Fix: photos uploaded after making something never reached the post, story
+  image, album or story video. Options are now made again with them, keeping
+  the chosen one. Options changed by hand, or made from photos picked by
+  hand, are left alone and a note offers to make them again
+- "Make all six" and "Download everything" bring older options up to date
+  first; the overview and tabs show "New photos to add"

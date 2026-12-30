@@ -174,6 +174,11 @@ and Journal.
 
 **For posts, stories and albums**
 
+- **Crop first**: crop or turn any photo right after adding it, freely or to
+  a set shape. Every tab uses the cropped photo, and the original is kept so
+  you can crop again or go back.
+- **Add photos later**: options you already made are made again with the new
+  photos. If you changed them by hand, Momento asks first.
 - **People and search**: "Find people" groups faces on the device
   (face-api, MIT) so you can name people, merge or hide them, and tap faces
   to use only their photos. Or describe what you want ("the beach day",
@@ -377,6 +382,7 @@ src/
   features/stampbook/ Stamp book: five styles, pages and chapters
   features/journal/   Momento Journal: five styles, page layout, caption editing
   features/books/     What both books share: size, cover, preview, PDF and HTML files
+  features/crop/      Crop and turn photos before anything is made
   features/notes/     Places, dates and lines the user adds to photos
   features/places/    City names from coordinates, on the device
   features/music/     Song decoding, BPM, beats, sections, best part per length
@@ -477,6 +483,7 @@ never pushes. On Windows, run it from Git Bash.
 | 40. Stamps, places and dates                                 | Done   |
 | 41. Stamp book                                               | Done   |
 | 42. Momento Journal                                          | Done   |
+| 43. Crop after upload, photos added later                    | Done   |
 
 ## Install and offline
 

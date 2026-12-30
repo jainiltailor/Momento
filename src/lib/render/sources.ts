@@ -1,5 +1,6 @@
 import { decodeScaled } from '../../features/analysis/decode.ts';
 import type { FaceBox } from '../../features/analysis/faces.ts';
+import { pictureKey } from '../../features/media/changed.ts';
 import type { MediaItem } from '../../features/media/types.ts';
 import type { Mask } from '../../features/cutout/cutout.worker.ts';
 
@@ -24,7 +25,7 @@ export class SourceCache {
       Math.max(item.width, item.height) || longSide,
       Math.ceil(longSide / 256) * 256,
     );
-    const key = `${item.id}@${target}`;
+    const key = `${pictureKey(item)}@${target}`;
     let bitmap = this.cache.get(key);
     if (!bitmap) {
       bitmap = await decodeScaled(item.blob, item.width, item.height, target);

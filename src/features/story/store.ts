@@ -7,12 +7,14 @@ import { useCutouts } from '../cutout/store.ts';
 import type { OptionKind } from '../kinds/kinds.ts';
 import { useReference } from '../reference/store.ts';
 import { pickTrends } from '../trends/pack.ts';
+import { noteMade } from '../create/upToDate.ts';
 import { onStartOver } from '../../app/session.ts';
 import type { FontId, LookMood } from '../../lib/render/recipe.ts';
 import { inputTier, lowerTier, STORY_SIZE, TIER_LABEL, type Tier } from '../analysis/capability.ts';
-import { rankItems, useAnalysis } from '../analysis/store.ts';
+import { rankItems, useAnalysis, whenChecked } from '../analysis/store.ts';
 import { dateRangeLabel, type Vibe } from '../context/context.ts';
 import { parseEdit, type TargetedOp } from '../edit/parseEdit.ts';
+import { onPicturesSettled } from '../media/changed.ts';
 import { sortByDate, useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
 import { ENERGY_STEP } from '../music/beats.ts';
@@ -103,7 +105,8 @@ export function storyItems(live = true): MediaItem[] {
   const { results } = useAnalysis.getState();
   const byId = new Map(items.map((i) => [i.id, i]));
   const ready = applyFocus(items.filter((i) => i.status === 'ready' && !i.liveOf)).map((i) => {
-    const clip = live && i.live ? byId.get(i.live) : undefined;
+    // A cropped photo is shown as the user cropped it: its clip can't be.
+    const clip = live && i.live && !i.edit ? byId.get(i.live) : undefined;
     return clip?.status === 'ready' ? clip : i;
   });
   const ranked = rankItems(ready, results);
@@ -410,6 +413,7 @@ const TAKE_HINT: Record<StoryVariant, string> = {
  * says why); with a format chosen, they are three takes on it.
  */
 export function generateStories() {
+  noteMade('story');
   const chosenFormat = useStory.getState().answers.template;
   const smart = !chosenFormat || chosenFormat === 'auto';
   const ids = ['beat', 'cinematic', 'montage'] as const;
@@ -626,3 +630,16 @@ export function storyQuality(plan: StoryPlan, device: Tier | null): StoryQuality
   }
   return { tier, width, height, notice };
 }
+
+/** Photos were cropped: the plans follow their new shapes, and a finished video is out of date. */
+onPicturesSettled(async (ids) => {
+  if (!useStory.getState().variants.length) return;
+  await whenChecked(ids);
+  const s = useStory.getState();
+  if (!s.variants.length) return;
+  useStory.setState({
+    variants: s.variants.map((v) => ({ ...v, plan: makePlan(v.options) })),
+    made: null,
+  });
+  useUnsaved.getState().mark('story', true);
+});
