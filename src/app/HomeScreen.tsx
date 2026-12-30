@@ -357,8 +357,8 @@ export function HomeScreen({ onStart }: HomeScreenProps) {
             <span>Your camera roll,</span> <span>cut to the beat.</span>
           </h1>
           <p className="hero-lead">
-            Drop in your photos, videos and a song. Get a story video, story images, Insta posts and
-            an e-album you can print, with options to choose from. Free, and it all happens on your
+            Drop in your photos, videos and a song. Get a story video, story images, Insta posts, an
+            e-album, 4K photo stamps and a journal you can print. Free, and it all happens on your
             device.
           </p>
           <div className="hero-actions">
@@ -452,6 +452,20 @@ export function HomeScreen({ onStart }: HomeScreenProps) {
           <p>
             A book with patterns, tape and doodles, a map of where you went, and a print-ready PDF.
             Or a page-turning e-album with your song, to send on WhatsApp.
+          </p>
+        </article>
+        <article className="make make-stamps">
+          <h2>Stamps</h2>
+          <p>
+            Every photo as a realistic postage stamp in 4K, with the place and date it was taken.
+            Mix seven designs, and collect them in a stamp book.
+          </p>
+        </article>
+        <article className="make make-journal">
+          <h2>Momento Journal</h2>
+          <p>
+            All your photos in one book, by place and date, with captions you can edit. Five styles,
+            any page size, ready to print and keep.
           </p>
         </article>
       </section>

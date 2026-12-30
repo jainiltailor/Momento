@@ -1,0 +1,11 @@
+feat(m37): stamps and journal join Make all, Download everything and the home page
+
+- "Make all six" readies the stamps, and the journal once its page is
+  chosen; it says what only the user can decide (the song, the page) instead
+  of jumping to a tab
+- "Download everything" adds the 4K stamps, the stamp book and the journal
+  (digital PDFs) and streams files into the ZIP one at a time. When there are
+  too many 4K stamps for one file it says so and points to the Stamps tab
+- Home page, overview, page description and README cover all six outputs
+- The stamp book's model moved out of its component, shared by the preview
+  and the ZIP
