@@ -169,6 +169,8 @@ and Journal.
   and a contents page. Five styles: Travel notes, Editorial, Field notebook,
   Midnight and Instant photos.
 - You choose the page size, direction and photos per page.
+- **A caption for every photo**, written on your device from what the photo
+  shows, where and when it was taken, with other ideas to pick from.
 - **Every caption can be edited in the preview**: your own line, the place and
   the date, or no caption. "Next missing" finds photos without a place or date.
 - Both books save as a print PDF (300 DPI, 3 mm bleed), a lighter digital PDF
@@ -491,6 +493,7 @@ never pushes. On Windows, run it from Git Bash.
 | 42. Momento Journal                                          | Done   |
 | 43. Crop after upload, photos added later                    | Done   |
 | 44. Exact places                                             | Done   |
+| 45. Written captions in the journal                          | Done   |
 
 ## Install and offline
 

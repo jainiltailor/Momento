@@ -121,3 +121,21 @@
   flex-basis: 100%;
   font-size: 0.88rem;
 }
+
+.ce-ideas {
+  display: grid;
+  gap: 0.45rem;
+  justify-items: start;
+}
+
+.ce-ideas > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.app .ce-ideas .chip {
+  min-height: 36px;
+  text-align: left;
+  white-space: normal;
+}

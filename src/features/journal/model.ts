@@ -6,11 +6,14 @@ import { suggestTitles } from '../books/chapters.ts';
 import { coverItem, type CoverChoice } from '../books/cover.ts';
 import type { DrawPage } from '../books/export.ts';
 import { bookPhotos } from '../books/photos.ts';
+import { photoInsights } from '../captions/insights.ts';
+import type { Occasion } from '../context/context.ts';
 import { pictureKey } from '../media/changed.ts';
 import type { MediaItem } from '../media/types.ts';
 import { dateText, type PhotoLabel, type PhotoNote } from '../notes/store.ts';
 import { drawJournalPage, type JournalInput } from './draw.ts';
 import { layoutPage, type Caption } from './layout.ts';
+import { writeLines } from './lines.ts';
 import { planJournal, type JournalPage, type JournalStyleId, type PerPage } from './plan.ts';
 
 export interface JournalChoices {
@@ -18,6 +21,8 @@ export interface JournalChoices {
   trim: Trim;
   perPage: PerPage;
   cover: CoverChoice;
+  /** Captions written for the photos, by id: the first is used, the rest are other ideas. */
+  lines?: Map<string, string[]>;
 }
 
 export interface Journal {
@@ -32,9 +37,10 @@ export interface Journal {
   picture: (i: number, width: number) => Promise<Blob>;
 }
 
-export function captionFrom(label: PhotoLabel, note?: PhotoNote): Caption {
+/** The user's own line wins, even an empty one; otherwise the one written for the photo. */
+export function captionFrom(label: PhotoLabel, note?: PhotoNote, written = ''): Caption {
   return {
-    line: note?.line?.trim() ?? '',
+    line: note?.line?.trim() ?? written,
     place: label.place,
     date: dateText(label.date),
     hidden: !!note?.hidden,
@@ -65,6 +71,28 @@ export function softPages(j: Journal): { photos: number; pages: number[] } {
   return { photos, pages: [...pages] };
 }
 
+/** A caption for every photo, from what it shows, its place and its time. */
+export function linesFor(
+  items: readonly MediaItem[],
+  labelFor: (item: MediaItem) => PhotoLabel,
+  notes: Record<string, PhotoNote>,
+  occasion: Occasion,
+): Map<string, string[]> {
+  const seen = photoInsights(items);
+  return writeLines(
+    items.map((i) => {
+      const l = labelFor(i);
+      return {
+        insight: seen.get(i.id)!,
+        place: l.place,
+        city: l.city ?? '',
+        timed: i.dateSource === 'metadata' && notes[i.id]?.date === undefined,
+      };
+    }),
+    occasion,
+  );
+}
+
 export function buildJournal(
   items: readonly MediaItem[],
   labelFor: (item: MediaItem) => PhotoLabel,
@@ -90,7 +118,7 @@ export function buildJournal(
     cover: front,
     extras,
     photo: (id) => byId.get(id),
-    captionOf: (id) => captionFrom(labelFor(byId.get(id)!), notes[id]),
+    captionOf: (id) => captionFrom(labelFor(byId.get(id)!), notes[id], o.lines?.get(id)?.[0]),
   };
   const pages = planJournal(photos, o.trim, o.perPage);
   const base = `journal|${o.style}|${o.trim.w}x${o.trim.h}`;

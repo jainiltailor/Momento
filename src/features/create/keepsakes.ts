@@ -3,10 +3,11 @@ import type { ZipBuilder } from '../../lib/zipStream.ts';
 import { slugify } from '../../lib/download.ts';
 import { buildBook } from '../books/export.ts';
 import { trimOf } from '../books/size.ts';
-import { buildJournal } from '../journal/model.ts';
+import { buildJournal, linesFor } from '../journal/model.ts';
 import { useJournal } from '../journal/store.ts';
 import { useNotes } from '../notes/store.ts';
 import { labelsFor } from '../notes/useLabels.ts';
+import { useProject } from '../project/store.ts';
 import { useUnsaved } from '../output/unsaved.ts';
 import { buildStampBook } from '../stampbook/model.ts';
 import { useStampBook } from '../stampbook/store.ts';
@@ -65,7 +66,12 @@ export async function addKeepsakes(
   const j = useJournal.getState();
   const trim = trimOf(j.size);
   if (pending.journal !== undefined && trim) {
-    const m = buildJournal(items, labelFor, useNotes.getState().byId, { ...j, trim });
+    const notes = useNotes.getState().byId;
+    const lines =
+      j.words === 'written'
+        ? linesFor(items, labelFor, notes, useProject.getState().hints.occasion)
+        : undefined;
+    const m = buildJournal(items, labelFor, notes, { ...j, trim, lines });
     const pdf = await buildBook(
       {
         trim,

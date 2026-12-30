@@ -17,7 +17,7 @@ export function timeOfDay(t: number): TimeOfDay {
 }
 
 /** Page captions: a few options per theme, 2–5 words each. */
-const PAGE: Record<Theme, string[]> = {
+export const PAGE: Record<Theme, string[]> = {
   beach: [
     'Sea, sand and us',
     'Salt air, sun-kissed',
@@ -55,7 +55,7 @@ const PAGE: Record<Theme, string[]> = {
   general: ['Little moments', 'Worth remembering', 'Just like that', 'Snapshots'],
 };
 
-const BY_TIME: Record<TimeOfDay, string[]> = {
+export const BY_TIME: Record<TimeOfDay, string[]> = {
   morning: ['Slow mornings', 'Rise and shine', 'Morning light'],
   afternoon: ['Sunny afternoon', 'Lazy afternoons', 'Out and about'],
   evening: ['Evening glow', 'As the day winds down', 'Golden evenings'],
@@ -63,7 +63,7 @@ const BY_TIME: Record<TimeOfDay, string[]> = {
 };
 
 /** Occasion-flavoured lines for people and general pages. */
-const OCCASION: Partial<Record<Occasion, string[]>> = {
+export const OCCASION: Partial<Record<Occasion, string[]>> = {
   birthday: ['Birthday smiles', 'Make a wish', 'Another trip around the sun'],
   wedding: ['Forever starts here', 'Two hearts, one story', 'Happily ever after'],
   anniversary: ['Still us', 'Here’s to us', 'Year after year'],

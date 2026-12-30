@@ -9,6 +9,8 @@ interface JournalState {
   style: JournalStyleId;
   size: BookSize;
   perPage: PerPage;
+  /** Captions written for every photo, or only its place and date. */
+  words: 'written' | 'none';
   cover: CoverChoice;
   page: number;
   set: (patch: Partial<Omit<JournalState, 'set' | 'reset'>>) => void;
@@ -20,6 +22,7 @@ const START = {
   style: 'travel' as const,
   size: NO_SIZE,
   perPage: 'mix' as const,
+  words: 'written' as const,
   cover: NO_COVER,
   page: 0,
 };

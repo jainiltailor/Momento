@@ -20,12 +20,14 @@ import { useNotes, type PhotoLabel } from '../notes/store.ts';
 import { useLabels } from '../notes/useLabels.ts';
 import { BottomSheet } from '../output/ResultsChrome.tsx';
 import { useUnsaved } from '../output/unsaved.ts';
+import { useProject } from '../project/store.ts';
 import { useFocus } from '../people/focus.ts';
 import { stampItems } from '../stamps/store.ts';
+import { useAnalysis } from '../analysis/store.ts';
 import { CaptionEditor } from './CaptionEditor.tsx';
 import { LOOKS } from './draw.ts';
 import { layoutPage } from './layout.ts';
-import { buildJournal, softPages } from './model.ts';
+import { buildJournal, linesFor, softPages } from './model.ts';
 import { PhotoSpots } from './PhotoSpots.tsx';
 import type { JournalStyleId, PerPage } from './plan.ts';
 import { useJournal } from './store.ts';
@@ -165,10 +167,18 @@ function Setup({ items, labelFor }: PartProps) {
 
 function Preview({ items, labelFor }: PartProps) {
   const j = useJournal();
-  const { set, style, perPage, cover } = j;
+  const { set, style, perPage, cover, words } = j;
   const trim = trimOf(j.size);
   const notes = useNotes((s) => s.byId);
   const phone = useMatchMedia(PHONE);
+  const seen = useAnalysis((s) => s.results);
+  const occasion = useProject((s) => s.hints.occasion);
+  // Always written, for the ideas; only printed when the user wants them.
+  const lines = useMemo(
+    () => linesFor(items, labelFor, notes, occasion),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `seen` is read inside linesFor
+    [items, labelFor, notes, occasion, seen],
+  );
   const [selected, setSelected] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
   const w = trim?.w;
@@ -176,9 +186,15 @@ function Preview({ items, labelFor }: PartProps) {
   const book = useMemo(
     () =>
       w && h
-        ? buildJournal(items, labelFor, notes, { style, trim: { w, h }, perPage, cover })
+        ? buildJournal(items, labelFor, notes, {
+            style,
+            trim: { w, h },
+            perPage,
+            cover,
+            lines: words === 'written' ? lines : undefined,
+          })
         : null,
-    [items, labelFor, notes, style, w, h, perPage, cover],
+    [items, labelFor, notes, style, w, h, perPage, cover, words, lines],
   );
 
   const pageOf = (id: string) =>
@@ -198,7 +214,14 @@ function Preview({ items, labelFor }: PartProps) {
   };
   const soft = useMemo(() => (book ? softPages(book) : null), [book]);
   const editor = (
-    <CaptionEditor items={items} labelFor={labelFor} selected={selected} onSelect={select} />
+    <CaptionEditor
+      lines={lines}
+      written={words === 'written'}
+      items={items}
+      labelFor={labelFor}
+      selected={selected}
+      onSelect={select}
+    />
   );
   return (
     <>
@@ -229,6 +252,16 @@ function Preview({ items, labelFor }: PartProps) {
                 {label}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="bf-field">
+          <span>Captions</span>
+          <select
+            value={words}
+            onChange={(e) => set({ words: e.target.value as 'written' | 'none' })}
+          >
+            <option value="written">Written for you</option>
+            <option value="none">Only place and date</option>
           </select>
         </label>
         <button type="button" className="btn btn-sm" onClick={() => set({ step: 'setup' })}>
