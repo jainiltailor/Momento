@@ -157,7 +157,8 @@ and Journal.
   in a list of 46,569 places; what isn't known stays blank, and you can add or
   change it.
 - **Exact places** by themselves: the London Eye instead of London, from
-  Wikipedia. One tap goes back to city names; you can also search by name.
+  Wikipedia. One tap goes back to city names. The Place box searches as you
+  type.
 - **Download all stamps** as a 4K ZIP (JPG, or PNG with see-through edges).
 - **Download stamp book**: five styles (Heritage cloth, Collector, Traveller,
   Royal leather, Gallery), any page size and direction, your cover photo,
@@ -229,8 +230,7 @@ no local storage and no third-party scripts. Outputs are download-only;
 nothing is posted for you.
 
 **Exact places** are the one thing looked up elsewhere. When you open Stamps or
-Journal, Wikipedia is sent the location of photos that have one, never the
-photos. **Use city names only** turns it off for your visit.
+Journal, Wikipedia is sent the location of photos that have one, and it is sent what you type in the Place box, never the photos. **Use city names only** turns it off for your visit.
 
 ## Requirements
 

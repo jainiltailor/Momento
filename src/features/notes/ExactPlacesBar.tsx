@@ -31,7 +31,8 @@ export function ExactPlacesBar({ items }: { items: MediaItem[] }) {
         {precise && (
           <small className="muted">
             {' '}
-            Exact places come from Wikipedia. It gets the photo's location, never the photo.
+            Exact places come from Wikipedia. It gets the photo's location and what you type in the
+            Place box, never the photo.
           </small>
         )}
       </span>

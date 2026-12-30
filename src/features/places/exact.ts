@@ -65,6 +65,8 @@ export function readSpots(json: unknown, from: { lat: number; lon: number } | nu
   return out.sort((a, b) => b.score - a.score);
 }
 
+const MOST = 8;
+
 const kept = new Map<string, unknown>();
 
 async function ask(params: Record<string, string>): Promise<unknown> {
@@ -109,11 +111,32 @@ export async function spotsNear(lat: number, lon: number, radius = 800): Promise
   return readSpots(json, { lat, lon });
 }
 
-export async function findSpots(text: string): Promise<Spot[]> {
-  const words = text.trim();
+/**
+ * Places matching the words typed so far: names that start with them, then,
+ * when those are few, any that contain them. Ones around the photo come first.
+ */
+export async function searchSpots(
+  text: string,
+  near: { lat: number; lon: number } | null = null,
+): Promise<Spot[]> {
+  const words = text.trim().replace(/\s+/g, ' ');
   if (words.length < 2) return [];
-  const json = await ask({ generator: 'search', gsrsearch: words, gsrlimit: '20' });
-  return readSpots(json, null).slice(0, 8);
+  const spots = readSpots(
+    await ask({ generator: 'prefixsearch', gpssearch: words, gpslimit: '20', redirects: '1' }),
+    null,
+  );
+  if (spots.length < 3 && words.length >= 4) {
+    const more = readSpots(
+      await ask({ generator: 'search', gsrsearch: words, gsrlimit: '20' }),
+      null,
+    );
+    const have = new Set(spots.map((s) => s.name));
+    spots.push(...more.filter((s) => !have.has(s.name)));
+  }
+  const around = (s: Spot) =>
+    near && metresBetween(near.lat, near.lon, s.lat, s.lon) < 40_000 ? 1 : 0;
+  // Sorting keeps the order of equals: the best match first in each half.
+  return spots.sort((a, b) => around(b) - around(a)).slice(0, MOST);
 }
 
 /** The landmark a photo was clearly taken at, or null to keep the city. */

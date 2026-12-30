@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chaptersInOrder } from '../books/chapters.ts';
 import { labelOf } from '../notes/store.ts';
-import { clearlyAt, placeOf, readSpots, spokenName } from './exact.ts';
+import { clearlyAt, forgetSpots, placeOf, readSpots, searchSpots, spokenName } from './exact.ts';
 import { openCities } from './lookup.ts';
 
 // Shortened answers from Wikipedia, 30 Dec 2026.
@@ -147,5 +147,53 @@ describe('exact places', () => {
     }));
     const chapters = chaptersInOrder(photos);
     expect(chapters.map((c) => [c.title, c.photos.length])).toEqual([['London', 3]]);
+  });
+});
+
+describe('searching while typing', () => {
+  const reply = (byKind: Record<string, unknown[]>) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const kind = new URL(url).searchParams.get('generator')!;
+        return Promise.resolve(
+          new Response(JSON.stringify({ query: { pages: byKind[kind] ?? [] } })),
+        );
+      }),
+    );
+  const asked = () =>
+    vi.mocked(fetch).mock.calls.map(([u]) => new URL(String(u)).searchParams.get('generator'));
+  afterEach(() => {
+    forgetSpots();
+    vi.unstubAllGlobals();
+  });
+  const bridges = [
+    page('Tower Bridge', 51.5056, -0.0753, 'Bridge over the Thames', 9, undefined, 1),
+    page('Tower Bridge (Sacramento, California)', 38.58, -121.5, 'Bridge', 9, 'landmark', 2),
+    page('Tower Bridge Quay', 51.506, -0.0735, 'Pier on the River Thames', 9, 'landmark', 5),
+    { title: 'Tower brewery', index: 3, description: 'Type of brewery' },
+  ];
+
+  it('completes a name that is half typed, in Wikipedia’s order', async () => {
+    reply({ prefixsearch: bridges });
+    const names = (await searchSpots('tower br')).map((s) => s.name);
+    expect(names).toEqual([
+      'Tower Bridge',
+      'Tower Bridge (Sacramento, California)',
+      'Tower Bridge Quay',
+    ]);
+    expect(asked()).toEqual(['prefixsearch']);
+  });
+  it('puts places around the photo first', async () => {
+    reply({ prefixsearch: bridges });
+    const [first] = await searchSpots('tower br', { lat: 38.6, lon: -121.4 });
+    expect(first!.name).toBe('Tower Bridge (Sacramento, California)');
+  });
+  it('looks inside names when few start with the words, without doubles', async () => {
+    const eye = page('London Eye', 51.5033, -0.1194, 'Observation wheel', 9, 'landmark', 1);
+    reply({ prefixsearch: [], search: [eye] });
+    expect((await searchSpots('eye london')).map((s) => s.name)).toEqual(['London Eye']);
+    reply({ prefixsearch: [eye], search: [eye] });
+    expect(await searchSpots('london eye')).toHaveLength(1);
   });
 });

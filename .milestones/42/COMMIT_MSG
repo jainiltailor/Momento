@@ -1,0 +1,12 @@
+feat(m42): the Place box searches as you type
+
+- One box, no separate search: type a few letters and matching cities (found
+  on the device) and landmarks (Wikipedia) appear below, and change with
+  every letter. "tower br" finds Tower Bridge
+- Opening the box lists the landmarks near that photo, with distances, and
+  typing replaces the name there now
+- Places around the photo come first. Names that only contain the words are
+  found too, when few start with them
+- Mouse, touch or arrow keys to choose; Escape brings the old place back;
+  anything that isn't in the list is kept as typed
+- With "Use city names only", only cities are searched and nothing is sent
