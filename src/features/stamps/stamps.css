@@ -59,6 +59,19 @@
   padding: 0.4rem 0.6rem;
 }
 
+.stamps-save {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 1rem;
+  align-items: start;
+  margin-bottom: 1.1rem;
+}
+
+.app .stamps-save .stamp-download {
+  margin: 0;
+  height: 100%;
+}
+
 .sd-line {
   flex-basis: 100%;
 }

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MediaItem } from '../media/types.ts';
 import type { PhotoLabel } from '../notes/store.ts';
-import { facesOf, requestPreview, stampBlob } from './engine.ts';
+import { requestPreview } from '../../lib/previewQueue.ts';
+import { facesOf, stampBlob } from './engine.ts';
 import type { StampStyle } from './types.ts';
 
 /**

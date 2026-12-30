@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { plural } from '../../lib/format.ts';
 import { PHONE, useMatchMedia } from '../../lib/useMatchMedia.ts';
 import { PickerPanel } from '../media/PickerPanel.tsx';
@@ -10,6 +10,8 @@ import { dateText, useNotes } from '../notes/store.ts';
 import { useLabels } from '../notes/useLabels.ts';
 import { BottomSheet } from '../output/ResultsChrome.tsx';
 import { useFocus } from '../people/focus.ts';
+import { StampBook } from '../stampbook/StampBook.tsx';
+import { useStampBook } from '../stampbook/store.ts';
 import { StampDownload } from './StampDownload.tsx';
 import { StampImage } from './StampImage.tsx';
 import { StampPanel } from './StampPanel.tsx';
@@ -22,15 +24,20 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
   const items = useMedia((s) => s.items);
   const pending = useMedia((s) => s.pending);
   const addFiles = useMedia((s) => s.addFiles);
-  useFocus((s) => s.ids);
+  const focus = useFocus((s) => s.ids);
   // A new date moves a stamp to its place in the order.
-  useNotes((s) => s.byId);
+  const notes = useNotes((s) => s.byId);
   const s = useStamps();
+  const { all, byId } = s;
+  const styleFor = useCallback((id: string) => styleOf({ all, byId }, id), [all, byId]);
+  const step = useStampBook((b) => b.step);
+  const setBook = useStampBook((b) => b.set);
   const phone = useMatchMedia(PHONE);
   const [sheet, setSheet] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
 
-  const stamps = stampItems(items);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- read inside stampItems
+  const stamps = useMemo(() => stampItems(items), [items, focus, notes]);
   const labelFor = useLabels(stamps);
   const blank = stamps.filter((i) => !labelFor(i).place);
   const chosen = stamps.filter((i) => s.selected.includes(i.id));
@@ -52,6 +59,14 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
       }
     />
   );
+
+  if (step !== 'off' && stamps.length > 0)
+    return (
+      <main className="screen stamps">
+        <h1 className="screen-title">Stamp book</h1>
+        <StampBook items={stamps} styleFor={styleFor} labelFor={labelFor} />
+      </main>
+    );
 
   return (
     <main className="screen stamps">
@@ -112,7 +127,24 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
               </button>
             </div>
           )}
-          <StampDownload items={stamps} />
+          <div className="stamps-save">
+            <StampDownload items={stamps} />
+            <section className="card stamp-download" aria-label="Download stamp book">
+              <div>
+                <h2>Download stamp book</h2>
+                <p className="muted">
+                  Choose a style, page and cover, look through it, then save it.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setBook({ step: 'setup' })}
+              >
+                Make my stamp book
+              </button>
+            </section>
+          </div>
           <div className="stamps-layout">
             <ul className="stamp-grid">
               {stamps.map((item) => {
