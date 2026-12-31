@@ -1,9 +1,11 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import basicSsl from '@vitejs/plugin-basic-ssl';
+import { siteHeaders } from './src/lib/siteHeaders.ts';
 
 // Cross-origin isolation lets the app use SharedArrayBuffer, which the
 // multi-threaded video encoder fallback (ffmpeg.wasm) needs. It also keeps
@@ -12,6 +14,11 @@ const isolationHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
+
+// The built site runs under the live site's rules in `npm run preview` too.
+const liveHeaders = siteHeaders(
+  readFileSync(new URL('./public/_headers', import.meta.url), 'utf8'),
+);
 
 // Phones reach the dev server over the network, where browsers only allow
 // WebCodecs, the share sheet and workers with SharedArrayBuffer on HTTPS.
@@ -99,8 +106,14 @@ function dropBundledOrt(): Plugin {
 export default defineConfig({
   plugins: [react(), serveOrt(), dropBundledOrt(), ...(phone ? [basicSsl()] : [])],
   server: { headers: isolationHeaders, host: phone ? true : undefined, proxy },
-  preview: { headers: isolationHeaders, proxy },
-  worker: { format: 'es', plugins: () => [dropBundledOrt()] },
+  preview: { headers: liveHeaders, proxy },
+  worker: {
+    format: 'es',
+    plugins: () => [dropBundledOrt()],
+    // In their own folder since the isolation headers went live (milestone 44): a returning
+    // visitor's browser may still hold the old copies, whose headers it would now refuse.
+    rolldownOptions: { output: { entryFileNames: 'assets/workers/[name]-[hash].js' } },
+  },
   // ffmpeg.wasm creates its own worker; pre-bundling breaks its URL.
   optimizeDeps: { exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'] },
   // No source maps in the build: smaller, and the app's code is not shipped twice.

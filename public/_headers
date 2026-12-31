@@ -1,0 +1,16 @@
+# Security headers for the live site (read by Netlify) and for `npm run preview`.
+# src/lib/siteHeaders.test.ts checks them, so a rule can't be lost by accident.
+#
+# Content-Security-Policy, in short: only Momento's own code runs; the page can
+# contact only this site and Wikipedia (exact places); nobody can put Momento
+# inside their own page. 'wasm-unsafe-eval' lets the photo and video engines
+# (WebAssembly) start; it does not allow JavaScript eval.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: data: https://en.wikipedia.org; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
