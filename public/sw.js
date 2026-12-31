@@ -4,7 +4,7 @@
  * stores your photos, videos, music or anything you make: those live in the
  * page's memory and are not fetched over the network.
  */
-const CACHE = 'momento-app-v3';
+const CACHE = 'momento-app-v4';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png'];
 /** Big, rarely changing files: keep them once fetched. */
 const KEEP = /^\/(assets|models|ort|mediapipe|ffmpeg|icons)\//;
@@ -18,11 +18,26 @@ self.addEventListener('install', (event) => {
   );
 });
 
+/**
+ * Drop an older cache but keep its models: they are large and never change.
+ * Code is fetched again, because a kept copy also keeps its old headers, and
+ * browsers refuse a worker whose headers don't match the page's.
+ */
+async function retire(name) {
+  const [from, to] = await Promise.all([caches.open(name), caches.open(CACHE)]);
+  for (const req of await from.keys()) {
+    if (!new URL(req.url).pathname.startsWith('/models/')) continue;
+    const res = await from.match(req);
+    if (res) await to.put(req, res);
+  }
+  await caches.delete(name);
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map(retire)))
       .then(() => self.clients.claim()),
   );
 });
@@ -55,7 +70,8 @@ self.addEventListener('fetch', (event) => {
       caches.match(req).then(
         (hit) =>
           hit ||
-          fetch(req).then((res) => {
+          // Code comes straight from the site, so it is kept with its current headers.
+          fetch(req, url.pathname.startsWith('/models/') ? {} : { cache: 'reload' }).then((res) => {
             if (res.ok && res.type === 'basic') {
               const copy = res.clone();
               caches.open(CACHE).then((c) => c.put(req, copy));

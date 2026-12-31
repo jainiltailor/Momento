@@ -361,7 +361,7 @@ Google Photos pass-through.
 | Part             | How                                                                                            |
 | ---------------- | ---------------------------------------------------------------------------------------------- |
 | UI and state     | React 19, TypeScript, Zustand                                                                  |
-| Reading media    | File API, exifr (dates), heic2any (HEIC), a small MP4 `mvhd` reader for video dates            |
+| Reading media    | File API, exifr (dates), heic-to (HEIC), a small MP4 `mvhd` reader for video dates             |
 | Analysis         | Web Worker for sharpness, exposure and hashing; MediaPipe face detector and image classifier   |
 | Posts and albums | Recipes rendered on canvas: face-aware crops, looks, text; pdf-lib for PDFs; fflate ZIPs       |
 | Music            | Web Audio decode; own FFT, beats, song sections (intro/verse/chorus/drop) in a worker          |
@@ -495,6 +495,7 @@ never pushes. On Windows, run it from Git Bash.
 | 44. Exact places                                             | Done   |
 | 45. Written captions in the journal                          | Done   |
 | 46. Exact places by themselves                               | Done   |
+| 47. Security headers on the live site                        | Done   |
 
 ## Install and offline
 
@@ -517,6 +518,13 @@ City names: [GeoNames](https://www.geonames.org), CC BY 4.0. Exact places:
   encoders are served locally.
 - The only cookie is the optional Google Photos server's session cookie
   (HttpOnly, removed when the browser closes or on Start over).
-- The dev and preview servers send cross-origin isolation headers (COOP and
-  COEP), which the video encoder fallback needs and which keep third-party
-  resources out of the page.
+- The dev and preview servers and the live site send cross-origin isolation
+  headers (COOP and COEP), which the video encoder fallback needs and which
+  keep third-party resources out of the page.
+- The live site and `npm run preview` also send the security headers in
+  `public/_headers`. Only Momento's own code runs, other sites can't show it
+  inside their pages, and it can contact only its own site and Wikipedia. That
+  stops the usage logs Google's MediaPipe library sends by default. The dev
+  server (`npm run dev`) has no such rule, so the library can send them there.
+- A new feature that contacts another site needs that site added to
+  `connect-src` in `public/_headers`; `src/lib/siteHeaders.test.ts` guards the list.

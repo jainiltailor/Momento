@@ -1,0 +1,14 @@
+feat(m44): security headers on the live site
+
+- public/_headers: a content security policy (only Momento's own code runs;
+  only this site and Wikipedia can be contacted), no framing, fixed file
+  types, short referrers, camera, microphone, location and payment off,
+  and cross-origin isolation
+- This stops the usage logs that Google's MediaPipe library sent
+- npm run preview uses the same headers; tests fail if a rule is lost
+- HEIC photos are converted with heic-to instead of heic2any, which needs
+  eval and is blocked by the policy
+- Offline helper: kept code is fetched again with its new headers, the large
+  models are kept, and workers moved to assets/workers so returning
+  visitors never get a copy with the old headers
+- Dev packages: two moderate advisories fixed (minimatch)

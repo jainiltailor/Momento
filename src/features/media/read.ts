@@ -58,9 +58,9 @@ async function exifMeta(file: Blob): Promise<ExifMeta> {
 }
 
 async function convertHeic(file: Blob): Promise<Blob> {
-  const { default: heic2any } = await import('heic2any');
-  const out = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 });
-  return Array.isArray(out) ? (out[0] as Blob) : out;
+  // This build needs no eval, which the site's security policy forbids.
+  const { heicTo } = await import('heic-to/csp');
+  return heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 });
 }
 
 /** Decode a photo (converting HEIC when the browser can't), read its date and make a thumbnail. */
