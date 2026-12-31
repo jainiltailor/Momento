@@ -1,4 +1,5 @@
 import { makeThumbnail } from '../../lib/canvas.ts';
+import { inTurn, keepCopy } from '../analysis/decode.ts';
 import { isHeic } from './limits.ts';
 import { readMp4CreationTime } from './mp4Date.ts';
 
@@ -63,7 +64,9 @@ async function convertHeic(file: Blob): Promise<Blob> {
 }
 
 /** Decode a photo (converting HEIC when the browser can't), read its date and make a thumbnail. */
-export async function readImage(file: File): Promise<ReadResult> {
+export const readImage = (file: File): Promise<ReadResult> => inTurn(() => openImage(file));
+
+async function openImage(file: File): Promise<ReadResult> {
   const metaPromise = exifMeta(file);
   let blob: Blob = file;
   let convertedFromHeic = false;
@@ -83,6 +86,7 @@ export async function readImage(file: File): Promise<ReadResult> {
   try {
     const { width, height } = bitmap;
     const thumb = await makeThumbnail(bitmap, width, height);
+    await keepCopy(blob, bitmap, width, height);
     const meta = await metaPromise;
     return { blob, width, height, thumb, ...meta, convertedFromHeic };
   } finally {

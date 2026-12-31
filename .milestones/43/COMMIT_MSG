@@ -1,0 +1,15 @@
+fix(m43): Make all six no longer reloads phones; Stamps and Journal fit phones
+
+- Phones no longer load the 115 MB subject model while making options. It
+  used far more memory than a phone's browser allows, so the tab reloaded.
+  Cut-out story images are only suggested on computers
+- On phones photos are opened one at a time, and previews come from a
+  1600 px working copy kept while reading. With 30 photos of 12 megapixels,
+  Make all six went from 397 full-size decodes, up to 9 at once, to none.
+  4K stamps and print files still use the originals
+- Phones finish checking the photos and free those models before drawing,
+  and free memory between the parts
+- Stamps on phones: stamps first, two buttons for the downloads, notes after
+- Books on phones: covers in one row to swipe, "Style and page" folds away
+  so the book comes first, full-width size, direction and buttons
+- The tab bar fades at its edges to show there are more tabs

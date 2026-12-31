@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { BookDownload } from '../books/BookDownload.tsx';
 import { BookPreview } from '../books/BookPreview.tsx';
+import { BookTools } from '../books/BookTools.tsx';
 import '../books/books.css';
 import { suggestTitles } from '../books/chapters.ts';
 import { CoverFields } from '../books/CoverFields.tsx';
@@ -45,7 +46,7 @@ export function StampBook({ items, styleFor, labelFor }: StampBookProps) {
   if (book.step === 'setup') {
     const tile = trim ?? { w: 210, h: 270 };
     return (
-      <div className="stamp-book">
+      <div className="stamp-book is-setup">
         <section className="book-step">
           <h2>1. Choose a style</h2>
           <div className="book-styles">
@@ -118,7 +119,7 @@ export function StampBook({ items, styleFor, labelFor }: StampBookProps) {
 
   return (
     <div className="stamp-book">
-      <div className="card book-tools">
+      <BookTools title="Style and page">
         <label className="bf-field">
           <span>Style</span>
           <select value={style} onChange={(e) => set({ style: e.target.value as BookStyleId })}>
@@ -146,7 +147,7 @@ export function StampBook({ items, styleFor, labelFor }: StampBookProps) {
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => set({ step: 'off' })}>
           Back to the stamps
         </button>
-      </div>
+      </BookTools>
       <BookPreview
         count={pages.length}
         aspect={trim.w / trim.h}

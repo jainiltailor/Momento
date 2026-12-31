@@ -11,6 +11,18 @@
   margin: 0;
 }
 
+.sp-details {
+  display: grid;
+  gap: 0.9rem;
+  justify-items: start;
+  margin-top: 0.75rem;
+}
+
+.sp-details .note-form {
+  width: 100%;
+  margin-top: 0;
+}
+
 .stamps-tools {
   display: flex;
   gap: 0.5rem;
@@ -408,9 +420,50 @@
 }
 
 @media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  /* The stamps come first; notes and downloads follow them. */
+  .screen.stamps {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 6rem;
+  }
+
+  .stamps > .stamps-blank,
+  .stamps > .exact-bar {
+    order: 1;
+  }
+
+  .stamps > .stamps-save {
+    order: 2;
+    scroll-margin-top: 5rem;
+  }
+
+  .stamps-bar {
+    margin: 0 0 0.75rem;
+  }
+
+  .stamps-tools {
+    width: 100%;
+  }
+
+  .stamps-tools .btn,
+  .stamps-quick .btn {
+    flex: 1;
+    padding-inline: 0.5rem;
+  }
+
+  .stamps-quick {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .app .stamps-save .btn {
+    width: 100%;
+  }
+
   .stamps-layout {
     grid-template-columns: minmax(0, 1fr);
-    padding-bottom: 5rem;
+    margin-bottom: 1.25rem;
   }
 
   .stamp-grid {

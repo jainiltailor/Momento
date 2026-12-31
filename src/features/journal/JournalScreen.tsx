@@ -3,6 +3,7 @@ import { plural } from '../../lib/format.ts';
 import { PHONE, useMatchMedia } from '../../lib/useMatchMedia.ts';
 import { BookDownload } from '../books/BookDownload.tsx';
 import { BookPreview } from '../books/BookPreview.tsx';
+import { BookTools } from '../books/BookTools.tsx';
 import '../books/books.css';
 import '../edit/edit.css';
 import { suggestTitles } from '../books/chapters.ts';
@@ -225,7 +226,7 @@ function Preview({ items, labelFor }: PartProps) {
   );
   return (
     <>
-      <div className="card book-tools">
+      <BookTools title="Style, page and captions" needed={!trim}>
         <label className="bf-field">
           <span>Style</span>
           <select value={style} onChange={(e) => set({ style: e.target.value as JournalStyleId })}>
@@ -267,7 +268,7 @@ function Preview({ items, labelFor }: PartProps) {
         <button type="button" className="btn btn-sm" onClick={() => set({ step: 'setup' })}>
           Change the cover
         </button>
-      </div>
+      </BookTools>
       {!book || !trim ? (
         <p className="muted">Choose a direction to see the journal.</p>
       ) : (

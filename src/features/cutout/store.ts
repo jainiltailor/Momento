@@ -1,6 +1,7 @@
 import { transfer, wrap, type Remote } from 'comlink';
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
+import { lowMemoryDevice } from '../../lib/device.ts';
 import { decodeScaled } from '../analysis/decode.ts';
 import { onPictureChanged } from '../media/changed.ts';
 import { useMedia } from '../media/store.ts';
@@ -131,6 +132,8 @@ export const useCutouts = create<CutoutState>((set, get) => ({
   },
 
   async objects() {
+    // 115 MB, and several times that while it works: phones reload the page.
+    if (lowMemoryDevice()) return false;
     return getApi()
       .objectAvailable()
       .catch(() => false);
@@ -171,9 +174,7 @@ export const useCutouts = create<CutoutState>((set, get) => ({
     const gen = generation;
     let mask: Mask | null = null;
     try {
-      const objects = await getApi()
-        .objectAvailable()
-        .catch(() => false);
+      const objects = await get().objects();
       if (objects) {
         const bitmap = await decodeScaled(item.blob, item.width, item.height, MASK_SIDE);
         const blob = await toJpeg(bitmap, bitmap.width, bitmap.height);

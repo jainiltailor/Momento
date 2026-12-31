@@ -7,6 +7,7 @@ import {
   releaseCanvas,
   type AnyContext2D,
 } from '../../lib/canvas.ts';
+import { inTurn } from '../analysis/decode.ts';
 import { useMedia } from '../media/store.ts';
 import { isWhole, turnedSize, type PhotoEdit, type Turn } from './geometry.ts';
 
@@ -38,7 +39,9 @@ export function croppedSize(w: number, h: number, e: PhotoEdit) {
   return { w: Math.max(1, Math.floor(cw * k)), h: Math.max(1, Math.floor(ch * k)), k };
 }
 
-async function cut(blob: Blob, e: PhotoEdit) {
+const cut = (blob: Blob, e: PhotoEdit) => inTurn(() => cutNow(blob, e));
+
+async function cutNow(blob: Blob, e: PhotoEdit) {
   const bitmap = await createImageBitmap(blob);
   const size = croppedSize(bitmap.width, bitmap.height, e);
   const canvas = createCanvas(size.w, size.h);
