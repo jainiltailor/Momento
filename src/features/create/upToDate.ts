@@ -5,6 +5,8 @@
  */
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
+import { lowMemoryDevice } from '../../lib/device.ts';
+import { shedMemory } from '../../lib/memory.ts';
 import { ensureFonts } from '../../lib/render/fonts.ts';
 import { useMedia, visible } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
@@ -151,6 +153,8 @@ export async function bringUpToDate(onMake?: (module: Maker) => void): Promise<M
     else {
       onMake?.(module);
       await makeAgain(module);
+      // On phones, let go of this one's photos before the next.
+      if (lowMemoryDevice()) await shedMemory();
     }
   }
   return kept;

@@ -56,7 +56,7 @@ export function PickerPanel({ onPick, compact = false }: PickerPanelProps) {
       )}
       <div className="picker-actions">
         <button type="button" className="btn btn-primary" onClick={() => filesRef.current?.click()}>
-          {touch ? 'Choose from gallery' : 'Choose files'}
+          {touch ? (compact ? 'Add more photos' : 'Choose from gallery') : 'Choose files'}
         </button>
         {folders && (
           <button type="button" className="btn" onClick={() => folderRef.current?.click()}>

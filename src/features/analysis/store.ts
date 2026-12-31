@@ -2,6 +2,7 @@ import { wrap, transfer, type Remote } from 'comlink';
 import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import { context2d, createCanvas } from '../../lib/canvas.ts';
+import { lowMemoryDevice } from '../../lib/device.ts';
 import { onPictureChanged } from '../media/changed.ts';
 import { useMedia } from '../media/store.ts';
 import type { MediaItem } from '../media/types.ts';
@@ -56,7 +57,7 @@ interface AnalysisState {
 }
 
 const ANALYSIS_SIZE = 512;
-const PHOTO_CONCURRENCY = 2;
+const PHOTO_CONCURRENCY = lowMemoryDevice() ? 1 : 2;
 
 export const useAnalysis = create<AnalysisState>((set) => ({
   results: {},

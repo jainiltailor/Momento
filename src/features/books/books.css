@@ -323,11 +323,22 @@
 
 @media (max-width: 760px) {
   .bs-picture {
-    height: 130px;
+    height: 150px;
   }
 
+  /* One row to swipe through; the next cover peeks in from the side. */
   .book-styles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    margin-inline: -0.9rem;
+    padding: 0.2rem 0.9rem 0.6rem;
+  }
+
+  .book-style {
+    flex: 0 0 42%;
+    min-width: 0;
+    scroll-snap-align: center;
   }
 
   .bp-nav input {
@@ -338,19 +349,58 @@
   .app .book-tools {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
   }
 
-  .book-tools > .bf-row {
+  .book-tools > .bf-row,
+  .book-tools > .bf-field:first-child {
     grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: inherit;
   }
 
-  .app .book-tools select,
-  .book-tools .segmented,
+  .bf-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The size and the direction each need the whole width. */
+  .bf-row > .bf-field:first-child,
+  .bf-row > div.bf-field {
+    grid-column: 1 / -1;
+  }
+
+  .app .bf-field select,
+  .app .bf-field input,
   .bf-field > .segmented {
     width: 100%;
     min-width: 0;
+    padding-inline: 0.6rem;
+  }
+
+  .app .bf-field > .segmented {
+    padding: 0;
+  }
+
+  .book-tools > .btn,
+  .book-actions .btn {
+    grid-column: 1 / -1;
+    flex: 1 1 100%;
+  }
+
+  .app .book-fold {
+    padding: 0;
+    margin-bottom: 0.9rem;
+  }
+
+  .book-fold summary {
+    min-height: 50px;
+    padding: 0.8rem 1rem;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .app .book-fold .book-tools {
+    padding: 0.25rem 1rem 1rem;
   }
 
   .bp-count {
@@ -367,5 +417,11 @@
 @media (prefers-reduced-motion: reduce) {
   .bp-book {
     transition: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .app .book-fold .book-tools {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

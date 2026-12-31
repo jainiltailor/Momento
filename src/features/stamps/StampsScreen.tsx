@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { plural } from '../../lib/format.ts';
 import { PHONE, useMatchMedia } from '../../lib/useMatchMedia.ts';
 import { useCrop } from '../crop/store.ts';
@@ -36,6 +36,7 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
   const setBook = useStampBook((b) => b.set);
   const crop = useCrop((b) => b.open);
   const phone = useMatchMedia(PHONE);
+  const save = useRef<HTMLDivElement>(null);
   const [sheet, setSheet] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
 
@@ -59,7 +60,7 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
       labelFor={labelFor}
       details={
         chosen.length > 0 && (
-          <>
+          <div className="sp-details">
             <button
               type="button"
               className="btn btn-sm"
@@ -68,7 +69,7 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
               Crop {chosen.length === 1 ? 'photo' : 'photos'}
             </button>
             <PlaceDateForm items={chosen} all={stamps} labelFor={labelFor} />
-          </>
+          </div>
         )
       }
     />
@@ -101,7 +102,7 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
           <div className="stamps-bar">
             <p>
               <strong>{plural(stamps.length, 'stamp')}</strong>
-              <span className="muted"> · tap a stamp to change only that one</span>
+              <span className="muted"> · tap one to change only that</span>
             </p>
             <div className="stamps-tools">
               <button
@@ -122,6 +123,20 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
               </button>
             </div>
           </div>
+          {phone && (
+            <div className="stamps-quick">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => save.current?.scrollIntoView({ behavior: 'smooth' })}
+              >
+                Download all
+              </button>
+              <button type="button" className="btn" onClick={() => setBook({ step: 'setup' })}>
+                Stamp book
+              </button>
+            </div>
+          )}
           {blank.length > 0 && (
             <div className="notice stamps-blank">
               <span>
@@ -142,7 +157,7 @@ export function StampsScreen({ onBack }: { onBack: () => void }) {
             </div>
           )}
           <ExactPlacesBar items={stamps} />
-          <div className="stamps-save">
+          <div className="stamps-save" ref={save}>
             <StampDownload items={stamps} />
             <section className="card stamp-download" aria-label="Download stamp book">
               <div>

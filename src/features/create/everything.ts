@@ -6,7 +6,9 @@
 import { downloadBlob, slugify } from '../../lib/download.ts';
 import { lowMemoryDevice } from '../../lib/device.ts';
 import { ensureFonts } from '../../lib/render/fonts.ts';
+import { shedMemory } from '../../lib/memory.ts';
 import { ZipBuilder } from '../../lib/zipStream.ts';
+import { useMedia } from '../media/store.ts';
 import { useUnsaved } from '../output/unsaved.ts';
 import { useProject } from '../project/store.ts';
 import { bringUpToDate, usePhotoChange, type Maker } from './upToDate.ts';
@@ -27,9 +29,11 @@ export function statusOf(pending: Record<string, boolean>, id: ModuleId): Module
  * three modules back to back can pass a phone's memory limit, and the
  * browser reloads the tab (everything is lost, as nothing is stored).
  */
-export function breathe(ms = lowMemoryDevice() ? 600 : 0): Promise<void> {
-  if (ms <= 0) return Promise.resolve();
-  return new Promise((resolve) => {
+export async function breathe(ms = lowMemoryDevice() ? 600 : 0): Promise<void> {
+  if (ms <= 0) return;
+  // Decoded photos and models of the part that is done.
+  await shedMemory();
+  await new Promise<void>((resolve) => {
     const idle = (globalThis as { requestIdleCallback?: (cb: () => void, o?: object) => void })
       .requestIdleCallback;
     setTimeout(() => (idle ? idle(() => resolve(), { timeout: 1000 }) : resolve()), ms);
@@ -53,6 +57,16 @@ export interface StillNeeds {
  */
 export async function makeAll(): Promise<StillNeeds> {
   await ensureFonts();
+  if (lowMemoryDevice()) {
+    // Phones do one thing at a time: finish looking at the photos, let those models go, then draw.
+    const { whenChecked } = await import('../analysis/store.ts');
+    const ids = useMedia.getState().items.filter((i) => i.status === 'ready' && i.kind === 'image');
+    await whenChecked(
+      ids.map((i) => i.id),
+      90_000,
+    );
+    await shedMemory();
+  }
   // Photos added since: what was made before gets them too.
   const kept = await bringUpToDate();
   const pending = useUnsaved.getState().pending;

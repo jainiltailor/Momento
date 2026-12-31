@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { noteMade } from '../create/upToDate.ts';
+import { lowMemoryDevice } from '../../lib/device.ts';
 import { onStartOver } from '../../app/session.ts';
 import type { Look, Page } from '../../lib/render/recipe.ts';
 import { dateRangeLabel, type Mood } from '../context/context.ts';
@@ -190,7 +191,9 @@ export async function generateImages() {
   // Cut-out stories need a model for clean edges, and a photo with a clear subject.
   let canCut = false;
   let withSubject: MediaItem[] = [];
-  if (picks.some((p) => p.template.cutout)) {
+  // Not on phones: the models that cut subjects out use more memory than a phone's browser allows.
+  const phone = lowMemoryDevice();
+  if (!phone && picks.some((p) => p.template.cutout)) {
     const cutouts = useCutouts.getState();
     if (await cutouts.objects()) {
       // Any subject: a quick look finds the photos with one.
@@ -214,7 +217,7 @@ export async function generateImages() {
       }
     }
   }
-  useImage.setState({ cutoutsOff: !canCut && picks.some((p) => p.template.cutout) });
+  useImage.setState({ cutoutsOff: !phone && !canCut && picks.some((p) => p.template.cutout) });
   const variants: Variant[] = [];
   picks.forEach((pick, k) => {
     let use = photos.slice(0, pick.count);
