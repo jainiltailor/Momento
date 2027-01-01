@@ -1,0 +1,32 @@
+Copyright (c) 2026-2027 Jainil Tailor. All rights reserved.
+
+Momento - Proprietary Software Licence
+
+This software, including its source code, design, documentation, images,
+templates and all other files in this repository (together, "the Software"),
+is the property of Jainil Tailor ("the Owner") and is protected by copyright
+law.
+
+No licence is granted. Without the Owner's prior written permission, you may
+not, in whole or in part:
+
+  1. use, run or deploy the Software, or offer it as a service;
+  2. copy, reproduce or download it, except as GitHub's own features require
+     for viewing it;
+  3. modify it, translate it or create derivative works from it;
+  4. distribute, publish, sublicense, sell, rent or share it;
+  5. use it, or any part of it, to train or build other software or
+     machine-learning models.
+
+Viewing the Software on GitHub, or forking it within GitHub as GitHub's Terms
+of Service allow, does not grant any of the rights above.
+
+To ask for permission, contact the Owner through GitHub:
+https://github.com/jainiltailor
+
+Third-party components included in or used by the Software remain under their
+own licences, which are listed in their own files and package metadata.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE OWNER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.

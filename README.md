@@ -529,3 +529,7 @@ City names: [GeoNames](https://www.geonames.org), CC BY 4.0. Exact places:
   server (`npm run dev`) has no such rule, so the library can send them there.
 - A new feature that contacts another site needs that site added to
   `connect-src` in `public/_headers`; `src/lib/siteHeaders.test.ts` guards the list.
+
+## Licence
+
+Copyright (c) 2026-2027 Jainil Tailor. All rights reserved. Momento is proprietary: no one may use, copy, change or share it without my written permission. See [LICENSE](LICENSE). Third-party parts (such as face-api and Whisper) keep their own licences.

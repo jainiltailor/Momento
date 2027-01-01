@@ -1,6 +1,8 @@
 {
   "name": "momento",
   "private": true,
+  "license": "UNLICENSED",
+  "author": "Jainil Tailor",
   "version": "0.1.0",
   "description": "Photos, videos and a song in; Insta posts, a beat-synced story reel and a printable album out. Runs entirely in the browser.",
   "type": "module",
