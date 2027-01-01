@@ -6,7 +6,7 @@
 //   node scripts/setup-models.mjs           copy runtime + download model if missing
 //   node scripts/setup-models.mjs --force   download the model again
 
-import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -150,6 +150,9 @@ for (const model of MODELS) {
   }
 }
 
+// Used up to milestone 44 (115 MB): it needed more memory than browsers allow.
+await rm(join(root, 'public/models/birefnet'), { recursive: true, force: true });
+
 // Hugging Face models for Transformers.js: many small files. Files already present are skipped.
 const HF_MODELS = [
   {
@@ -166,16 +169,6 @@ const HF_MODELS = [
     dst: join(root, 'public/models/modnet'),
     files: ['config.json', 'preprocessor_config.json', 'onnx/model_quantized.onnx'],
     feature: 'Cut-outs',
-  },
-  {
-    // BiRefNet lite (MIT), half precision, about 115 MB: cut-outs of any subject (temples,
-    // food, pets, things) for story effects. Optional: without it Momento finds the subject
-    // by how it stands out from the photo's edges.
-    name: 'subject model',
-    base: 'https://huggingface.co/onnx-community/BiRefNet_lite/resolve/main',
-    dst: join(root, 'public/models/birefnet'),
-    files: ['config.json', 'preprocessor_config.json', 'onnx/model_fp16.onnx'],
-    feature: 'Sharper story cut-outs (optional)',
   },
 ];
 for (const m of HF_MODELS) {

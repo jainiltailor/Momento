@@ -342,13 +342,15 @@ html {
  */
 @media (min-width: 1700px) {
   .app {
-    zoom: 1.12;
+    --zoom: 1.12;
+    zoom: var(--zoom);
   }
 }
 
 @media (min-width: 2200px) {
   .app {
-    zoom: 1.4;
+    --zoom: 1.4;
+    zoom: var(--zoom);
   }
 
   .app :focus-visible {
@@ -359,7 +361,8 @@ html {
 
 @media (min-width: 3200px) {
   .app {
-    zoom: 2;
+    --zoom: 2;
+    zoom: var(--zoom);
   }
 }
 
@@ -491,5 +494,28 @@ html {
     border-color: var(--line-strong);
     color: var(--ink);
     box-shadow: none;
+  }
+}
+
+/* What is scrolled to, or focused with the keyboard, stops below the header and tab bar. */
+html:has(.module-tabs) {
+  scroll-padding-top: calc(var(--header-h, 60px) + 4.6rem);
+}
+
+/*
+ * The tab bar stays in view while scrolling. On phones the header makes room for
+ * it and scrolls away, so the two don't take a seventh of the screen together.
+ */
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .app:has(.module-tabs) .app-header {
+    position: static;
+  }
+
+  .app .module-tabs {
+    top: env(safe-area-inset-top);
+  }
+
+  html:has(.module-tabs) {
+    scroll-padding-top: 4.6rem;
   }
 }

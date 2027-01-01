@@ -44,8 +44,8 @@ export function SpeechPanel({ variant }: { variant: StoryVariantState }) {
       <h4>Captions from speech</h4>
       {model === 'missing' ? (
         <p className="muted">
-          Speech captions need the free speech model on this computer. Run{' '}
-          <code>npm run setup:models</code> once, then reload the page.
+          Captions from speech aren’t available right now. Check your internet connection and open
+          this tab again.
         </p>
       ) : (
         <>

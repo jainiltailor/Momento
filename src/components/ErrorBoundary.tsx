@@ -1,8 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { isMissingCode } from '../app/lazyScreen.ts';
 
 interface Props {
   children: ReactNode;
   onReset: () => void;
+  /** Before trying a screen again whose code didn't arrive. */
+  onRetry?: () => void;
 }
 
 interface State {
@@ -21,8 +24,42 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error('Momento crashed:', error, info.componentStack);
   }
 
+  /** The screen's code couldn't be fetched: the photos are fine, so say that and offer another try. */
+  missingCode() {
+    return (
+      <main className="screen" role="alert">
+        <h1 className="screen-title">This page didn’t load</h1>
+        <p className="lead">
+          Your photos and everything you made are still here. Check your internet connection, then
+          try again.
+        </p>
+        <p className="muted">
+          If it still doesn’t load, Momento was probably updated while you had it open. Download
+          what you have made from the other tabs first: reloading gets the new version, but clears
+          your photos.
+        </p>
+        <div className="create-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              this.props.onRetry?.();
+              this.setState({ error: null });
+            }}
+          >
+            Try again
+          </button>
+          <button type="button" className="btn" onClick={() => window.location.reload()}>
+            Reload Momento
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   render() {
     if (!this.state.error) return this.props.children;
+    if (isMissingCode(this.state.error)) return this.missingCode();
     return (
       <main className="screen" role="alert">
         <h1 className="screen-title">Something went wrong</h1>

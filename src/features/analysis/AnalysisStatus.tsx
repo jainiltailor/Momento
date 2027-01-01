@@ -43,8 +43,8 @@ export function AnalysisStatus() {
       )}
       {facesAvailable === false && (
         <p className="muted analysis-hint">
-          Face detection is off (model not installed). Run <code>npm run setup:models</code> to
-          enable it.
+          Faces can’t be found on this device, so photos are framed by their middle. Everything else
+          works.
         </p>
       )}
       {tier && (

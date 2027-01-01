@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx';
 import { Header } from '../components/Header.tsx';
 import { AnalysisBadges, AnalysisStatus } from '../features/analysis/AnalysisStatus.tsx';
@@ -11,31 +11,33 @@ import { useMedia } from '../features/media/store.ts';
 import { useLeaveWarning } from '../features/output/unsaved.ts';
 import { useCrop } from '../features/crop/store.ts';
 import { HomeScreen } from './HomeScreen.tsx';
+import { connectHistory } from './history.ts';
+import { lazyScreen, renewScreens } from './lazyScreen.ts';
 import { useScreen } from './screens.ts';
 import { startOver } from './session.ts';
 import { Toasts } from './Toasts.tsx';
 
 // The output modules are loaded on first use, keeping the first load small.
-const PostScreen = lazy(() =>
-  import('../features/post/PostScreen.tsx').then((m) => ({ default: m.PostScreen })),
+const PostScreen = lazyScreen(() =>
+  import('../features/post/PostScreen.tsx').then((m) => m.PostScreen),
 );
-const AlbumScreen = lazy(() =>
-  import('../features/album/AlbumScreen.tsx').then((m) => ({ default: m.AlbumScreen })),
+const AlbumScreen = lazyScreen(() =>
+  import('../features/album/AlbumScreen.tsx').then((m) => m.AlbumScreen),
 );
-const ImageScreen = lazy(() =>
-  import('../features/image/ImageScreen.tsx').then((m) => ({ default: m.ImageScreen })),
+const ImageScreen = lazyScreen(() =>
+  import('../features/image/ImageScreen.tsx').then((m) => m.ImageScreen),
 );
-const StampsScreen = lazy(() =>
-  import('../features/stamps/StampsScreen.tsx').then((m) => ({ default: m.StampsScreen })),
+const StampsScreen = lazyScreen(() =>
+  import('../features/stamps/StampsScreen.tsx').then((m) => m.StampsScreen),
 );
-const JournalScreen = lazy(() =>
-  import('../features/journal/JournalScreen.tsx').then((m) => ({ default: m.JournalScreen })),
+const JournalScreen = lazyScreen(() =>
+  import('../features/journal/JournalScreen.tsx').then((m) => m.JournalScreen),
 );
-const CropDialog = lazy(() =>
-  import('../features/crop/CropDialog.tsx').then((m) => ({ default: m.CropDialog })),
+const CropDialog = lazyScreen(() =>
+  import('../features/crop/CropDialog.tsx').then((m) => m.CropDialog),
 );
-const StoryScreen = lazy(() =>
-  import('../features/story/StoryScreen.tsx').then((m) => ({ default: m.StoryScreen })),
+const StoryScreen = lazyScreen(() =>
+  import('../features/story/StoryScreen.tsx').then((m) => m.StoryScreen),
 );
 
 /**
@@ -103,6 +105,7 @@ export function App() {
   const firstScreen = useRef(true);
 
   useEffect(() => startAnalysisSync(), []);
+  useEffect(() => connectHistory(), []);
   useLeaveWarning();
 
   // Move focus to the new screen's heading, so keyboard and screen reader users start at the top.
@@ -159,7 +162,11 @@ export function App() {
           screen === 'image' ||
           screen === 'stamps' ||
           screen === 'journal') && <ModuleTabs current={screen} onGo={go} />}
-        <ErrorBoundary key={screen} onReset={() => go(hasMedia ? 'create' : 'home')}>
+        <ErrorBoundary
+          key={screen}
+          onReset={() => go(hasMedia ? 'create' : 'home')}
+          onRetry={renewScreens}
+        >
           <Suspense fallback={<main className="screen muted">Loading…</main>}>
             {screen === 'home' && (
               <HomeScreen onStart={() => go(hasMedia ? 'create' : 'library')} />

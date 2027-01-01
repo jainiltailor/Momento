@@ -55,7 +55,7 @@ export function CellTools({
     <div className="pe-tools">
       {!isVideo && available === false && (
         <p className="muted">
-          Cut-outs need the free cut-out model. Run <code>npm run setup:models</code>, then reload.
+          Cut-outs aren’t available right now. Check your internet connection and try again.
         </p>
       )}
       {!isVideo && available && (

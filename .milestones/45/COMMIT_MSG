@@ -1,0 +1,14 @@
+feat(m45): Back, updates and offline no longer lose work; faster cut-outs
+
+- Back and Forward move between Momento's screens, and Back closes an open
+  window first; leaving asks first whenever photos are loaded
+- The code of every screen is kept as soon as Momento is opened, so offline
+  use works from the first visit; an error page is never kept as the page
+- The previous release is kept too, so a tab open during an update can still
+  open every screen. If a screen's code can't be fetched, "Try again" does
+  so with the photos still loaded
+- The 115 MB subject model is gone: it ran out of memory. People are cut out
+  with the 7 MB person model, other subjects without a model
+- The tab bar stays in view while scrolling; on phones the header scrolls away
+- Visitors no longer see developer instructions; small wording fixes
+- The side panel in Stamps and Journal fits large screens

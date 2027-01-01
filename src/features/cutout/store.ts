@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { onStartOver } from '../../app/session.ts';
 import { lowMemoryDevice } from '../../lib/device.ts';
 import { decodeScaled } from '../analysis/decode.ts';
+import { useAnalysis } from '../analysis/store.ts';
 import { onPictureChanged } from '../media/changed.ts';
 import { useMedia } from '../media/store.ts';
 import type { CutoutWorkerApi, Mask } from './cutout.worker.ts';
@@ -19,11 +20,9 @@ interface CutoutState {
   masks: Record<string, Mask>;
   busy: Record<string, boolean>;
   check: () => Promise<boolean>;
-  /** True when the object model (any subject, not only people) is installed. */
-  objects: () => Promise<boolean>;
   /** The subject mask of a photo, made once. */
   ensure: (itemId: string) => Promise<Mask | null>;
-  /** Any subject (temple, plate, pet, person) for story effects: object model, person model, or no model. */
+  /** Any subject (temple, plate, pet, person) for story effects: people with the model, the rest without. */
   subject: (itemId: string) => Promise<Mask | null>;
   /** Subject masks per photo id (null: none found), memory only. */
   subjects: Record<string, Mask | null>;
@@ -122,21 +121,13 @@ export const useCutouts = create<CutoutState>((set, get) => ({
   },
 
   async check() {
-    const a = get().available;
-    if (a !== null) return a;
+    // Not found before: look again, the internet may be back.
+    if (get().available) return true;
     const ok = await getApi()
       .available()
       .catch(() => false);
     set({ available: ok });
     return ok;
-  },
-
-  async objects() {
-    // 115 MB, and several times that while it works: phones reload the page.
-    if (lowMemoryDevice()) return false;
-    return getApi()
-      .objectAvailable()
-      .catch(() => false);
   },
 
   async ensure(itemId) {
@@ -174,17 +165,11 @@ export const useCutouts = create<CutoutState>((set, get) => ({
     const gen = generation;
     let mask: Mask | null = null;
     try {
-      const objects = await get().objects();
-      if (objects) {
-        const bitmap = await decodeScaled(item.blob, item.width, item.height, MASK_SIDE);
-        const blob = await toJpeg(bitmap, bitmap.width, bitmap.height);
-        bitmap.close?.();
-        mask = await getApi().mask(transfer(blob, []), 'object');
-        const cover = maskCoverage(mask.alpha);
-        if (cover > 0.88 || cover < 0.01) mask = null;
-      }
-      // People: the person model is sharper on hair and hands.
-      if (!mask) mask = get().masks[itemId] ?? null;
+      // People: the person model is sharper on hair and hands. Not on phones (memory).
+      const r = useAnalysis.getState().results[itemId];
+      const people = r?.kind === 'image' && !!r.faces?.length;
+      mask =
+        get().masks[itemId] ?? (people && !lowMemoryDevice() ? await get().ensure(itemId) : null);
       if (!mask) {
         // No model: what stands out from the photo's edges.
         const small = await decodeScaled(item.blob, item.width, item.height, 160);

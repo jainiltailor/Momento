@@ -25,7 +25,7 @@ export function ExactPlacesBar({ items }: { items: MediaItem[] }) {
               : offline
                 ? "Exact places couldn't be looked up, so city names are shown."
                 : found
-                  ? `${plural(found, 'photo')} ${found === 1 ? 'has' : 'have'} an exact place. The others keep their city.`
+                  ? `${plural(found, 'photo')} ${found === 1 ? 'has' : 'have'} an exact place.${found < located.length ? ' The others keep their city.' : ''}`
                   : 'No well-known landmark close to these photos, so city names are shown.'}
         </span>
         {precise && (

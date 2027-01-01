@@ -31,12 +31,13 @@
 
 .module-tabs {
   position: sticky;
-  top: 0;
-  z-index: 5;
+  /* Right below the header, which stays too. */
+  top: var(--header-h, 60px);
+  z-index: 9;
   display: flex;
   gap: 0.25rem;
-  max-width: var(--page-max, 1080px);
-  margin: 0 auto;
+  /* The full width, so nothing shows beside it while scrolling. */
+  align-self: stretch;
   padding: 0.5rem var(--gutter, 1rem);
   overflow-x: auto;
   background: color-mix(in srgb, var(--bg, #fff) 92%, transparent);

@@ -21,8 +21,8 @@
 
   .journal-side {
     position: sticky;
-    top: 84px;
-    max-height: calc(100dvh - 100px);
+    top: calc(var(--header-h, 60px) + 4.6rem);
+    max-height: calc(100dvh / var(--zoom, 1) - var(--header-h, 60px) - 5.6rem);
     overflow-y: auto;
   }
 }

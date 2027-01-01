@@ -1,10 +1,12 @@
 /// <reference types="vitest/config" />
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import basicSsl from '@vitejs/plugin-basic-ssl';
+import { fillOfflineHelper, offlineFiles } from './src/lib/offline.ts';
 import { siteHeaders } from './src/lib/siteHeaders.ts';
 
 // Cross-origin isolation lets the app use SharedArrayBuffer, which the
@@ -103,8 +105,54 @@ function dropBundledOrt(): Plugin {
   };
 }
 
+/**
+ * Tell the offline helper (sw.js) which files this release is made of, so it can
+ * keep all of them at once. Its content changes with every release, which is how
+ * browsers notice there is a new one.
+ */
+function offlineApp(): Plugin {
+  let out = 'dist';
+  return {
+    name: 'momento-offline-app',
+    apply: 'build',
+    configResolved(config) {
+      out = resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const all = readdirSync(out, { recursive: true, withFileTypes: true })
+        .filter((e) => e.isFile())
+        .map((e) => join(e.parentPath, e.name))
+        .map((f) => ({ path: f.slice(out.length).replaceAll('\\', '/'), size: statSync(f).size }))
+        .sort((a, b) => (a.path < b.path ? -1 : 1));
+      const headers = readFileSync(join(out, '_headers'), 'utf8');
+      const hash = (...parts: string[]) =>
+        createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 12);
+      const sw = join(out, 'sw.js');
+      const code = readFileSync(sw, 'utf8');
+      writeFileSync(
+        sw,
+        fillOfflineHelper(code, {
+          release: hash(
+            headers,
+            code,
+            readFileSync(join(out, 'index.html'), 'utf8'),
+            ...all.filter((f) => f.path.startsWith('/assets/')).map((f) => f.path),
+          ),
+          engines: hash(
+            headers,
+            ...all
+              .filter((f) => /^\/(ort|mediapipe|ffmpeg)\//.test(f.path))
+              .map((f) => `${f.path} ${f.size}`),
+          ),
+          files: offlineFiles(all.map((f) => f.path)),
+        }),
+      );
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), serveOrt(), dropBundledOrt(), ...(phone ? [basicSsl()] : [])],
+  plugins: [react(), serveOrt(), dropBundledOrt(), offlineApp(), ...(phone ? [basicSsl()] : [])],
   server: { headers: isolationHeaders, host: phone ? true : undefined, proxy },
   preview: { headers: liveHeaders, proxy },
   worker: {

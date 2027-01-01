@@ -105,8 +105,8 @@ export function ImageScreen({ onBack }: ImageScreenProps) {
           </div>
           {cutoutsOff && (
             <p className="notice">
-              Cut-out stories (you cut out of the photo, text behind you) need the free cut-out
-              model. Run <code>npm run setup:models</code> once, then make the options again.
+              Cut-out stories (you cut out of the photo, text behind you) aren’t available right
+              now. Check your internet connection, then make the options again.
             </p>
           )}
           <VariantResults

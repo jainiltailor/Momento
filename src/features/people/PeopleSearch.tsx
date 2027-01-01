@@ -164,8 +164,7 @@ export function PeopleSearch() {
         </div>
         {status === 'missing' && (
           <p className="muted">
-            Finding people needs the free face models. Run <code>npm run setup:models</code>, then
-            reload.
+            Finding people isn’t available right now. Check your internet connection and try again.
           </p>
         )}
         {status === 'error' && <p className="notice is-warn">Finding people stopped. Try again.</p>}

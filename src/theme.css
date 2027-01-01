@@ -289,7 +289,7 @@ legend {
 /* Module tabs: a quiet segmented bar; the current one is raised. */
 .app .module-tabs {
   gap: 0.25rem;
-  justify-content: center;
+  justify-content: safe center;
 }
 
 .app .module-tab {

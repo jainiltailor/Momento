@@ -290,10 +290,8 @@ video encoding, the share sheet and workers on secure pages.
   `public/models/modnet/` for cut-outs;
 - copies three small face-api models (MIT, from its npm package, about
   7 MB) into `public/models/faceapi/` for "Find people";
-- optionally downloads BiRefNet lite (MIT, about 115 MB) into
-  `public/models/birefnet/` for sharper story cut-outs of any subject.
-  Without it, the subject is found by what stands out from the photo's
-  edges.
+- finds other subjects (a temple, a plate, a pet) without a model, by what
+  stands out from the photo's edges.
 
 All these folders are git-ignored, and everything is free and open source.
 If a download fails (for example offline), the app still works: without
@@ -496,13 +494,16 @@ never pushes. On Windows, run it from Git Bash.
 | 45. Written captions in the journal                          | Done   |
 | 46. Exact places by themselves                               | Done   |
 | 47. Security headers on the live site                        | Done   |
+| 48. Work is protected: Back, updates and offline             | Done   |
 
 ## Install and offline
 
 In Chrome or Edge, **Install app** in the header puts Momento in its own
-window. A small service worker keeps the app's code, fonts and models, so
-it opens and works offline after it has been used once (Google Photos
-needs the internet). It never stores photos, videos, songs or anything you
+window. A small service worker keeps the code of every screen as soon as
+Momento is first opened (about 1.7 MB), and the engines and models once
+they are used, so it works offline (Google Photos and exact places need the
+internet). After an update it keeps the previous release too, so a tab left
+open keeps working. It never stores photos, videos, songs or anything you
 make; those stay in the page's memory as before.
 
 ## Credits

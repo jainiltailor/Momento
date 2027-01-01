@@ -118,7 +118,7 @@ export function deviceNotes(c: Capabilities): string[] {
   const mem = c.memoryGb ?? (c.touch ? 4 : 8);
   if (mem <= 3 || c.cores <= 2)
     notes.push(
-      'This phone has little memory. Momento makes one video at a time, and about 60 photos is a comfortable limit.',
+      'This device has little memory. Momento makes one video at a time, and about 60 photos is a comfortable limit.',
     );
   return notes;
 }

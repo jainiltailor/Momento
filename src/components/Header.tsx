@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { toggleTheme, useTheme } from '../lib/theme';
 import { Logo } from './Logo';
 
@@ -46,9 +47,25 @@ function ThemeToggle() {
   );
 }
 
+/** Tell the styles how tall the header is, so the tab bar can stop right below it. */
+function useHeaderHeight() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() =>
+      document.documentElement.style.setProperty('--header-h', `${el.offsetHeight}px`),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return ref;
+}
+
 export function Header({ onHome, right }: HeaderProps) {
+  const ref = useHeaderHeight();
   return (
-    <header className="app-header">
+    <header className="app-header" ref={ref}>
       <button type="button" className="brand" onClick={onHome} aria-label="Momento home">
         <Logo />
         <span className="brand-name">Momento</span>

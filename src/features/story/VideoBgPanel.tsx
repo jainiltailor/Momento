@@ -30,7 +30,7 @@ export function VideoBgPanel({ variant }: { variant: StoryVariantState }) {
       <h4>Video backgrounds</h4>
       {available === false ? (
         <p className="muted">
-          This needs the free cut-out model. Run <code>npm run setup:models</code>, then reload.
+          This isn’t available right now. Check your internet connection and open this tab again.
         </p>
       ) : (
         <>

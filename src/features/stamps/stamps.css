@@ -97,8 +97,8 @@
 
 .app .stamps-side {
   position: sticky;
-  top: 4.5rem;
-  max-height: calc(100dvh - 5.5rem);
+  top: calc(var(--header-h, 60px) + 4.6rem);
+  max-height: calc(100dvh / var(--zoom, 1) - var(--header-h, 60px) - 5.6rem);
   overflow-y: auto;
   margin: 0;
 }
@@ -434,7 +434,7 @@
 
   .stamps > .stamps-save {
     order: 2;
-    scroll-margin-top: 5rem;
+    scroll-margin-top: 0.5rem;
   }
 
   .stamps-bar {

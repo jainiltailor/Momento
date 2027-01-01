@@ -27,12 +27,17 @@ function scoreStories(p: MediaProfile): Array<{ value: StoryChoice; score: numbe
     c.push({ value: { template, variant }, score, why });
 
   // The three automatic styles are always possible, scored by the song.
-  add('auto', 'beat', 40 + (fast ? 20 : 0) - (slow ? 15 : 0), `Cuts on every beat of ${song}`);
+  add(
+    'auto',
+    'beat',
+    40 + (fast ? 20 : 0) - (slow ? 15 : 0),
+    m ? `Cuts on every beat of ${song}` : 'Quick, even cuts',
+  );
   add(
     'auto',
     'cinematic',
     38 + (slow ? 22 : 0) - (fast ? 10 : 0),
-    `Long, smooth shots for ${song}`,
+    m ? `Long, smooth shots for ${song}` : 'Long, smooth shots',
   );
   add(
     'auto',

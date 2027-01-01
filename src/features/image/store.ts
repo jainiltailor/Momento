@@ -190,28 +190,26 @@ export async function generateImages() {
   };
   // Cut-out stories need a model for clean edges, and a photo with a clear subject.
   let canCut = false;
-  let withSubject: MediaItem[] = [];
+  const withSubject: MediaItem[] = [];
   // Not on phones: the models that cut subjects out use more memory than a phone's browser allows.
   const phone = lowMemoryDevice();
   if (!phone && picks.some((p) => p.template.cutout)) {
     const cutouts = useCutouts.getState();
-    if (await cutouts.objects()) {
-      // Any subject: a quick look finds the photos with one.
-      canCut = true;
-      await cutouts.warm(photos.map((p) => p.id));
-      const quick = useCutouts.getState().quick;
-      withSubject = photos.filter((p) => quick[p.id]);
-    } else if (await cutouts.check()) {
+    if (await cutouts.check()) {
       // People only: the photos where the person model finds someone.
       canCut = true;
       // The person model draws a mask on anything, so photos where face detection
       // found nobody are left out.
       const { results } = useAnalysis.getState();
+      // Each takes a few seconds: enough for the biggest design, from the first few photos.
+      const enough = Math.max(...picks.map((p) => (p.template.cutout ? p.template.max : 0)));
+      let tries = enough + 4;
       for (const p of photos) {
         const r = results[p.id];
         const faces = r?.kind === 'image' ? r.faces : null;
         // faces is null when face detection couldn't run: then only the mask size decides.
         if (faces && faces.length === 0) continue;
+        if (withSubject.length >= enough || tries-- <= 0) break;
         const m = await cutouts.ensure(p.id);
         if (m && personLike(m.alpha)) withSubject.push(p);
       }
